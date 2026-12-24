@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo.ui.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ares_wjd.nihongo.AppGraph
+import io.github.ares_wjd.nihongo.backup.Backup
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.study.DaySummary
@@ -137,6 +138,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     private fun openStudy(create: () -> StudyModel) {
         if (study != null) return
+        graph.backup.changed()
         val opened = create()
         study = opened
         // 완료 화면이나 연습 준비 화면 위에 쌓지 않는다. 뒤로 가면 오늘 화면이다.
@@ -172,6 +174,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     private fun leaveStudy() {
         study = null
         graph.speaker.stop()
+        saveToDrive()
     }
 
     fun onForeground() {
@@ -181,6 +184,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         }
         graph.speaker.recheck()
         refresh()
+        if (study == null) saveToDrive()
     }
 
     fun onBackground() {
@@ -269,6 +273,23 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     }
 
     private fun isWrongNote(lapses: Int?) = (lapses ?: 0) >= CONFIG.wrongNoteLapses
+
+    // ---- 드라이브
+
+    /** 공부가 끝났거나 앱을 열었을 때. 조용히 하고 실패해도 학습에는 영향이 없다. */
+    private fun saveToDrive() {
+        graph.background.launch { graph.backup.saveQuietly() }
+    }
+
+    /** 설정에서 누른 것. 되돌린 뒤 다른 화면의 값도 새로 읽는다. */
+    fun backup(action: suspend Backup.() -> Unit) {
+        graph.background.launch {
+            graph.backup.action()
+            // 되돌리는 사이에 시작한 공부는 전의 기록으로 만든 것이라 닫는다.
+            if (graph.backup.state.value.restored && study != null) viewModelScope.launch { back() }
+            refresh()
+        }
+    }
 
     // ---- 업데이트
 

@@ -11,6 +11,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ares_wjd.nihongo.AppGraph
+import io.github.ares_wjd.nihongo.backup.FakeDrive
+import io.github.ares_wjd.nihongo.backup.FakeLogin
+import io.github.ares_wjd.nihongo.backup.Login
 import io.github.ares_wjd.nihongo.data.RoomStudyStore
 import io.github.ares_wjd.nihongo.data.StudyDatabase
 import io.github.ares_wjd.nihongo.ink.Ink
@@ -21,6 +24,7 @@ import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -39,6 +43,9 @@ class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY) : Speaker {
     override fun recheck() = Unit
 }
 
+/** 다른 스레드에서 돌리고 끝날 때까지 기다린다. 되돌리기는 실제 앱처럼 메인 스레드에서 할 수 없다. */
+private val OTHER_THREAD = java.util.concurrent.Executor { work -> kotlin.concurrent.thread { work.run() }.join() }.asCoroutineDispatcher()
+
 /** 정해 둔 글자를 돌려주는 가짜 인식기. */
 class FakeRecognizer(state: InkData = InkData.Missing) : KanaRecognizer {
     override val data = MutableStateFlow(state)
@@ -50,16 +57,18 @@ class FakeRecognizer(state: InkData = InkData.Missing) : KanaRecognizer {
 }
 
 /** 실제 단어 파일과 메모리 DB로 만든 앱. 시계는 직접 돌린다. */
-class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null) {
+class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null, /** 파일 DB. 드라이브에 저장할 때 필요하다. */ file: Boolean = false) {
     val context: Context = ApplicationProvider.getApplicationContext()
     val speaker = FakeSpeaker(voice)
+    val login = FakeLogin(Login.Failed)
+    val drive = FakeDrive()
     val recognizer: FakeRecognizer = FakeRecognizer(before?.recognizer?.data?.value ?: InkData.Missing)
     var now: Instant = before?.now ?: Instant.parse("2027-01-04T10:00:00Z")
     var elapsed = 0L
-    private val db: StudyDatabase = before?.db ?: Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
+    private val db: StudyDatabase = before?.db ?: if (file) Room.databaseBuilder(context, StudyDatabase::class.java, "test.db").allowMainThreadQueries().build() else Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
     val graph = AppGraph(
-        context, worker = Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
-        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer },
+        context, worker = if (file) OTHER_THREAD else Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
+        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate,
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     fun close() {

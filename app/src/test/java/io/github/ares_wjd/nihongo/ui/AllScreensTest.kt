@@ -27,6 +27,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.DpRect
+import io.github.ares_wjd.nihongo.backup.BackupFile
+import io.github.ares_wjd.nihongo.backup.FakeDrive
+import io.github.ares_wjd.nihongo.backup.Login
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.BuildQuiz
@@ -155,6 +158,18 @@ class AllScreensTest : AppScreens() {
         model!!.select(Tab.SETTINGS)
         rule.waitForIdle()
         shown("설정", false)
+        rule.onNodeWithText("새 버전 확인").performScrollTo()
+        shown("설정(아래쪽)", false)
+        app.login.answer = Login.Allowed("t")
+        val content = ByteArray(9)
+        val about = mapOf(
+            "format" to "1", "database" to "1", "savedAt" to "${app.now.toEpochMilli() - 86_400_000}", "words" to "84", "edition" to "TRIAL", "device" to "other",
+            "sha256" to File.createTempFile("content", null).run { writeBytes(content); BackupFile.sha256(this) },
+        )
+        app.drive.files += FakeDrive.Stored("other", app.now, content, about)
+        tap("구글 드라이브 연결")
+        rule.onNodeWithText("연결 끊기").performScrollTo()
+        shown("드라이브 기록 고르기", false)
         tap("단어와 예문 출처")
         shown("출처", false)
 
@@ -204,7 +219,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(25, shots.size)
+        assertEquals(27, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 

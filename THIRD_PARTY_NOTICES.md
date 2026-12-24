@@ -40,5 +40,8 @@ SOFTWARE.
 - ML Kit 안에 든 오픈 소스의 고지는 라이브러리(digital-ink-recognition-19.0.0.aar)의 `third_party_licenses.txt`에 있음.
 
 ML Kit와 함께 들어오는 라이브러리:
-- Android Software Development Kit License(https://developer.android.com/studio/terms): play-services-base 18.5.0, play-services-basement 18.4.0, play-services-tasks 18.2.0
+- Android Software Development Kit License(https://developer.android.com/studio/terms): play-services-base 18.5.0, play-services-basement 18.9.0, play-services-tasks 18.2.0
 - Apache License 2.0(https://www.apache.org/licenses/LICENSE-2.0): AndroidX WorkManager 2.7.0, transport-api 2.2.1, transport-backend-cct 2.3.3, transport-runtime 2.2.6, firebase-annotations 16.0.0, firebase-components 16.1.0, firebase-encoders 16.1.0, firebase-encoders-json 17.1.0, listenablefuture 1.0, OkHttp 3.12.1, Okio 2.0.0, javax.inject 1, JSpecify 1.0.0
+
+## Google Play services Auth 22.0.0
+구글 드라이브 연결에 씀. play-services-auth 22.0.0과 함께 들어오는 play-services-auth-base 18.0.10, play-services-auth-api-phone 18.0.2, play-services-fido 20.0.1은 Android Software Development Kit License(https://developer.android.com/studio/terms), kotlinx-coroutines-play-services 1.8.0은 Apache License 2.0.

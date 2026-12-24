@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
+import io.github.ares_wjd.nihongo.backup.SavedRecord
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
@@ -146,11 +151,19 @@ private fun Settings(model: AppModel, context: Context) {
     val voice by graph.speaker.status.collectAsState()
     val update by graph.update.state.collectAsState()
     val ink by graph.recognizer.data.collectAsState()
+    val backup by graph.backup.state.collectAsState()
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result -> model.backup { consented(result.data) } }
+    LaunchedEffect(backup.consent) {
+        backup.consent?.let {
+            graph.backup.consentShown()
+            runCatching { consent.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
+        }
+    }
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, voice, ink, update) {
+    val state = remember(changes, voice, ink, backup, update) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), settings.slowVoice, voice, ink, graph.update.installed, update)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), settings.slowVoice, voice, ink, backup, graph.zoneNow(), graph.update.installed, update)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
@@ -159,6 +172,13 @@ private fun Settings(model: AppModel, context: Context) {
         override fun installVoice() = context.installVoice()
         override fun downloadInk() = graph.recognizer.download()
         override fun deleteInk() = graph.recognizer.delete()
+        override fun connect() = model.backup { connect() }
+        override fun saveNow() = model.backup { saveNow() }
+        override fun loadChoices() = model.backup { loadChoices() }
+        override fun closeChoices() = graph.backup.closeChoices()
+        override fun restore(saved: SavedRecord) = model.backup { restore(saved) }
+        override fun keepPhone() = model.backup { keepPhone() }
+        override fun disconnect() = model.backup { disconnect() }
         override fun openCredits() = model.openCredits()
         override fun checkUpdate() = model.checkUpdate()
         override fun download(release: Release) = model.download(release)

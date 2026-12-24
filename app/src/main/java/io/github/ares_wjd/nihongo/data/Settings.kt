@@ -25,6 +25,16 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
 
     private fun valid(minutes: Int) = if (minutes in config.goalMinuteOptions) minutes else config.defaultGoalMinutes
 
+    /** 드라이브에 함께 저장할 설정. 기기마다 다른 안내 표시는 넣지 않는다. */
+    fun export(): Map<String, String> = mapOf("goal" to "$chosenGoal", "slowVoice" to "$slowVoice")
+
+    fun import(values: Map<String, String>) {
+        values["goal"]?.toIntOrNull()?.takeIf { it in config.goalMinuteOptions }?.let {
+            prefs.edit().putInt("goal", it).remove("goalNext").remove("goalNextFrom").apply()
+        }
+        values["slowVoice"]?.toBooleanStrictOrNull()?.let { slowVoice = it }
+    }
+
     var slowVoice: Boolean
         get() = prefs.getBoolean("slowVoice", false)
         set(value) = prefs.edit().putBoolean("slowVoice", value).apply()

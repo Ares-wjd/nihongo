@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo.ui.app
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ares_wjd.nihongo.backup.BackupState
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.ink.InkData
@@ -40,13 +42,14 @@ import io.github.ares_wjd.nihongo.words.ExampleSource
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordPack
 import java.io.File
+import java.time.ZoneId
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val version: String, val update: UpdateState,
+    val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val version: String, val update: UpdateState,
 )
 
-interface SettingsActions {
+interface SettingsActions : BackupActions {
     fun chooseGoal(minutes: Int)
     fun chooseVoice(slow: Boolean)
     fun testVoice()
@@ -82,6 +85,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
             InkButton(state.ink, actions)
             Note("쓴 글씨는 저장하거나 보내지 않아요. 인식에 쓰는 구글 ML Kit는 기기 정보와 사용 통계를 구글에 보내요.")
         }
+        Section("구글 드라이브 저장") { BackupSection(state.backup, state.zone, actions) }
         Section("앱 업데이트") {
             Note("지금 버전 ${state.version}")
             Update(state.update, actions)
@@ -91,13 +95,13 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) = Panel {
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Panel {
     Text(title, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     content()
 }
 
 @Composable
-private fun Note(text: String) = Text(text, color = colors.subText, fontSize = 15.sp)
+internal fun Note(text: String) = Text(text, color = colors.subText, fontSize = 15.sp)
 
 @Composable
 private fun <T> Choices(options: List<T>, chosen: T, name: (T) -> String, onChoose: (T) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
