@@ -127,15 +127,17 @@ class StudySessionTest {
     }
 
     @Test
-    fun `이미 알아요를 둘 다 맞히면 8일 뒤`() {
+    fun `이미 알아요를 둘 다 맞히면 바로 확인일이 정해진다`() {
         val session = start()
         val word = session.next()!!.wordId
-        session.alreadyKnown()
+        session.alreadyKnown(4_000)
         assertEquals(QuestionType.MEANING_TYPING, (session.next() as Question).type)
         session.answerNow(true)
         assertEquals(Question(word, QuestionType.KANA_BUILD, Stage.FIRST_DAY, AnswerSource.KNOWN_CHECK), session.next())
         session.answerNow(true)
-        assertEquals(DAY0 + 8, store.state(word)!!.dueDay)
+        assertEquals(DAY0 + 10, store.state(word)!!.dueDay)
+        assertEquals(listOf(4_000L, 0L), store.log.map { it.cardMillis })
+        assertTrue(store.log.all { it.source == AnswerSource.KNOWN_CHECK })
         assertTrue(session.finish().none { it.wordId == word })
     }
 
@@ -143,7 +145,7 @@ class StudySessionTest {
     fun `이미 알아요를 하나라도 틀리면 보통 새 단어`() {
         val session = start()
         val word = session.next()!!.wordId
-        session.alreadyKnown()
+        session.alreadyKnown(4_000)
         session.next()
         session.answerNow(true)
         session.next()
@@ -180,5 +182,76 @@ class StudySessionTest {
         assertEquals(Extra.TodayNotFinished, engine.extra(DAY0)) // 남은 첫날 문제가 있다.
         session.finish()
         assertFalse(engine.extra(DAY0) is Extra.TodayNotFinished)
+    }
+
+    @Test
+    fun `이미 알아요 50개를 통과해도 새 단어 수가 줄지 않고 확인일이 5~15일에 나뉜다`() {
+        val quota = engine.plan(DAY0).newWordQuota
+        val known = mutableListOf<String>()
+        val studied = mutableListOf<String>()
+        val session = start()
+        while (true) {
+            when (val item = session.next() ?: break) {
+                is Card -> if (known.size < 50) {
+                    session.alreadyKnown(4_000)
+                    repeat(2) { session.next(); session.answerNow(true) }
+                    known += item.wordId
+                } else {
+                    session.cardSeen(15_000)
+                    studied += item.wordId
+                }
+                is Question -> session.answerNow(true)
+            }
+        }
+        assertEquals(50, known.size)
+        assertEquals(10, quota)
+        assertEquals(quota, studied.size)
+        assertEquals(catalog.orderedIds.take(60), (known + studied).sorted())
+        val plan = engine.plan(DAY0)
+        assertEquals(quota, plan.newWordsStarted)
+        assertTrue(plan.newWords.isEmpty())
+
+        val perDay = known.groupingBy { store.state(it)!!.dueDay - DAY0 }.eachCount().toSortedMap()
+        println("이미 알아요 50개 확인일: $perDay")
+        assertEquals((5L..15L).toList(), perDay.keys.toList())
+        assertTrue(perDay.values.all { it in 4..5 })
+
+        // 더 하기 합계에도 들어가지 않는다. 10개를 더 할 수 있다.
+        repeat(2) { assertEquals(5, engine.startExtra(DAY0, Random(1))!!.finish().count { it is Card }) }
+        assertEquals(Extra.DailyCapReached, engine.extra(DAY0))
+    }
+
+    @Test
+    fun `밀린 복습 200개를 이어서 복습으로 끝까지 하면 빠짐과 중복이 없다`() {
+        val words = catalog.orderedIds.drop(100) + List(100) { "x%03d".format(it) }
+        val big = object : WordCatalog by catalog {
+            override val orderedIds = catalog.orderedIds + words.drop(100)
+            override fun contains(wordId: String) = wordId in orderedIds
+            override fun kanaLength(wordId: String) = 3
+        }
+        val engine = StudyEngine(store, big, goalMinutes = 10)
+        words.forEachIndexed { i, id -> store.saveState(wordState(id, DAY0 - i % 14)) }
+        val expected = store.dueUntil(DAY0).map { it.wordId }
+        assertEquals(200, expected.size)
+        val quota = engine.plan(DAY0).newWordQuota
+
+        assertNull(engine.startMoreReviews(DAY0, Random(1))) // 오늘 몫을 마치기 전
+        val batches = mutableListOf<List<String>>()
+        val random = Random(5)
+        var session: StudySession? = engine.startSession(DAY0, random)
+        while (session != null) {
+            val reviews = session.finish { random.nextDouble() < 0.9 }.filterIsInstance<Question>().filter { it.stage != Stage.FIRST_DAY }
+            batches += reviews.map { it.wordId }.distinct()
+            assertTrue(engine.isTodayDone(DAY0))
+            assertEquals(quota, engine.plan(DAY0).newWordQuota)
+            assertTrue(engine.plan(DAY0).newWords.isEmpty())
+            val left = 200 - batches.sumOf { it.size }
+            if (left > 0) assertEquals(Extra.ReviewsLeft(left), engine.extra(DAY0)) else assertFalse(engine.extra(DAY0) is Extra.ReviewsLeft)
+            session = engine.startMoreReviews(DAY0, random)
+        }
+        assertEquals(listOf(60, 60, 60, 20), batches.map { it.size })
+        assertEquals(expected, batches.flatten()) // 오래 밀린 순서 그대로, 빠짐과 중복 없음
+        assertEquals(200, store.log.count { it.firstOfDay && it.stage != Stage.FIRST_DAY })
+        assertTrue(store.dueUntil(DAY0).isEmpty())
     }
 }

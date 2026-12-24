@@ -5,11 +5,14 @@ data class Timing(val reviewSeconds: Double, val newWordSeconds: Double)
 
 /** 하루 규칙 중 숫자만으로 정해지는 부분. */
 class DayRules(private val config: StudyConfig, private val goalMinutes: Int) {
+    /** 하루 몫 복습 수이자 "이어서 복습" 한 번의 수. */
+    val reviewBatch = goalMinutes * config.dailyReviewsPerGoalMinute
     val extraDailyCap = goalMinutes * config.extraMaxPerGoalMinute
     val extraLockReviews = goalMinutes * config.extraLockReviewsPerGoalMinute
 
-    fun newWordQuota(reviewsToday: Int, timing: Timing): Int {
-        val left = goalMinutes * 60 - reviewsToday * timing.reviewSeconds
+    /** [reviewShare]는 하루 몫 복습 수. 이어서 한 복습은 넣지 않는다. */
+    fun newWordQuota(reviewShare: Int, timing: Timing): Int {
+        val left = goalMinutes * 60 - reviewShare * timing.reviewSeconds
         return (left / timing.newWordSeconds).toInt()
             .coerceIn(config.minNewWords, goalMinutes * config.maxNewWordsPerGoalMinute)
     }

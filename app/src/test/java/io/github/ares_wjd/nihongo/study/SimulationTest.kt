@@ -18,36 +18,79 @@ class SimulationTest {
         fun use(days: LongRange) = days.map { minutes(study(it)) }
     }
 
+    private fun List<StudyItem>.reviewedWords() =
+        filterIsInstance<Question>().filter { it.stage != Stage.FIRST_DAY }.map { it.wordId }.distinct()
+
+    private fun report(name: String, user: User, minutes: List<Double>) = println(
+        "$name: 하루 평균 %.1f분, 최대 %.1f분, 시작한 단어 %d개".format(minutes.average(), minutes.max(), user.store.states.size),
+    )
+
     @Test
     fun `180일 매일 쓰면 하루 평균 10분 안팎`() {
         for (seed in 1..5) {
             val user = User(seed = seed)
             val minutes = user.use(DAY0 until DAY0 + 180)
-            val byMonth = minutes.chunked(30).map { "%.1f".format(it.average()) }
-            println("씨앗 $seed: 평균 %.2f분, 최대 %.1f분, 달별 $byMonth, 시작한 단어 ${user.store.states.size}, 오답 노트 ${user.store.states.values.count { it.lapses >= 4 }}"
-                .format(minutes.average(), minutes.max()))
+            report("180일 씨앗 $seed", user, minutes)
             assertTrue("${minutes.average()}", minutes.average() in 8.5..11.5)
         }
     }
 
+    /** 평균 시간은 기준을 두지 않고 출력만 한다. 단어가 끝없이 있으면 최소 새 단어 3개 때문에 복습이 하루 몫을 넘어 쌓인다. */
     @Test
-    fun `14일 쉬고 돌아오면 밀린 복습이 첫날 모두 나오고 새 단어는 최소 3개`() {
+    fun `10년 매일 써도 하루 몫과 간격 상한을 지킨다`() {
+        for (words in listOf(2_000, 20_000)) {
+            val user = User(words = words)
+            var firstLeftOver: String? = null
+            val minutes = (DAY0 until DAY0 + 3650).map { day ->
+                val items = user.study(day)
+                if (firstLeftOver == null && user.store.dueUntil(day).isNotEmpty()) {
+                    firstLeftOver = "${day - DAY0 + 1}일째(시작한 단어 ${user.store.states.size}개)"
+                }
+                assertTrue(items.reviewedWords().size <= 60)
+                user.minutes(items)
+            }
+            report("10년 단어 ${words}개", user, minutes)
+            println("  해마다 평균 ${minutes.chunked(365).map { "%.1f".format(it.average()) }}")
+            println("  복습이 하루 몫을 처음 넘은 날 $firstLeftOver, 마지막에 밀린 복습 ${user.store.dueUntil(DAY0 + 3649).size}개")
+            assertTrue(user.store.states.values.all { it.dueDay - it.lastReviewDay <= 365 })
+        }
+    }
+
+    @Test
+    fun `14일 쉬고 돌아오면 하루 60개씩 나눠 밀린 복습이 없어진다`() {
         val user = User()
         user.use(DAY0 until DAY0 + 60)
-        val back = DAY0 + 74
-        val overdue = user.store.dueUntil(back).map { it.wordId }
-        val plan = user.engine.plan(back)
-        println("밀린 복습 ${overdue.size}개, 새 단어 ${plan.newWordQuota}개")
+        var day = DAY0 + 74
+        val overdue = user.store.dueUntil(day).map { it.wordId }
         assertTrue(overdue.size > 60)
-        assertEquals(overdue, plan.reviews.map { it.wordId })
-        assertEquals(3, plan.newWordQuota)
-
-        val items = user.study(back)
-        val asked = items.filterIsInstance<Question>().filter { it.stage != Stage.FIRST_DAY }.map { it.wordId }.distinct()
-        assertEquals(overdue, asked)
-        assertEquals(3, items.count { it is Card })
-        assertTrue(user.store.dueUntil(back).isEmpty())
-        println("돌아온 날 %.1f분, 다음 7일 %s".format(user.minutes(items), user.use(back + 1..back + 7).map { "%.1f".format(it) }))
+        val asked = mutableListOf<String>()
+        val minutes = mutableListOf<Double>()
+        var lateNextDay = 0
+        var maxLate = 0L
+        while (user.store.dueUntil(day).isNotEmpty()) {
+            val plan = user.engine.plan(day)
+            assertTrue(plan.reviews.size <= 60)
+            if (plan.reviewsLeftOver.isNotEmpty()) assertEquals(60 to 3, plan.reviews.size to plan.newWordQuota)
+            val before = user.store.states.toMap()
+            val items = user.study(day)
+            for (id in items.reviewedWords()) {
+                val old = before.getValue(id)
+                if (old.stage == Stage.REVIEW_1 && old.lastReviewDay >= DAY0 + 74 && day > old.dueDay) {
+                    lateNextDay++
+                    maxLate = maxOf(maxLate, day - old.dueDay)
+                }
+            }
+            asked += items.reviewedWords()
+            minutes += user.minutes(items)
+            assertTrue(user.engine.isTodayDone(day))
+            if (user.store.dueUntil(day).isEmpty()) break
+            day++
+            check(minutes.size < 30) { "밀린 복습이 없어지지 않음" }
+        }
+        println("돌아온 날 밀린 복습 ${overdue.size}개, 다음 날로 넘긴 날 ${minutes.size - 1}일, ${minutes.size}일째에 모두 끝남, 하루 ${minutes.map { "%.1f".format(it) }}분")
+        println("  그동안 '다음 날 복습'이 늦어진 단어 ${lateNextDay}개, 최대 ${maxLate}일 늦음")
+        assertTrue(asked.containsAll(overdue))
+        assertTrue(minutes.size <= 7)
     }
 
     @Test
@@ -93,7 +136,7 @@ class SimulationTest {
                     }
                     break
                 }
-                assertTrue(user.store.startedCount(day) <= goal * 2)
+                assertTrue(user.engine.plan(day).newWordsStarted <= goal * 2)
             }
             println("목표 ${goal}분: 처음 잠긴 날 ${firstLock}일째, 120일 중 ${locks}일 잠김, 시작한 단어 ${user.store.states.size}")
             assertTrue(locks > 0)
