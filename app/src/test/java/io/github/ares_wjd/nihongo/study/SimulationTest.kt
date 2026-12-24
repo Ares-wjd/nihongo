@@ -63,7 +63,7 @@ class SimulationTest {
         var day = DAY0 + 74
         val overdue = user.store.dueUntil(day).map { it.wordId }
         assertTrue(overdue.size > 60)
-        val asked = mutableListOf<String>()
+        val asked = mutableListOf<Int>()
         val minutes = mutableListOf<Double>()
         var lateNextDay = 0
         var maxLate = 0L
@@ -100,7 +100,7 @@ class SimulationTest {
         val day = DAY0 + 40
         val due = user.store.dueUntil(day).map { it.wordId }
         val session = user.engine.startSession(day, user.random)
-        val done = mutableSetOf<String>()
+        val done = mutableSetOf<Int>()
         while (done.size < due.size / 2) {
             when (val item = session.next()!!) {
                 is Card -> session.cardSeen(15_000)

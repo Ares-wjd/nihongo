@@ -2,16 +2,16 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "588b2c46efcbb09552586e07d258bda1",
+    "identityHash": "73547fee46da8b7cc49744ecf19d6a79",
     "entities": [
       {
         "tableName": "word_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`wordId` TEXT NOT NULL, `stability` REAL NOT NULL, `difficulty` REAL NOT NULL, `dueDay` INTEGER NOT NULL, `stage` TEXT NOT NULL, `lapses` INTEGER NOT NULL, `lastReviewDay` INTEGER NOT NULL, `startedDay` INTEGER NOT NULL, PRIMARY KEY(`wordId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`wordId` INTEGER NOT NULL, `stability` REAL NOT NULL, `difficulty` REAL NOT NULL, `dueDay` INTEGER NOT NULL, `stage` TEXT NOT NULL, `lapses` INTEGER NOT NULL, `lastReviewDay` INTEGER NOT NULL, `startedDay` INTEGER NOT NULL, PRIMARY KEY(`wordId`))",
         "fields": [
           {
             "fieldPath": "wordId",
             "columnName": "wordId",
-            "affinity": "TEXT",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -77,7 +77,7 @@
       },
       {
         "tableName": "answer_log",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `answeredAtMillis` INTEGER NOT NULL, `studyDay` INTEGER NOT NULL, `wordId` TEXT NOT NULL, `type` TEXT NOT NULL, `stage` TEXT NOT NULL, `correct` INTEGER NOT NULL, `durationMillis` INTEGER NOT NULL, `cardMillis` INTEGER NOT NULL, `source` TEXT NOT NULL, `firstOfDay` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `answeredAtMillis` INTEGER NOT NULL, `studyDay` INTEGER NOT NULL, `wordId` INTEGER NOT NULL, `type` TEXT NOT NULL, `stage` TEXT NOT NULL, `correct` INTEGER NOT NULL, `durationMillis` INTEGER NOT NULL, `cardMillis` INTEGER NOT NULL, `source` TEXT NOT NULL, `firstOfDay` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -100,7 +100,7 @@
           {
             "fieldPath": "wordId",
             "columnName": "wordId",
-            "affinity": "TEXT",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -174,11 +174,35 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_answer_log_wordId_studyDay` ON `${TABLE_NAME}` (`wordId`, `studyDay`)"
           }
         ]
+      },
+      {
+        "tableName": "record_info",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`edition` TEXT NOT NULL, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "edition",
+            "columnName": "edition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '588b2c46efcbb09552586e07d258bda1')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '73547fee46da8b7cc49744ecf19d6a79')"
     ]
   }
 }

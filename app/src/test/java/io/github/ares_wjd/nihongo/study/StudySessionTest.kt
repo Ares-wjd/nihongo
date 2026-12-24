@@ -49,7 +49,7 @@ class StudySessionTest {
     @Test
     fun `틀리면 5개 이상 뒤에 한 단계 쉬운 유형으로 나온다`() {
         addReviews(30)
-        val wrongOnce = mutableSetOf<String>()
+        val wrongOnce = mutableSetOf<Int>()
         val items = start().finish { it.stage == Stage.FIRST_DAY || !wrongOnce.add(it.wordId) }
         val picker = QuestionPicker(StudyConfig(), Capabilities(), Random(0))
         var spaced = 0
@@ -93,7 +93,7 @@ class StudySessionTest {
 
     @Test
     fun `새 단어 첫 답을 맞고 뒤 문제를 틀리면 FSRS는 Good, 복습은 다음 날`() {
-        val seen = mutableMapOf<String, Int>()
+        val seen = mutableMapOf<Int, Int>()
         start().finish { val n = seen.merge(it.wordId, 1, Int::plus)!!; n != 2 }
         val state = store.state(catalog.orderedIds[0])!!
         assertEquals(2.3065, state.stability, 0.0005)
@@ -104,7 +104,7 @@ class StudySessionTest {
     @Test
     fun `중간에 앱을 꺼도 하던 단어가 이어진다`() {
         addReviews(12)
-        val whole = mutableMapOf<String, Int>()
+        val whole = mutableMapOf<Int, Int>()
         var session = start()
         var steps = 0
         while (true) {
@@ -112,7 +112,7 @@ class StudySessionTest {
             val item = session.next() ?: break
             if (item is Card) session.cardSeen(1000) else {
                 val first = item.wordId !in whole
-                val correct = !(first && item.wordId.last() in "02468")
+                val correct = !(first && item.wordId % 2 == 1)
                 whole.merge(item.wordId, if (correct) 1 else 0, Int::plus)
                 session.answerNow(correct)
             }
@@ -159,17 +159,17 @@ class StudySessionTest {
     @Test
     fun `복습은 오래 밀린 것부터`() {
         listOf(3L, 14L, 0L, 7L).forEachIndexed { i, late -> store.saveState(wordState(catalog.orderedIds[100 + i], DAY0 - late)) }
-        val order = start().finish().filterIsInstance<Question>().filter { it.stage != Stage.FIRST_DAY }.map { it.wordId.takeLast(1) }
-        assertEquals(listOf("1", "3", "0", "2"), order)
+        val order = start().finish().filterIsInstance<Question>().filter { it.stage != Stage.FIRST_DAY }.map { it.wordId - catalog.orderedIds[100] }
+        assertEquals(listOf(1, 3, 0, 2), order)
     }
 
     @Test
     fun `자유 연습에는 오늘 복습이 남은 단어와 안 배운 단어가 없다`() {
-        store.saveState(wordState("w0100", DAY0))
-        store.saveState(wordState("w0101", DAY0 + 1))
-        store.saveState(wordState("w0102", DAY0 + 9))
-        assertEquals(setOf("w0101", "w0102"), engine.practiceWords(DAY0, Random(1)).map { it.wordId }.toSet())
-        assertEquals(listOf("w0102"), engine.practiceWords(DAY0, Random(1)) { it == "w0102" }.map { it.wordId })
+        store.saveState(wordState(101, DAY0))
+        store.saveState(wordState(102, DAY0 + 1))
+        store.saveState(wordState(103, DAY0 + 9))
+        assertEquals(setOf(102, 103), engine.practiceWords(DAY0, Random(1)).map { it.wordId }.toSet())
+        assertEquals(listOf(103), engine.practiceWords(DAY0, Random(1)) { it == 103 }.map { it.wordId })
     }
 
     @Test
@@ -187,8 +187,8 @@ class StudySessionTest {
     @Test
     fun `이미 알아요 50개를 통과해도 새 단어 수가 줄지 않고 확인일이 5~15일에 나뉜다`() {
         val quota = engine.plan(DAY0).newWordQuota
-        val known = mutableListOf<String>()
-        val studied = mutableListOf<String>()
+        val known = mutableListOf<Int>()
+        val studied = mutableListOf<Int>()
         val session = start()
         while (true) {
             when (val item = session.next() ?: break) {
@@ -223,20 +223,15 @@ class StudySessionTest {
 
     @Test
     fun `밀린 복습 200개를 이어서 복습으로 끝까지 하면 빠짐과 중복이 없다`() {
-        val words = catalog.orderedIds.drop(100) + List(100) { "x%03d".format(it) }
-        val big = object : WordCatalog by catalog {
-            override val orderedIds = catalog.orderedIds + words.drop(100)
-            override fun contains(wordId: String) = wordId in orderedIds
-            override fun kanaLength(wordId: String) = 3
-        }
-        val engine = StudyEngine(store, big, goalMinutes = 10)
+        val words = (101..300).toList()
+        val engine = StudyEngine(store, FakeCatalog(300), goalMinutes = 10)
         words.forEachIndexed { i, id -> store.saveState(wordState(id, DAY0 - i % 14)) }
         val expected = store.dueUntil(DAY0).map { it.wordId }
         assertEquals(200, expected.size)
         val quota = engine.plan(DAY0).newWordQuota
 
         assertNull(engine.startMoreReviews(DAY0, Random(1))) // 오늘 몫을 마치기 전
-        val batches = mutableListOf<List<String>>()
+        val batches = mutableListOf<List<Int>>()
         val random = Random(5)
         var session: StudySession? = engine.startSession(DAY0, random)
         while (session != null) {

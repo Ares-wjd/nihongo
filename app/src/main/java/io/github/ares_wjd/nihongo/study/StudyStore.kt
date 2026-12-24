@@ -1,13 +1,21 @@
 package io.github.ares_wjd.nihongo.study
 
+import io.github.ares_wjd.nihongo.words.Edition
+
 /** 학습 기록 저장소. 앱에서는 Room, 가상 사용 테스트에서는 메모리 구현을 쓴다. 메인 스레드에서 부르지 않는다. */
 interface StudyStore {
     fun <T> transaction(block: () -> T): T
 
-    fun state(wordId: String): WordState?
+    /**
+     * 앱에 든 단어 파일의 판을 알린다. 앱을 열 때 다른 일보다 먼저 부른다.
+     * 단어 파일이 정식판인데 기록이 시험판일 때만 기록을 비운다(고유 번호가 새로 매겨지므로). 정식판 기록은 지우지 않는다.
+     */
+    fun prepareFor(edition: Edition)
+
+    fun state(wordId: Int): WordState?
     fun saveState(state: WordState)
     fun allStates(): List<WordState>
-    fun startedWordIds(): Set<String>
+    fun startedWordIds(): Set<Int>
 
     /** [day]까지 예정된 단어. 오래 밀린 것부터. */
     fun dueUntil(day: Long): List<WordState>
@@ -16,7 +24,7 @@ interface StudyStore {
     fun dueCounts(days: LongRange): Map<Long, Int>
 
     fun addAnswer(answer: AnswerLog)
-    fun hasAnswer(wordId: String, day: Long, source: AnswerSource): Boolean
+    fun hasAnswer(wordId: Int, day: Long, source: AnswerSource): Boolean
 
     /** 기록한 순서대로. */
     fun answers(days: LongRange, source: AnswerSource): List<AnswerLog>
@@ -24,8 +32,10 @@ interface StudyStore {
 
 /** 앱에 든 단어 목록. */
 interface WordCatalog {
-    /** 새 단어로 낼 순서. */
-    val orderedIds: List<String>
-    operator fun contains(wordId: String): Boolean
-    fun kanaLength(wordId: String): Int
+    /** 새 단어로 낼 수 있는 단어를 순서 번호대로. 새 단어를 고를 때마다 여기서 아직 안 배운 첫 단어를 찾는다. */
+    val orderedIds: List<Int>
+
+    /** 앱에 있고 숨기지 않은 단어인지. 아니면 복습에도 내지 않는다(기록은 남는다). */
+    operator fun contains(wordId: Int): Boolean
+    fun kanaLength(wordId: Int): Int
 }

@@ -28,3 +28,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ```
+
+## Tatoeba
+`app/src/main/assets/words/words.json`의 예문 중 출처가 `tatoeba`인 일본어 문장은 Tatoeba(https://tatoeba.org)에서 고른 것이며 고치지 않음.
+라이선스는 CC BY 2.0 FR(https://creativecommons.org/licenses/by/2.0/fr/). 문장마다 번호와 작성자를 파일에 함께 적음. 한국어 번역은 이 저장소에서 직접 씀.

@@ -1,0 +1,68 @@
+package io.github.ares_wjd.nihongo.words
+
+/** 단어 파일의 잘못을 모두 찾는다. 비어 있으면 통과. */
+object WordCheck {
+    private val KANA = "[ぁ-ゖァ-ヺー]+".toRegex()
+    private val IMPORTANCE = 0..6
+
+    fun check(file: WordFile, groups: List<ConfusableGroup>, previous: WordFile? = null): List<String> = buildList {
+        val words = file.words
+        val shown = words.filter { !it.hidden }
+
+        if (words.map { it.id }.sorted() != (1..words.size).toList()) add("고유 번호가 1부터 빈칸과 중복 없이 이어지지 않음")
+        if (shown.mapNotNull { it.order }.sorted() != (1..shown.size).toList()) add("순서 번호가 1부터 빈칸과 중복 없이 이어지지 않음")
+        words.filter { it.hidden && it.order != null }.forEach { add("${it.label}: 숨긴 단어에 순서 번호가 있음") }
+        if (shown.sortedBy { it.order ?: Int.MAX_VALUE }.map { it.id } != WordOrder(groups).arrange(words)) {
+            add("저장된 순서가 스크립트 결과와 다름. ./gradlew :words:orderWords 를 실행할 것")
+        }
+
+        words.forEach { word -> problemsOf(word).forEach { add("${word.label}: $it") } }
+        duplicates(shown) { it.word to it.kana }.forEach { add("단어 중복: ${it.joinToString { w -> w.label }}") }
+        duplicates(shown.filter { it.meanings.isNotEmpty() }) { it.meanings.first() }
+            .forEach { add("첫째 뜻 중복(${it.first().meanings.first()}): ${it.joinToString { w -> w.label }}") }
+
+        val ids = words.map { it.id }.toSet()
+        groups.forEachIndexed { i, group ->
+            if (group.distance <= 0 || group.ids.size < 2 || group.ids.toSet().size != group.ids.size) add("묶음 ${i + 1}: 칸 수나 번호가 잘못됨")
+            (group.ids - ids).forEach { add("묶음 ${i + 1}: 없는 고유 번호 $it") }
+        }
+
+        if (previous?.edition == Edition.RELEASE) addAll(changesFrom(previous, file))
+    }
+
+    private fun problemsOf(word: Word): List<String> = buildList {
+        if (word.word.isBlank()) add("표기가 없음")
+        if (word.kana.isBlank()) add("가나가 없음") else if (!KANA.matches(word.kana)) add("가나 칸에 다른 글자가 있음(${word.kana})")
+        if (word.meanings.isEmpty() || word.meanings.any { it.isBlank() }) add("뜻이 없음")
+        if (word.topic !in TOPICS) add("모르는 주제(${word.topic})")
+        if (word.importance !in IMPORTANCE) add("중요도가 0~6이 아님(${word.importance})")
+
+        val example = word.example
+        if (example == null || example.ja.isBlank() || example.ko.isBlank()) {
+            add("예문이나 번역이 없음")
+            return@buildList
+        }
+        val target = example.target
+        if (target == null || !Inflection.matches(target, word)) add("예문 위치에 그 단어가 없음(${example.ja} → $target)")
+        when (val source = example.source) {
+            null -> add("예문 출처가 없음")
+            is ExampleSource.Tatoeba -> if (source.id <= 0 || source.author.isBlank()) add("Tatoeba 번호나 작성자가 없음")
+            ExampleSource.Own -> Unit
+        }
+    }
+
+    /** 정식판은 고유 번호와 그 단어를 바꾸지 않는다. */
+    private fun changesFrom(previous: WordFile, file: WordFile): List<String> = buildList {
+        if (file.edition != Edition.RELEASE) add("정식판을 시험판으로 되돌릴 수 없음")
+        val now = file.words.associateBy { it.id }
+        for (old in previous.words) {
+            val word = now[old.id]
+            if (word == null) add("이전 배포의 ${old.label}이 없음. 빼려면 숨김으로 표시할 것")
+            else if (word.word != old.word || word.kana != old.kana) add("이전 배포의 ${old.label}이 ${word.label}으로 바뀜")
+        }
+    }
+
+    private fun <K> duplicates(words: List<Word>, key: (Word) -> K) = words.groupBy(key).values.filter { it.size > 1 }
+
+    private val Word.label get() = "$id $word($kana)"
+}

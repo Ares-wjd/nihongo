@@ -32,7 +32,7 @@ class DayRulesTest {
     @Test
     fun `평균 시간은 표본이 모이기 전에는 시작값, 이후 실제 평균`() {
         fun log(stage: Stage, first: Boolean, ms: Long, card: Long = 0) = AnswerLog(
-            answeredAtMillis = 0, studyDay = DAY0, wordId = "w", type = QuestionType.MEANING_CHOICE, stage = stage,
+            answeredAtMillis = 0, studyDay = DAY0, wordId = 1, type = QuestionType.MEANING_CHOICE, stage = stage,
             correct = true, durationMillis = ms, cardMillis = card, source = AnswerSource.STUDY, firstOfDay = first,
         )
         val rules = DayRules(config, 10)

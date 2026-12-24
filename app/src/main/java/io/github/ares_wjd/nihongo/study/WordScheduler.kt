@@ -10,13 +10,13 @@ class WordScheduler(
     private val fsrs: Fsrs = Fsrs(config.desiredRetention),
 ) {
     /** 새 단어의 첫 답. 첫 복습은 맞았든 틀렸든 다음 날. 그래서 같은 날 뒤 문제를 틀려도 날짜는 바뀌지 않는다. */
-    fun start(wordId: String, correct: Boolean, today: Long): WordState {
+    fun start(wordId: Int, correct: Boolean, today: Long): WordState {
         val memory = fsrs.first(if (correct) Rating.GOOD else Rating.AGAIN)
         return newState(wordId, memory, today, dueDay = today + 1, stage = Stage.REVIEW_1)
     }
 
     /** "이미 알아요" 확인을 통과한 단어. */
-    fun startKnown(wordId: String, today: Long, reviewsOn: (Long) -> Int): WordState {
+    fun startKnown(wordId: Int, today: Long, reviewsOn: (Long) -> Int): WordState {
         val days = quietest(config.knownMinDays..config.knownMaxDays, config.knownPreferredDays, today, reviewsOn)
         return newState(wordId, fsrs.first(Rating.EASY), today, today + days, Stage.REVIEW_2)
     }
@@ -53,7 +53,7 @@ class WordScheduler(
     private fun quietest(range: IntRange, preferred: Int, today: Long, reviewsOn: (Long) -> Int): Int =
         range.minWith(compareBy({ reviewsOn(today + it) }, { abs(it - preferred) }))
 
-    private fun newState(wordId: String, memory: Memory, today: Long, dueDay: Long, stage: Stage) = WordState(
+    private fun newState(wordId: Int, memory: Memory, today: Long, dueDay: Long, stage: Stage) = WordState(
         wordId = wordId,
         stability = memory.stability,
         difficulty = memory.difficulty,
