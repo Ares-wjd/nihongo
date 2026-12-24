@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import io.github.ares_wjd.nihongo.backup.nobody
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -73,10 +74,10 @@ class AppUpdateTest {
     }
     private val file get() = java.io.File(context.cacheDir, "updates/nihongo.apk")
 
-    private fun check(json: String, version: String = "0.1.0"): UpdateState {
+    private fun check(json: String, version: String = "0.1.0", address: String = base): UpdateState {
         install(version)
         body = json
-        return AppUpdate(context, "$base/latest").let { runBlocking { it.check() }; it.state.value }
+        return AppUpdate(context, "$address/latest").let { runBlocking { it.check() }; it.state.value }
     }
 
     @Test
@@ -94,8 +95,7 @@ class AppUpdateTest {
         }
         status = 404
         assertEquals(UpdateState.Failed(null), check(json("v0.2.0")))
-        server.close()
-        assertEquals(UpdateState.Failed(null), check(json("v0.2.0")))
+        assertEquals(UpdateState.Failed(null), check(json("v0.2.0"), address = nobody()))
     }
 
     @Test

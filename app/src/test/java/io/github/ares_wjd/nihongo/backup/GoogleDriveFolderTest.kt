@@ -106,7 +106,9 @@ class GoogleDriveFolderTest {
         // 모르는 곳으로는 기록을 보내지 않는다.
         answer = { Triple(200, mapOf("Location" to "https://example.com/x"), ByteArray(0)) }
         assertThrows(IOException::class.java) { drive.upload(File.createTempFile("empty", null), "a", emptyMap()) }
-        server.close()
-        assertThrows(OfflineException::class.java) { drive.list() }
+        assertThrows(OfflineException::class.java) { GoogleDriveFolder("t", nobody()).list() }
     }
 }
+
+/** 아무도 듣지 않는 주소. 돌고 있는 가짜 서버를 닫는 방법은, 기다리던 스레드가 닫힌 뒤에도 한 번 답할 수 있어 쓰지 않는다. */
+fun nobody(): String = "http://127.0.0.1:${ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }}"
