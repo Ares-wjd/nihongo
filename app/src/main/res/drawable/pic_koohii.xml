@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:strokeColor="@color/pic_gray"
+        android:strokeWidth="4.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30.3 29Q24.9 23.6 30.3 18.2Q35.6 12.8 30.3 8.4M47.9 29Q42.5 23.6 47.9 18.2Q53.3 12.8 47.9 8.4" />
+    <path
+        android:strokeColor="@color/pic_red"
+        android:strokeWidth="7.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M64.5 50.5L69.4 50.5C74.6 50.5 78.7 54.7 78.7 59.8C78.7 64.9 74.6 69.1 69.4 69.1L62.6 69.1" />
+    <path
+        android:fillColor="@color/pic_red"
+        android:pathData="M13.6 40.7L66.5 40.7L66.5 76Q66.5 89.7 52.8 89.7L27.3 89.7Q13.6 89.7 13.6 76Z" />
+    <path
+        android:fillColor="@color/pic_dark_red"
+        android:pathData="M13.6 40.7C13.6 45.3 25.4 49 40 49C54.6 49 66.5 45.3 66.5 40.7C66.5 36.1 54.6 32.4 40 32.4C25.4 32.4 13.6 36.1 13.6 40.7Z" />
+    <path
+        android:fillColor="@color/pic_hair"
+        android:pathData="M18.5 41.7C18.5 44.8 28.1 47.4 40 47.4C51.9 47.4 61.6 44.8 61.6 41.7C61.6 38.6 51.9 36 40 36C28.1 36 18.5 38.6 18.5 41.7Z" />
+    <path
+        android:fillColor="@color/pic_cream"
+        android:pathData="M30.3 76.9C23.4 67.2 35.1 54.4 45.9 57.4C56.7 60.3 53.8 75 44 79.9C39.1 82.3 33.2 81.4 30.3 76.9Z" />
+    <path
+        android:fillColor="@color/pic_hair"
+        android:pathData="M33.2 75.5C28.3 68.1 37.1 58.8 44.9 60.8C52.8 63.2 50.3 73.5 43 76.9C39.1 78.9 35.4 78.5 33.2 75.5Z" />
+    <path
+        android:strokeColor="@color/pic_cream"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M34.7 75Q40 73 40 68.6Q40 64.2 45.4 62.7" />
+</vector>

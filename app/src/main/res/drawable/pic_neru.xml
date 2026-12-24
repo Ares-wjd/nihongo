@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="@color/pic_brown"
+        android:pathData="M30.3 13.8L65.7 13.8C69.3 13.8 72.2 16.7 72.2 20.2L72.2 75C72.2 78.5 69.3 81.4 65.7 81.4L30.3 81.4C26.7 81.4 23.8 78.5 23.8 75L23.8 20.2C23.8 16.7 26.7 13.8 30.3 13.8Z" />
+    <path
+        android:fillColor="@color/pic_cream"
+        android:pathData="M31.9 17.8L64.1 17.8C66.3 17.8 68.1 19.6 68.1 21.8L68.1 73.4C68.1 75.6 66.3 77.4 64.1 77.4L31.9 77.4C29.7 77.4 27.9 75.6 27.9 73.4L27.9 21.8C27.9 19.6 29.7 17.8 31.9 17.8Z" />
+    <path
+        android:fillColor="@color/pic_white"
+        android:pathData="M37.5 20.2L58.5 20.2C62.5 20.2 65.7 23.5 65.7 27.5L65.7 33.9C65.7 37.9 62.5 41.2 58.5 41.2L37.5 41.2C33.5 41.2 30.3 37.9 30.3 33.9L30.3 27.5C30.3 23.5 33.5 20.2 37.5 20.2Z" />
+    <path
+        android:fillColor="@color/pic_skin"
+        android:pathData="M34.3 37.9C34.3 45.5 40.5 51.7 48 51.7C55.6 51.7 61.8 45.5 61.8 37.9C61.8 30.4 55.6 24.2 48 24.2C40.5 24.2 34.3 30.4 34.3 37.9Z" />
+    <path
+        android:fillColor="@color/pic_hair"
+        android:pathData="M33.9 38.7C32.3 17.7 63.6 17.7 62.1 38.7C58.5 36.7 55.8 34.1 54.5 30.1C49.2 34.1 41.4 34.1 38.8 32.1C38.2 34.7 36.9 36.7 33.9 38.7Z" />
+    <path
+        android:strokeColor="@color/pic_ink"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41.2 39.5Q43 41.8 44.8 39.5M51.1 39.5Q53 41.8 54.8 39.5" />
+    <path
+        android:strokeColor="@color/pic_ink"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M45.7 45Q47.9 46.6 50.1 45" />
+    <path
+        android:fillColor="@color/pic_blue"
+        android:pathData="M22.2 55.6Q48 49.2 73.8 55.6L73.8 76.6Q73.8 82.2 68.1 82.2L27.9 82.2Q22.2 82.2 22.2 76.6Z" />
+    <path
+        android:fillColor="@color/pic_sky"
+        android:pathData="M22.2 55.6Q48 49.2 73.8 55.6L73.8 62.1Q48 55.6 22.2 62.1Z" />
+</vector>

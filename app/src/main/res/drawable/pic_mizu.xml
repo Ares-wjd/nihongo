@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="@color/pic_sky"
+        android:pathData="M21.8 10.7L74.2 10.7L67.7 79.2Q66.9 85.3 61.1 85.3L34.9 85.3Q29.1 85.3 28.3 79.2Z" />
+    <path
+        android:fillColor="@color/pic_glass"
+        android:pathData="M27.4 15.7L68.6 15.7L62.8 77.7Q62.4 80.3 59.9 80.3L36.1 80.3Q33.6 80.3 33.2 77.7Z" />
+    <path
+        android:fillColor="@color/pic_blue"
+        android:pathData="M29.2 34.9Q38.6 28.9 48 34.9Q57.4 40.9 66.8 34.9L62.8 77.7Q62.4 80.3 59.9 80.3L36.1 80.3Q33.6 80.3 33.2 77.7Z" />
+    <path
+        android:strokeColor="@color/pic_glass"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M37.4 45L39.5 66.1" />
+</vector>

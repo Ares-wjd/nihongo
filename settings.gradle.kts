@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "nihongo"
-include(":app", ":words")
+include(":app", ":words", ":pictures")

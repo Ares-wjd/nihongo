@@ -11,6 +11,7 @@
 - `docs/status.md` 현재 상태·다음 할 일(인수인계)
 - `docs/chats.md` 채팅 목록
 - `docs/words.md` 단어 파일 형식·번호·고치는 법
+- `docs/pictures.md` 단어 그림 방식·확인 순서
 - `docs/tasks/` 이전 작업 채팅 기록
 
 ## 응답 규칙
