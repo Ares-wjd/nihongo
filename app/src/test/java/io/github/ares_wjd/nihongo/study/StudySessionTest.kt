@@ -142,6 +142,36 @@ class StudySessionTest {
     }
 
     @Test
+    fun `이미 알아요에서 어려움이 나오면 보통 새 단어`() {
+        val session = start()
+        val word = session.next()!!.wordId
+        session.alreadyKnown(4_000)
+        session.next()
+        assertEquals(AnswerResult.LEARN_AS_NEW, session.answer(Rating.HARD, 10_000, noonOf(DAY0)))
+        assertNull(store.state(word))
+        assertEquals(3, session.finish().count { it.wordId == word })
+        assertEquals(2.3065, store.state(word)!!.stability, 0.0005)
+    }
+
+    @Test
+    fun `복습의 어려움은 기록되고 다시 나오지 않는다`() {
+        addReviews(1)
+        val word = catalog.orderedIds[100]
+        val session = start()
+        while (true) {
+            when (val item = session.next() ?: break) {
+                is Card -> session.cardSeen(1_000)
+                is Question -> assertEquals(AnswerResult.CORRECT, session.answer(if (item.wordId == word) Rating.HARD else Rating.GOOD, 1_000, noonOf(DAY0)))
+            }
+        }
+        val log = store.log.single { it.wordId == word }
+        assertEquals(Rating.HARD, log.rating)
+        assertTrue(log.correct)
+        assertEquals(Stage.REVIEW_4, store.state(word)!!.stage)
+        assertEquals(0, store.state(word)!!.lapses)
+    }
+
+    @Test
     fun `이미 알아요를 하나라도 틀리면 보통 새 단어`() {
         val session = start()
         val word = session.next()!!.wordId

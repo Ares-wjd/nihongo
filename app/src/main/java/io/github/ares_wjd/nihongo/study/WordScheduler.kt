@@ -10,8 +10,8 @@ class WordScheduler(
     private val fsrs: Fsrs = Fsrs(config.desiredRetention),
 ) {
     /** 새 단어의 첫 답. 첫 복습은 맞았든 틀렸든 다음 날. 그래서 같은 날 뒤 문제를 틀려도 날짜는 바뀌지 않는다. */
-    fun start(wordId: Int, correct: Boolean, today: Long): WordState {
-        val memory = fsrs.first(if (correct) Rating.GOOD else Rating.AGAIN)
+    fun start(wordId: Int, rating: Rating, today: Long): WordState {
+        val memory = fsrs.first(rating)
         return newState(wordId, memory, today, dueDay = today + 1, stage = Stage.REVIEW_1)
     }
 
@@ -22,15 +22,14 @@ class WordScheduler(
     }
 
     /** 복습의 첫 답. [reviewsOn]은 그날 예정된 복습 수. */
-    fun review(state: WordState, correct: Boolean, today: Long, reviewsOn: (Long) -> Int): WordState {
-        val rating = if (correct) Rating.GOOD else Rating.AGAIN
+    fun review(state: WordState, rating: Rating, today: Long, reviewsOn: (Long) -> Int): WordState {
         val memory = fsrs.next(Memory(state.stability, state.difficulty), today - state.lastReviewDay, rating)
         val updated = state.copy(
             stability = memory.stability,
             difficulty = memory.difficulty,
             lastReviewDay = today,
         )
-        if (!correct) return updated.copy(dueDay = today + 1, stage = Stage.REVIEW_1, lapses = state.lapses + 1)
+        if (!rating.isCorrect) return updated.copy(dueDay = today + 1, stage = Stage.REVIEW_1, lapses = state.lapses + 1)
 
         val interval = min(fsrs.intervalDays(memory.stability), config.maxIntervalDays)
         return updated.copy(dueDay = today + quietest(spreadRange(interval), interval, today, reviewsOn), stage = state.stage.next())

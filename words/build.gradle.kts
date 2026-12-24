@@ -30,6 +30,8 @@ fun wordTool(name: String, summary: String, vararg arguments: String) = tasks.re
 
 wordTool("orderWords", "순서 번호를 다시 매겨 단어 파일에 쓴다. 단어 파일을 고친 뒤 실행.", "order", wordFolder)
 
+wordTool("buildForms", "동사와 형용사의 존댓말·과거·부정을 만들어 forms.json에 쓴다. 단어 파일을 고친 뒤 실행.", "forms", wordFolder)
+
 // 이전 배포의 단어 파일은 -PpreviousWords=<경로>로 넘긴다(tools/check-words.sh가 찾아 줌).
 val checkWords = wordTool(
     "checkWords",

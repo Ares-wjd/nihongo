@@ -6,10 +6,17 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.Card
+import io.github.ares_wjd.nihongo.study.Rating
+import io.github.ares_wjd.nihongo.study.TypingHint
+import io.github.ares_wjd.nihongo.study.TypingStep
+import io.github.ares_wjd.nihongo.study.UnlistedAnswer
+import io.github.ares_wjd.nihongo.study.noonOf
 import io.github.ares_wjd.nihongo.study.DAY0
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.finish
 import io.github.ares_wjd.nihongo.words.Edition
+import io.github.ares_wjd.nihongo.words.Verdict
+import io.github.ares_wjd.nihongo.words.WordJson
 import io.github.ares_wjd.nihongo.words.WordCheck
 import io.github.ares_wjd.nihongo.words.WordFile
 import io.github.ares_wjd.nihongo.words.WordOrder
@@ -54,6 +61,46 @@ class WordBookTest {
         assertTrue(words.all { it.id == it.order })
         val first = StudyEngine(store, book, 10).startSession(DAY0, Random(1)).finish().filterIsInstance<Card>().map { it.wordId }
         assertEquals((1..10).toList(), first)
+    }
+
+    @Test
+    fun `실제 단어로 채점하고 목록에 없던 답을 저장한다`() {
+        val engine = StudyEngine(store, book, 10)
+        fun type(id: Int, vararg texts: String): TypingStep =
+            engine.meaningTyping(book.judge, id) { noonOf(DAY0) }.let { t -> texts.map(t::submit).last() }
+        fun idOf(word: String) = words.single { it.word == word }.id
+        val taberu = idOf("食べる")
+        assertEquals(TypingStep.Correct(Rating.GOOD), type(taberu, "먹는"))
+        assertEquals(TypingStep.TryAgain(TypingHint.TONE), type(idOf("ありがとう"), "감사합니다"))
+        assertEquals(TypingStep.TryAgain(TypingHint.TONE), type(idOf("大丈夫"), "괜찮아요"))
+        assertEquals(TypingStep.TryAgain(TypingHint.TONE), type(idOf("だめ"), "안 돼요"))
+        assertEquals(TypingStep.TryAgain(TypingHint.TONE), type(idOf("よろしく"), "잘 부탁합니다"))
+        listOf("잘 먹었습니다", "잘 먹었어요", "잘 먹었어").forEach { assertEquals(TypingStep.Correct(Rating.GOOD), type(idOf("ごちそうさま"), it)) }
+
+        assertEquals(TypingStep.Wrong("물은 다른 단어의 뜻이에요."), type(taberu, "물", "물"))
+        learn(20) // 水는 18번
+        assertEquals(TypingStep.Wrong("물은 水(みず)예요."), type(taberu, "물", "물"))
+        assertEquals(TypingStep.Wrong("왔다는 来た(きた)예요."), type(idOf("来る"), "왔다", "왔다"))
+
+        assertTrue(store.unlistedAnswers().isEmpty())
+        type(taberu, "식사하다", "먹다")
+        type(idOf("水"), "생수", "H2O")
+        assertEquals(listOf("H2O", "생수", "식사하다"), store.unlistedAnswers().map { it.text })
+        assertEquals(noonOf(DAY0).toEpochMilli(), store.unlistedAnswers().last().answeredAtMillis)
+    }
+
+    @Test
+    fun `모든 인정 뜻과 비슷한말은 정답이고 다른 형태는 정답이 아니다`() {
+        val forms = WordJson.readForms(context.assets.open("words/forms.json").bufferedReader().use { it.readText() })
+        for (word in words) for (text in word.accepted) assertEquals("${word.word} $text", Verdict.Correct, book.judge.judge(word.id, text))
+        for (form in forms) {
+            form.same.forEach { assertEquals(Verdict.Correct, book.judge.judge(form.id, it)) }
+            form.polite?.ko.orEmpty().forEach { assertEquals(it, Verdict.Tone(form.polite!!), book.judge.judge(form.id, it)) }
+            form.past?.ko.orEmpty().forEach { assertEquals(it, Verdict.OtherForm(form.past!!), book.judge.judge(form.id, it)) }
+            form.negative?.ko.orEmpty().forEach { assertEquals(it, Verdict.OtherForm(form.negative!!), book.judge.judge(form.id, it)) }
+        }
+        val predicates = words.filter { it.pos.name.startsWith("VERB") || it.pos.name.startsWith("ADJECTIVE") }
+        assertTrue(forms.map { it.id }.containsAll(predicates.map { it.id }))
     }
 
     @Test
@@ -103,6 +150,7 @@ class WordBookTest {
     fun `시험판 기록은 정식판에서 비워지고 정식판 기록은 이후에도 그대로`() {
         store.prepareFor(Edition.TRIAL)
         learn(20)
+        store.addUnlisted(UnlistedAnswer(wordId = 1, text = "식사", answeredAtMillis = 0))
         val trial = store.allStates()
         store.prepareFor(Edition.TRIAL) // 시험판끼리 업데이트
         assertEquals(trial, store.allStates())
@@ -110,6 +158,7 @@ class WordBookTest {
         store.prepareFor(Edition.RELEASE)
         assertTrue(store.allStates().isEmpty())
         assertTrue(store.daysBefore(DAY0 + 100, 100).isEmpty())
+        assertTrue(store.unlistedAnswers().isEmpty())
         AnswerSource.entries.forEach { assertTrue(store.answers(allDays, it).isEmpty()) }
 
         learn(20)
@@ -122,6 +171,7 @@ class WordBookTest {
         db.dao().deleteTrialStates()
         db.dao().deleteTrialAnswers()
         db.dao().deleteTrialDays()
+        db.dao().deleteTrialUnlisted()
         assertEquals(days, store.daysBefore(DAY0 + 100, 100))
         assertEquals(states, store.allStates())
         assertEquals(answers, store.answers(allDays, AnswerSource.STUDY))

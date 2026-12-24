@@ -25,9 +25,11 @@
   - 예문: Tatoeba 197개, 직접 쓴 것 3개(いただきます, 七, こんばんは)
   - 앱은 `WordBook.load`로 단어 파일을 읽고, 열 때 `StudyStore.prepareFor(edition)`을 먼저 불러야 함(3~4단계에서 연결)
 - **단어 그림 첫 묶음 30장 완료**(뺀 단어 없음) → `docs/pictures.md`, 모음 `docs/pictures.png`. 도구는 `pictures/` 모듈. 화면에는 아직 연결하지 않음
+- **뜻 쓰기 채점·오답 설명**(화면 없음): `MeaningJudge`(판정과 설명), `MeaningTyping`(기회 두 번), Rating에 HARD, 목록에 없던 답 저장. 비슷한말 92개, 다른 형태 62단어 → `docs/plan.md`, `docs/words.md`
 
 ## 다음 할 일
 - 3단계(카드와 문제 5종 화면, 소리, 다크 모드, 예문 출처를 보여 주는 정보 화면). 사용자 지시 대기
+- 뜻 쓰기 화면은 `StudyEngine.meaningTyping`으로 시작하고, 나온 점수를 `StudySession.answer(rating, …)`에 넘김
 - `WordBook`과 `StudyEngine`은 백그라운드 스레드에서 호출
 
 ## 미결정

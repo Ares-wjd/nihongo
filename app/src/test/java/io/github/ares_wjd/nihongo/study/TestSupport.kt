@@ -14,6 +14,7 @@ class FakeCatalog(size: Int) : WordCatalog {
 
 class MemoryStore : StudyStore {
     val states = HashMap<Int, WordState>()
+    private val unlisted = ArrayList<UnlistedAnswer>()
     private val dayRecords = TreeMap<Long, DayRecord>()
     private val byDue = TreeMap<Long, TreeSet<Int>>()
     val log = ArrayList<AnswerLog>()
@@ -40,6 +41,8 @@ class MemoryStore : StudyStore {
     override fun day(day: Long) = dayRecords[day]
     override fun saveDay(record: DayRecord) { check(dayRecords.put(record.day, record) == null) }
     override fun daysBefore(day: Long, count: Int) = dayRecords.headMap(day, false).descendingMap().values.take(count)
+    override fun addUnlisted(answer: UnlistedAnswer) { unlisted += answer.copy(id = unlisted.size + 1L) }
+    override fun unlistedAnswers() = unlisted.reversed()
     override fun answers(days: LongRange, source: AnswerSource) =
         days.flatMap { logByDay[it].orEmpty() }.filter { it.source == source }
 }
