@@ -148,7 +148,10 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
         SubButton("이미 알아요", { actions.alreadyKnown(state) })
         MainButton("다음", { actions.cardSeen(state) })
     },
-) { WordDetails(state.word) { actions.speak(state.word) } }
+) {
+    Text(state.title, Modifier.padding(bottom = 12.dp), color = colors.main, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    WordDetails(state.word) { actions.speak(state.word) }
+}
 
 /** 그림, 표기, 가나, 뜻, 다른 읽기, 예문. 카드, 답 화면, 단어장이 같이 쓴다. */
 @Composable

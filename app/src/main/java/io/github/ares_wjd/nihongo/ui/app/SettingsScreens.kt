@@ -17,6 +17,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import io.github.ares_wjd.nihongo.ui.study.label
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import io.github.ares_wjd.nihongo.words.ExampleSource
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordPack
 import java.io.File
 
 data class SettingsState(
@@ -114,8 +116,8 @@ private fun Update(state: UpdateState, actions: SettingsActions) {
 
 /** 단어와 예문의 출처. [notices]는 THIRD_PARTY_NOTICES.md의 내용. */
 @Composable
-fun CreditsScreen(words: List<Word>, notices: String, onOpen: (String) -> Unit) {
-    val (borrowed, own) = words.filter { it.example != null }.partition { it.example!!.source is ExampleSource.Tatoeba }
+fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
+    val (own, borrowed) = remember(pack) { pack.readyIds.partition(pack::hasOwnExample) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Section("단어") { Note("기초 회화 단어예요. 시험용이나 공식 N5 목록이 아니에요. 사전 파일과 빈도 자료는 넣지 않았어요.") }
@@ -129,9 +131,10 @@ fun CreditsScreen(words: List<Word>, notices: String, onOpen: (String) -> Unit) 
             }
         }
         item { Heading("이 앱이 직접 쓴 예문") }
-        items(own, key = { it.id }) { ExampleRow(it, "직접 씀", null) }
+        items(own, key = { it }) { ExampleRow(pack[it]!!, "직접 씀", null) }
         item { Heading("Tatoeba 예문") }
-        items(borrowed, key = { it.id }) { word ->
+        items(borrowed, key = { it }) { id ->
+            val word = pack[id]!!
             val source = word.example!!.source as ExampleSource.Tatoeba
             ExampleRow(word, "${source.author}, 문장 번호 ${source.id}, CC BY 2.0 FR") { onOpen("https://tatoeba.org/sentences/show/${source.id}") }
         }

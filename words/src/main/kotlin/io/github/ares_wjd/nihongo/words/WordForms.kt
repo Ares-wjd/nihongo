@@ -103,10 +103,16 @@ enum class JapaneseForm {
 
 object MeaningText {
     private val NOTE = "\\([^)]*\\)".toRegex()
-    private val IGNORED = "[\\s\\p{Punct}\\p{IsPunctuation}]+".toRegex()
+    private val PUNCTUATION = setOf(
+        CharCategory.CONNECTOR_PUNCTUATION, CharCategory.DASH_PUNCTUATION, CharCategory.START_PUNCTUATION, CharCategory.END_PUNCTUATION,
+        CharCategory.INITIAL_QUOTE_PUNCTUATION, CharCategory.FINAL_QUOTE_PUNCTUATION, CharCategory.OTHER_PUNCTUATION,
+    )
+
+    // 빌드할 때와 기기에서 결과가 같아야 하므로 정규식의 글자 종류에 기대지 않는다.
+    private fun ignored(c: Char) = c.isWhitespace() || c in '!'..'/' || c in ':'..'@' || c in '['..'`' || c in '{'..'~' || c.category in PUNCTUATION
 
     /** 비교용: 괄호 설명, 띄어쓰기, 문장부호를 지운다. */
-    fun normalize(text: String): String = text.replace(NOTE, "").replace(IGNORED, "")
+    fun normalize(text: String): String = text.replace(NOTE, "").filterNot(::ignored)
 
     /** 화면용: 괄호 설명만 뺀다. */
     fun withoutNote(text: String): String = text.replace(NOTE, "").trim()

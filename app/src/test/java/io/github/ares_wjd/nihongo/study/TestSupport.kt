@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.study
 
+import io.github.ares_wjd.nihongo.words.CorrectionKind
 import io.github.ares_wjd.nihongo.words.Edition
 import java.time.Instant
 import java.util.TreeMap
@@ -10,6 +11,12 @@ class FakeCatalog(size: Int) : WordCatalog {
     override val orderedIds = (1..size).toList()
     override fun contains(wordId: Int) = wordId in 1..orderedIds.size
     override fun kanaLength(wordId: Int) = wordId % 8 + 1
+
+    /** 단어별 정정. n번째가 정정 번호 n */
+    val corrections = HashMap<Int, List<Set<CorrectionKind>>>()
+    override val correctedIds get() = corrections.keys
+    override fun correction(wordId: Int) = corrections[wordId]?.size ?: 0
+    override fun correctedKinds(wordId: Int, after: Int) = corrections[wordId].orEmpty().drop(after).flatten().toSet()
 }
 
 class MemoryStore : StudyStore {
@@ -31,6 +38,12 @@ class MemoryStore : StudyStore {
         states.put(state.wordId, state)?.let { old -> byDue.getValue(old.dueDay).remove(old.wordId) }
         byDue.getOrPut(state.dueDay) { TreeSet() } += state.wordId
     }
+    override fun removeState(wordId: Int) { states.remove(wordId)?.let { byDue.getValue(it.dueDay).remove(wordId) } }
+    private val relearn = HashMap<Int, RelearnWord>()
+    override fun relearn(wordId: Int) = relearn[wordId]
+    override fun relearnWords() = relearn.values.toList()
+    override fun saveRelearn(word: RelearnWord) { relearn[word.wordId] = word }
+    override fun removeRelearn(wordId: Int) { relearn.remove(wordId) }
     override fun allStates() = states.values.sortedBy { it.wordId }
     override fun startedWordIds(): Set<Int> = states.keys
     override fun dueUntil(day: Long) = byDue.headMap(day, true).values.flatten().map(states::getValue)

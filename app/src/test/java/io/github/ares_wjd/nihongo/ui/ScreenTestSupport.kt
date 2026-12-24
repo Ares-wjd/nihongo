@@ -37,12 +37,12 @@ class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY) : Speaker {
 }
 
 /** 실제 단어 파일과 메모리 DB로 만든 앱. 시계는 직접 돌린다. */
-class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1) {
+class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null) {
     val context: Context = ApplicationProvider.getApplicationContext()
     val speaker = FakeSpeaker(voice)
-    var now: Instant = Instant.parse("2027-01-04T10:00:00Z")
+    var now: Instant = before?.now ?: Instant.parse("2027-01-04T10:00:00Z")
     var elapsed = 0L
-    private val db = Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
+    private val db: StudyDatabase = before?.db ?: Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
     val graph = AppGraph(
         context, worker = Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
         openStore = { RoomStudyStore(db) }, createSpeaker = { speaker },
@@ -54,14 +54,21 @@ class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1) {
     }
 }
 
+/** 화면 그대로의 그림. 창이 떠 있으면 그 창만. */
+fun SemanticsNodeInteraction.picture(): Bitmap {
+    val view = (fetchSemanticsNode().root as ViewRootForTest).view
+    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    InstrumentationRegistry.getInstrumentation().runOnMainSync { view.draw(Canvas(bitmap)) }
+    return bitmap
+}
+
+fun Bitmap.save(file: File) {
+    file.parentFile!!.mkdirs()
+    file.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
 /** 화면을 build/screens에 그림으로 남긴다. 눈으로 확인할 때 쓴다. */
 fun ComposeContentTestRule.saveScreen(name: String) = onRoot().saveScreen(name)
 
 /** 창이 떠 있으면 그 창에 있는 것으로 부른다. */
-fun SemanticsNodeInteraction.saveScreen(name: String) {
-    val folder = File("build/screens").apply { mkdirs() }
-    val view = (fetchSemanticsNode().root as ViewRootForTest).view
-    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-    InstrumentationRegistry.getInstrumentation().runOnMainSync { view.draw(Canvas(bitmap)) }
-    folder.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-}
+fun SemanticsNodeInteraction.saveScreen(name: String) = picture().save(File("build/screens/$name.png"))

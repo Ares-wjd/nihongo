@@ -13,6 +13,7 @@ import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.study.QuizMaker
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.StudyStore
+import io.github.ares_wjd.nihongo.study.applyCorrections
 import io.github.ares_wjd.nihongo.study.studyDayOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,8 +44,11 @@ class AppGraph(
     val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
     val update = AppUpdate(context)
     val book: WordBook by lazy { WordBook.load(context) }
-    val store: StudyStore by lazy { openStore(context).also { it.prepareFor(book.edition) } }
-    val quizMaker: QuizMaker by lazy { QuizMaker(book.words, book.groups, book.judge) }
+    val store: StudyStore by lazy { openStore(context).also {
+        it.prepareFor(book.edition)
+        applyCorrections(it, book, today())
+    } }
+    val quizMaker: QuizMaker by lazy { QuizMaker(book.pack, book.judge) }
 
     /** 목표 시간을 바꾸면 달라지므로 쓸 때마다 만든다. */
     fun engine() = StudyEngine(store, book, settings.goalMinutes(today()))

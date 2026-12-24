@@ -30,6 +30,20 @@ data class WordState(
     val lapses: Int,
     val lastReviewDay: Long,
     val startedDay: Long,
+    /** 배우기 시작할 때 단어 파일의 정정 번호 */
+    val correction: Int = 0,
+)
+
+/** 뜻이나 읽기가 정정되어 다시 배울 단어. 카드에 한 번 알리고, 답하기 시작하면 지운다. */
+@Entity(tableName = "relearn_word")
+data class RelearnWord(
+    @PrimaryKey val wordId: Int,
+    /** 여기까지 처리한 정정 번호 */
+    val correction: Int,
+    val meaning: Boolean,
+    val reading: Boolean,
+    /** 이 학습일부터 새 단어로 낸다. */
+    val fromDay: Long,
 )
 
 /** 공부한 날의 시작 상태. 그날 첫 답을 할 때 한 번 쓴다. 공부하지 않은 날은 없다. */

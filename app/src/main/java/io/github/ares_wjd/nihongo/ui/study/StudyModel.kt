@@ -14,6 +14,7 @@ import io.github.ares_wjd.nihongo.study.Question
 import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.Quiz
 import io.github.ares_wjd.nihongo.study.Rating
+import io.github.ares_wjd.nihongo.study.RelearnWord
 import io.github.ares_wjd.nihongo.study.StudyFlow
 import io.github.ares_wjd.nihongo.study.StudySession
 import io.github.ares_wjd.nihongo.study.TypingHint
@@ -42,7 +43,7 @@ sealed interface StudyState {
         val word: Word
     }
 
-    data class CardStep(override val id: Int, override val header: Header, override val word: Word) : Step
+    data class CardStep(override val id: Int, override val header: Header, override val word: Word, /** 새 단어 또는 바뀐 것 */ val title: String) : Step
 
     /** [hint]는 뜻 쓰기의 첫 번째가 정답이 아닐 때의 안내. */
     /** [practice]면 듣기를 나중으로 미룰 수 없다. */
@@ -90,6 +91,9 @@ class StudyModel(
     private var typing: MeaningTyping? = null
     private var lastId = 0
 
+    /** 배운 단어. 문제마다 DB에서 모두 읽지 않도록 한 번 읽고 답할 때마다 더한다. */
+    private val learned by lazy { graph.store.startedWordIds().toMutableSet() }
+
     // 푼 시간. 다른 앱에 가 있던 동안은 뺀다.
     private var shownAt = 0L
     private var leftAt: Long? = null
@@ -130,7 +134,7 @@ class StudyModel(
         if (quiz.type == QuestionType.WORD_CHOICE) {
             finish(Rating.of(correct), option.label(), picked = true) { graph.book.judge.explainJapaneseChoice(option.id) }
         } else {
-            finish(Rating.of(correct), option.meanings.first(), picked = true) { graph.book.judge.explainMeaningChoice(option.id, learned()) }
+            finish(Rating.of(correct), option.meanings.first(), picked = true) { graph.book.judge.explainMeaningChoice(option.id, learned::contains) }
         }
     }
 
@@ -193,13 +197,13 @@ class StudyModel(
             null -> mutableState.value = StudyState.Finished
             is Card -> {
                 val word = graph.book[item.wordId]!!
-                mutableState.value = StudyState.CardStep(++lastId, header, word)
+                mutableState.value = StudyState.CardStep(++lastId, header, word, cardTitle(graph.store.relearn(word.id)))
                 speak(word)
             }
             is Question -> {
                 question = item
-                val quiz = graph.quizMaker.make(item, learned(), graph.random)
-                typing = if (quiz is TypingQuiz) graph.engine().meaningTyping(graph.book.judge, item.wordId, graph::now) else null
+                val quiz = graph.quizMaker.make(item, learned::contains, graph.random)
+                typing = if (quiz is TypingQuiz) graph.engine().meaningTyping(graph.book.judge, item.wordId, learned::contains, graph::now) else null
                 mutableState.value = StudyState.QuizStep(++lastId, header, quiz, practice = item.source == AnswerSource.PRACTICE)
                 // 한국어를 보고 일본어를 떠올리는 문제는 소리가 답이므로 답한 뒤에만 들려준다.
                 if (item.type != QuestionType.WORD_CHOICE && quiz !is BuildQuiz) speak(quiz.word)
@@ -212,6 +216,7 @@ class StudyModel(
         // 답을 기록하면 이 단어도 배운 단어가 되므로 설명을 먼저 만든다.
         val line = if (rating.isCorrect) null else explanation()
         val result = flow.answer(rating, spent(), graph.now())
+        if (graph.store.state(word.id) != null) learned += word.id
         // 이미 알아요의 가나 조립이 남았으면 답을 보여 주지 않고 바로 낸다.
         if (question.source == AnswerSource.KNOWN_CHECK && result == AnswerResult.CORRECT && question.type == QuestionType.MEANING_TYPING) return showNext()
         mutableState.value = StudyState.AnswerStep(
@@ -235,8 +240,6 @@ class StudyModel(
 
     private fun spent() = (graph.elapsed() - shownAt).coerceAtLeast(0)
 
-    private fun learned(): (Int) -> Boolean = graph.store.startedWordIds().let { ids -> ids::contains }
-
     /** 화면에 보이는 [from]에서 누른 것만 받는다. 두 번 눌러도 한 번만 처리된다. */
     private inline fun <reified S : StudyState> act(from: StudyState, crossinline block: (S) -> Unit) = work {
         if (state.value === from && from is S) block(from)
@@ -250,6 +253,12 @@ class StudyModel(
         const val VOICE_WAIT_MILLIS = 3_000L
     }
 }
+
+/** 카드 맨 위의 글. 정정된 단어는 무엇이 바뀌었는지 알린다. */
+fun cardTitle(relearn: RelearnWord?): String = listOfNotNull(
+    "뜻이 바뀌었어요".takeIf { relearn?.meaning == true },
+    "읽는 법이 바뀌었어요".takeIf { relearn?.reading == true },
+).joinToString("\n").ifEmpty { "새 단어" }
 
 /** 水(みず). 가나 단어는 한 번만. */
 fun Word.label() = if (word == kana) word else "$word($kana)"

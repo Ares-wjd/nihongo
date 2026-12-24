@@ -1,6 +1,10 @@
 package io.github.ares_wjd.nihongo.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +19,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import io.github.ares_wjd.nihongo.data.AppUpdate
+import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.sound.VoiceStatus
+import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.QuestionType
@@ -45,18 +52,31 @@ import java.time.Duration
 abstract class AppScreens {
     @get:Rule
     val rule = createComposeRule()
-    protected val app = TestApp()
-    protected lateinit var model: AppModel
+    protected var app = TestApp()
+    protected var model by mutableStateOf<AppModel?>(null)
+    protected var dark by mutableStateOf(false)
+    protected var fontScale by mutableStateOf(1f)
 
     @After
     fun close() = app.close()
 
     protected fun open(dark: Boolean = false, fontScale: Float = 1f) {
+        this.dark = dark
+        this.fontScale = fontScale
         model = AppModel(app.graph)
         rule.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) { NihongoTheme(dark) { AppScreen(model) } }
+            CompositionLocalProvider(LocalDensity provides Density(density.density, this.fontScale)) {
+                NihongoTheme(this.dark) { model?.let { key(it) { AppScreen(it) } } }
+            }
         }
+        rule.waitForIdle()
+    }
+
+    /** 앱을 강제로 껐다가 같은 기록으로 다시 연다. */
+    protected fun restart(voice: VoiceStatus = VoiceStatus.READY) {
+        app = TestApp(voice, before = app)
+        model = AppModel(app.graph)
         rule.waitForIdle()
     }
 
@@ -72,7 +92,7 @@ abstract class AppScreens {
 
     /** 공부 화면을 끝까지 푼다. [wrong]인 단어는 처음에 한 번 틀린다. */
     protected fun studyAll(wrong: Set<Int> = emptySet(), until: (StudyState) -> Boolean = { false }) {
-        val study = model.study!!
+        val study = model!!.study!!
         val missed = mutableSetOf<Int>()
         repeat(2_000) {
             val now = study.state.value
@@ -103,13 +123,13 @@ class AppScreenTest : AppScreens() {
         open()
         rule.onNodeWithText("시작").assertIsDisplayed()
         tap("시작")
-        assertEquals(Screen.Study, model.screens.value.last())
+        assertEquals(Screen.Study, model!!.screens.value.last())
         studyAll { it is StudyState.AnswerStep }
         rule.onNodeWithContentDescription("닫기").performClick()
         rule.onNodeWithText("이어서 하기").assertIsDisplayed()
         tap("이어서 하기")
         studyAll(wrong = setOf(103))
-        assertTrue(model.screens.value.last() is Screen.DayDone)
+        assertTrue(model!!.screens.value.last() is Screen.DayDone)
         rule.onNodeWithText("오늘 완료").assertIsDisplayed()
         rule.onNodeWithText("15").assertExists() // 푼 단어: 복습 5, 새 단어 10
         rule.onNodeWithText("93%").assertExists()
@@ -120,11 +140,11 @@ class AppScreenTest : AppScreens() {
         tap("마치기")
         rule.onNodeWithText("오늘 완료").assertIsDisplayed()
         rule.onNodeWithText("이번 주 공부한 날 1일").assertExists()
-        assertNull(model.study)
+        assertNull(model!!.study)
         tap("새 단어 5개 더 하기")
         studyAll()
-        assertTrue(model.screens.value.last() is Screen.DayDone)
-        assertEquals(20, (model.screens.value.last() as Screen.DayDone).summary.words)
+        assertTrue(model!!.screens.value.last() is Screen.DayDone)
+        assertEquals(20, (model!!.screens.value.last() as Screen.DayDone).summary.words)
     }
 
     @Test
@@ -145,7 +165,7 @@ class AppScreenTest : AppScreens() {
         repeat(25) { save(101 + it, today) }
         open()
         tap("시작")
-        val study = model.study!!
+        val study = model!!.study!!
         studyAll { it is StudyState.QuizStep && (it.quiz as? ChoiceQuiz)?.type == QuestionType.LISTENING_CHOICE }
         study.listenLater(study.state.value)
         rule.waitForIdle()
@@ -156,7 +176,7 @@ class AppScreenTest : AppScreens() {
         tap("마치기")
         tap("남은 듣기 문제 ${left}개")
         studyAll()
-        assertTrue(model.screens.value.last() is Screen.DayDone)
+        assertTrue(model!!.screens.value.last() is Screen.DayDone)
         rule.onNodeWithText("남은 듣기 문제", substring = true).assertDoesNotExist()
     }
 
@@ -173,11 +193,11 @@ class AppScreenTest : AppScreens() {
         rule.onNodeWithText("나중에 할게요").saveScreen("app_cannot_listen")
         rule.onNode(hasText("나중에 할게요") and hasClickAction()).performClick()
         rule.waitForIdle()
-        model.back()
+        model!!.back()
         rule.waitForIdle()
         tap("남은 듣기 문제 1개")
         studyAll()
-        assertEquals(listOf(Screen.Main(Tab.TODAY)), model.screens.value)
+        assertEquals(listOf(Screen.Main(Tab.TODAY)), model!!.screens.value)
         rule.onNodeWithText("이어서 하기").assertExists()
     }
 
@@ -189,7 +209,7 @@ class AppScreenTest : AppScreens() {
         studyAll { it is StudyState.AnswerStep }
         app.now += Duration.ofMinutes(20)
         studyAll()
-        assertEquals(10, (model.screens.value.last() as Screen.DayDone).summary.words)
+        assertEquals(10, (model!!.screens.value.last() as Screen.DayDone).summary.words)
         rule.onNodeWithText("새 단어", substring = true).assertDoesNotExist() // 새 날의 몫은 아직이다.
     }
 
@@ -199,7 +219,7 @@ class AppScreenTest : AppScreens() {
         open(fontScale = 1.8f)
         tap("시작")
         studyAll(until = isListening)
-        model.study!!.run { listenLater(state.value) }
+        model!!.study!!.run { listenLater(state.value) }
         studyAll(wrong = setOf(1, 2, 3))
         rule.saveScreen("app_done_large")
         rule.onNodeWithText("남은 듣기 문제", substring = true).performScrollTo().assertIsDisplayed()
@@ -213,7 +233,7 @@ class AppScreenTest : AppScreens() {
         tap("자유 연습")
         rule.onNodeWithText("맞혀도 복습 날짜는 그대로, 틀린 단어만 내일 다시").assertExists()
         rule.onNodeWithText("연습 시작").assertIsNotEnabled()
-        val topics = model.topics.value!!
+        val topics = model!!.topics.value!!
         assertEquals(30, topics.sumOf { it.words })
         val (a, b) = topics.filter { it.words >= 2 }
         tap("${a.topic} ${a.words}")
@@ -222,43 +242,43 @@ class AppScreenTest : AppScreens() {
         rule.onNodeWithText("고른 단어 ${a.words + b.words}개").assertExists()
         rule.onNodeWithText("연습 시작").assertIsEnabled()
         tap("연습 시작")
-        val first = generateSequence { model.study!!.state.value }.first { it is StudyState.Step } as StudyState.Step
+        val first = generateSequence { model!!.study!!.state.value }.first { it is StudyState.Step } as StudyState.Step
         assertTrue(first.word.topic in listOf(a.topic, b.topic))
         studyAll(wrong = setOf(first.word.id))
         rule.onNodeWithText("자유 연습 끝").assertIsDisplayed()
         rule.onNodeWithText("틀린 단어 1개").assertExists()
         assertEquals(today + 1, app.graph.store.state(first.word.id)!!.dueDay)
         tap("마치기")
-        assertEquals(listOf(Screen.Main(Tab.TODAY)), model.screens.value)
+        assertEquals(listOf(Screen.Main(Tab.TODAY)), model!!.screens.value)
     }
 
     @Test
     fun `하루가 지나 돌아오면 어제 공부를 닫고 오늘 화면을 보여 준다`() {
         open()
         tap("시작")
-        model.onBackground()
+        model!!.onBackground()
         app.now += Duration.ofMinutes(5)
-        model.onForeground()
+        model!!.onForeground()
         rule.waitForIdle()
-        assertEquals(Screen.Study, model.screens.value.last())
-        model.onBackground()
+        assertEquals(Screen.Study, model!!.screens.value.last())
+        model!!.onBackground()
         app.now += Duration.ofHours(20)
-        model.onForeground()
+        model!!.onForeground()
         rule.waitForIdle()
-        assertEquals(listOf(Screen.Main(Tab.TODAY)), model.screens.value)
-        assertNull(model.study)
+        assertEquals(listOf(Screen.Main(Tab.TODAY)), model!!.screens.value)
+        assertNull(model!!.study)
     }
 
     @Test
     fun `뒤로 가기는 앞 화면, 다른 메뉴에서는 오늘로`() {
         open()
-        assertFalse(model.back())
-        model.select(Tab.SETTINGS)
-        model.openCredits()
-        assertTrue(model.back())
-        assertEquals(listOf(Screen.Main(Tab.SETTINGS)), model.screens.value)
-        assertTrue(model.back())
-        assertEquals(listOf(Screen.Main(Tab.TODAY)), model.screens.value)
+        assertFalse(model!!.back())
+        model!!.select(Tab.SETTINGS)
+        model!!.openCredits()
+        assertTrue(model!!.back())
+        assertEquals(listOf(Screen.Main(Tab.SETTINGS)), model!!.screens.value)
+        assertTrue(model!!.back())
+        assertEquals(listOf(Screen.Main(Tab.TODAY)), model!!.screens.value)
         assertEquals("45초", duration(45_400))
         assertEquals("10분", duration(9 * 60_000L + 40_000))
     }
@@ -270,8 +290,8 @@ class AppScreenTest : AppScreens() {
         listOf(1L, 2L, 3L).forEach { app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - it, 10, 60)) }
         open(dark = true)
         rule.saveScreen("app_today_dark")
-        listOf(Tab.WORDS, Tab.SETTINGS).forEach { model.select(it); rule.waitForIdle(); rule.saveScreen("app_${it.name.lowercase()}_dark") }
-        model.select(Tab.TODAY)
+        listOf(Tab.WORDS, Tab.SETTINGS).forEach { model!!.select(it); rule.waitForIdle(); rule.saveScreen("app_${it.name.lowercase()}_dark") }
+        model!!.select(Tab.TODAY)
         rule.waitForIdle()
         assertFalse(AppUpdate.LATEST.isEmpty())
     }
@@ -282,7 +302,7 @@ class AppScreenTest : AppScreens() {
         open(fontScale = 1.8f)
         rule.saveScreen("app_today_large")
         rule.onNodeWithText("기록").performScrollTo().assertIsDisplayed()
-        model.select(Tab.SETTINGS)
+        model!!.select(Tab.SETTINGS)
         rule.waitForIdle()
         rule.saveScreen("app_settings_large")
         rule.onNodeWithText("단어와 예문 출처").performScrollTo().assertIsDisplayed()
@@ -294,5 +314,103 @@ class AppScreenTest : AppScreens() {
         rule.saveScreen("app_today")
         rule.onNodeWithText("남은 복습").assertExists()
         assertEquals(1, rule.onAllNodesWithText("시작").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `공부 중에 앱을 껐다 켜도 이어진다`() {
+        repeat(20) { save(101 + it, today) }
+        open()
+        val planned = app.graph.engine().plan(today).run { newWords + reviews.map { it.wordId } }.toSet()
+        assertEquals(28, planned.size) // 복습 20개와 남은 시간에 맞춘 새 단어 8개
+        val answers = { app.graph.store.answers(today..today, AnswerSource.STUDY) }
+        var restarts = 0
+        while (true) {
+            tap(if (answers().isEmpty()) "시작" else "이어서 하기")
+            var steps = 0
+            val before = answers().size
+            studyAll(wrong = if (restarts == 0) setOf(101, 102, 3) else emptySet()) { answers().size >= before + 7 || steps++ > 200 }
+            if (model!!.screens.value.last() is Screen.DayDone) break
+            val done = answers()
+            restart() // 답 화면이나 문제를 보던 채로 꺼진다.
+            assertEquals(done, answers())
+            restarts++
+        }
+        assertTrue("$restarts", restarts >= 5)
+        val firsts = answers().filter { it.firstOfDay }
+        assertEquals(planned, firsts.map { it.wordId }.toSet())
+        assertEquals(28, firsts.size)
+        // 새 단어는 껐다 켠 것과 관계없이 정한 만큼만 나온다.
+        for (id in 1..8) assertEquals("$id", 3, answers().count { it.wordId == id && it.correct })
+    }
+
+    @Test
+    fun `음성이 없는 기기에서도 끝까지 풀리고 듣기는 나오지 않는다`() {
+        app = TestApp(VoiceStatus.MISSING)
+        repeat(20) { save(101 + it, today) }
+        open()
+        tap("시작")
+        rule.waitForIdle()
+        model!!.study!!.closeVoiceNotice()
+        studyAll(wrong = setOf(101, 104, 107, 2, 5))
+        assertTrue(model!!.screens.value.last() is Screen.DayDone)
+        tap("새 단어 5개 더 하기")
+        studyAll()
+        tap("자유 연습")
+        val topic = model!!.topics.value!!.maxBy { it.words }
+        tap("${topic.topic} ${topic.words}")
+        tap("연습 시작")
+        studyAll()
+        assertTrue(model!!.screens.value.last() is Screen.PracticeDone)
+        val all = AnswerSource.entries.flatMap { app.graph.store.answers(today..today, it) }
+        assertTrue(all.size > 60 && all.none { it.type == QuestionType.LISTENING_CHOICE })
+    }
+
+    @Test
+    fun `인터넷이 없어도 모든 공부가 되고, 업데이트 확인만 실패한다`() {
+        val used = mutableListOf<java.net.URI>()
+        val original = java.net.ProxySelector.getDefault()
+        java.net.ProxySelector.setDefault(object : java.net.ProxySelector() {
+            override fun select(uri: java.net.URI): List<java.net.Proxy> { used += uri; error("인터넷 없음") }
+            override fun connectFailed(uri: java.net.URI, address: java.net.SocketAddress, e: java.io.IOException) = Unit
+        })
+        try {
+            repeat(65) { save(101 + it, today - 1) }
+            open()
+            tap("시작")
+            studyAll(until = isListening)
+            model!!.study!!.run { listenLater(state.value) }
+            studyAll(wrong = setOf(101, 2))
+            tap("이어서 복습 (5개 남음)")
+            studyAll()
+            tap("새 단어 5개 더 하기")
+            studyAll()
+            rule.onNodeWithText("남은 듣기 문제", substring = true).performScrollTo().performClick()
+            studyAll()
+            tap("자유 연습")
+            val topic = model!!.topics.value!!.maxBy { it.words }
+            tap("${topic.topic} ${topic.words}")
+            tap("연습 시작")
+            studyAll()
+            Tab.entries.forEach { model!!.select(it); rule.waitForIdle() }
+            model!!.openRecords()
+            rule.waitForIdle()
+            assertEquals(emptyList<java.net.URI>(), used)
+
+            kotlinx.coroutines.runBlocking { app.graph.update.check() }
+            assertEquals(UpdateState.Failed(null), app.graph.update.state.value)
+            assertEquals(1, used.size)
+            model!!.home()
+            rule.waitForIdle()
+            rule.onNodeWithText("오늘 완료").assertIsDisplayed()
+        } finally {
+            java.net.ProxySelector.setDefault(original)
+        }
+    }
+
+    @Test
+    fun `인터넷을 쓰는 코드는 업데이트 한 곳뿐이다`() {
+        val files = java.io.File("src/main/java").walk().filter { it.extension == "kt" }
+            .filter { file -> file.readText().let { "java.net" in it || "openConnection" in it || "Socket" in it || "WebView" in it } }
+        assertEquals(listOf("AppUpdate.kt"), files.map { it.name }.toList())
     }
 }

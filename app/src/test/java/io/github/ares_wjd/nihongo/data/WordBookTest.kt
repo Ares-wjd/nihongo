@@ -8,20 +8,26 @@ import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.Card
 import io.github.ares_wjd.nihongo.study.PostponedListening
 import io.github.ares_wjd.nihongo.study.Rating
+import io.github.ares_wjd.nihongo.study.RelearnWord
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingStep
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
+import io.github.ares_wjd.nihongo.study.applyCorrections
 import io.github.ares_wjd.nihongo.study.noonOf
 import io.github.ares_wjd.nihongo.study.DAY0
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.finish
+import io.github.ares_wjd.nihongo.words.Correction
+import io.github.ares_wjd.nihongo.words.CorrectionKind
 import io.github.ares_wjd.nihongo.words.Edition
 import io.github.ares_wjd.nihongo.words.Verdict
+import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordJson
 import io.github.ares_wjd.nihongo.words.WordCheck
 import io.github.ares_wjd.nihongo.words.WordFile
 import io.github.ares_wjd.nihongo.words.WordOrder
+import io.github.ares_wjd.nihongo.words.WordPack
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import kotlin.random.Random
 
 /** 앱에 든 실제 단어 파일과 학습 기록을 함께 시험한다. */
@@ -46,7 +53,7 @@ class WordBookTest {
 
     /** 정답률 90%로 처음 [count]개를 모두 시작할 때까지 쓴다. 마지막 날을 돌려준다. */
     private fun learn(count: Int): Long {
-        val book = WordBook(WordFile(Edition.TRIAL, words.take(count)))
+        val book = WordBook(WordPack.of(words.take(count)))
         val random = Random(4)
         var day = DAY0
         while (store.startedWordIds().size < count) {
@@ -69,7 +76,7 @@ class WordBookTest {
     fun `실제 단어로 채점하고 목록에 없던 답을 저장한다`() {
         val engine = StudyEngine(store, book, 10)
         fun type(id: Int, vararg texts: String): TypingStep =
-            engine.meaningTyping(book.judge, id) { noonOf(DAY0) }.let { t -> texts.map(t::submit).last() }
+            engine.meaningTyping(book.judge, id, store.startedWordIds()::contains) { noonOf(DAY0) }.let { t -> texts.map(t::submit).last() }
         fun idOf(word: String) = words.single { it.word == word }.id
         val taberu = idOf("食べる")
         assertEquals(TypingStep.Correct(Rating.GOOD), type(taberu, "먹는"))
@@ -93,7 +100,7 @@ class WordBookTest {
 
     @Test
     fun `모든 인정 뜻과 비슷한말은 정답이고 다른 형태는 정답이 아니다`() {
-        val forms = WordJson.readForms(context.assets.open("words/forms.json").bufferedReader().use { it.readText() })
+        val forms = WordJson.readForms(File("../words/data/forms.json").readText())
         for (word in words) for (text in word.accepted) assertEquals("${word.word} $text", Verdict.Correct, book.judge.judge(word.id, text))
         for (form in forms) {
             form.same.forEach { assertEquals(Verdict.Correct, book.judge.judge(form.id, it)) }
@@ -124,11 +131,11 @@ class WordBookTest {
         assertEquals((1..50).toList(), states.map { it.wordId }.sorted())
 
         val added = words[0].copy(id = 201, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 단어"), importance = 6, topic = "생활", example = words[0].example)
-        val updated = WordOrder(book.groups).renumber(words + added)
+        val updated = WordOrder(book.pack.groups).renumber(words + added)
         assertTrue(updated.last().order!! < 50)
-        assertTrue(WordCheck.check(WordFile(Edition.TRIAL, updated), book.groups).all { "예문 위치" in it }) // 빌려 온 예문이라 이것만 걸린다.
+        assertTrue(WordCheck.check(WordFile(Edition.TRIAL, updated), book.pack.groups).all { "예문 위치" in it }) // 빌려 온 예문이라 이것만 걸린다.
 
-        val engine = StudyEngine(store, WordBook(WordFile(Edition.TRIAL, updated), book.groups), 10)
+        val engine = StudyEngine(store, WordBook(WordPack.of(updated, book.pack.groups)), 10)
         assertEquals(201, engine.plan(last + 1).newWords.first())
         assertEquals(states, store.allStates())
         assertEquals(answers, store.answers(allDays, AnswerSource.STUDY))
@@ -137,9 +144,25 @@ class WordBookTest {
     }
 
     @Test
+    fun `인정 뜻만 늘면 기록과 복습 날짜가 그대로이고, 뜻을 정정하면 그 단어만 되돌린다`() {
+        val last = learn(20)
+        val states = store.allStates()
+        fun open(change: (Word) -> Word) = WordBook(WordPack.of(words.map { if (it.id == 5) change(it) else it }, book.pack.groups)).also { applyCorrections(store, it, last + 1) }
+
+        val wider = open { it.copy(meanings = it.meanings + "새로 안 뜻") }
+        assertEquals(states, store.allStates())
+        assertEquals(Verdict.Correct, wider.judge.judge(5, "새로 안 뜻"))
+
+        val fixed = open { it.copy(meanings = listOf("고친 뜻"), corrections = listOf(Correction(1, listOf(CorrectionKind.MEANING)))) }
+        assertEquals(states.filter { it.wordId != 5 }, store.allStates())
+        assertEquals(5, StudyEngine(store, fixed, 10).plan(last + 1).newWords.first())
+        assertEquals(Verdict.Unlisted, fixed.judge.judge(5, words.single { it.id == 5 }.meanings.first()))
+    }
+
+    @Test
     fun `숨긴 단어는 새 단어와 복습에 나오지 않고 기록은 남는다`() {
         val last = learn(20)
-        val hiddenBook = WordBook(WordFile(Edition.TRIAL, WordOrder(book.groups).renumber(words.map { if (it.id in listOf(3, 25)) it.copy(hidden = true) else it })))
+        val hiddenBook = WordBook(WordPack.of(WordOrder(book.pack.groups).renumber(words.map { if (it.id in listOf(3, 25)) it.copy(hidden = true) else it })))
         val engine = StudyEngine(store, hiddenBook, 10)
         for (day in last + 1..last + 30) {
             val items = engine.startSession(day, Random(day)).finish().map { it.wordId }
@@ -154,6 +177,7 @@ class WordBookTest {
         learn(20)
         store.addUnlisted(UnlistedAnswer(wordId = 1, text = "식사", answeredAtMillis = 0))
         store.saveMemo(1, "메모")
+        store.saveRelearn(RelearnWord(2, 1, meaning = true, reading = false, fromDay = DAY0))
         store.addPostponed(PostponedListening(day = DAY0, wordId = 1, stage = Stage.REVIEW_1, step = 0, retry = false, answersBefore = 0))
         val trial = store.allStates()
         store.prepareFor(Edition.TRIAL) // 시험판끼리 업데이트
@@ -162,7 +186,7 @@ class WordBookTest {
         store.prepareFor(Edition.RELEASE)
         assertTrue(store.allStates().isEmpty())
         assertTrue(store.daysBefore(DAY0 + 100, 100).isEmpty())
-        assertTrue(store.unlistedAnswers().isEmpty() && store.postponed().isEmpty() && store.memo(1).isEmpty())
+        assertTrue(store.unlistedAnswers().isEmpty() && store.postponed().isEmpty() && store.memo(1).isEmpty() && store.relearnWords().isEmpty())
         AnswerSource.entries.forEach { assertTrue(store.answers(allDays, it).isEmpty()) }
 
         learn(20)

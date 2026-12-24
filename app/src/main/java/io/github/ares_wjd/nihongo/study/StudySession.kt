@@ -233,7 +233,7 @@ class StudySession internal constructor(
         } else {
             engine.recordKnown(question.wordId, day)
             // 통과한 단어는 새 단어 수에 넣지 않으므로 그 자리를 다른 새 단어로 채운다.
-            engine.replacement(taken)?.let { newWords += it; taken += it }
+            engine.replacement(taken, day)?.let { newWords += it; taken += it }
             finishItem(question)
         }
         return AnswerResult.CORRECT

@@ -40,7 +40,7 @@ class OtherScreensTest : AppScreens() {
         fun found(query: String): List<String> {
             rule.onNodeWithTag("search").performTextReplacement(query)
             rule.waitForIdle()
-            return model.words.value!!.rows.map { it.word.word }
+            return model!!.words.value!!.rows.map { it.word.word }
         }
         assertEquals(listOf("電話"), found("でんわ"))
         assertEquals(listOf("ホテル"), found("ほてる")) // 히라가나로도 찾는다.
@@ -49,11 +49,11 @@ class OtherScreensTest : AppScreens() {
         rule.onNodeWithText("찾는 단어가 없어요").assertExists()
         found("")
         tap("음식")
-        assertTrue(model.words.value!!.rows.all { it.word.topic == "음식" })
+        assertTrue(model!!.words.value!!.rows.all { it.word.topic == "음식" })
 
         rule.onNodeWithText("오답 노트").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(2), model.words.value!!.rows.map { it.word.id })
+        assertEquals(listOf(2), model!!.words.value!!.rows.map { it.word.id })
         rule.onNodeWithText("三").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("memo").performScrollTo().performTextInput("さん은 三人에서도")
@@ -61,7 +61,7 @@ class OtherScreensTest : AppScreens() {
         rule.onNodeWithContentDescription("뒤로").performClick()
         rule.waitForIdle()
         assertEquals("さん은 三人에서도", app.graph.store.memo(2))
-        assertEquals(listOf(2), model.words.value!!.rows.map { it.word.id }) // 보던 탭으로 돌아온다.
+        assertEquals(listOf(2), model!!.words.value!!.rows.map { it.word.id }) // 보던 탭으로 돌아온다.
         rule.onNodeWithText("전체").performClick()
         rule.waitForIdle()
         tap("모든 주제")

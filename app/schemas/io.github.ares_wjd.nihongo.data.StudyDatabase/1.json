@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "56317d17bccc6f65bdaaa4ccec06468a",
+    "identityHash": "f2020f7532fff033c47ee26522ff67ad",
     "entities": [
       {
         "tableName": "word_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`wordId` INTEGER NOT NULL, `stability` REAL NOT NULL, `difficulty` REAL NOT NULL, `dueDay` INTEGER NOT NULL, `stage` TEXT NOT NULL, `lapses` INTEGER NOT NULL, `lastReviewDay` INTEGER NOT NULL, `startedDay` INTEGER NOT NULL, PRIMARY KEY(`wordId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`wordId` INTEGER NOT NULL, `stability` REAL NOT NULL, `difficulty` REAL NOT NULL, `dueDay` INTEGER NOT NULL, `stage` TEXT NOT NULL, `lapses` INTEGER NOT NULL, `lastReviewDay` INTEGER NOT NULL, `startedDay` INTEGER NOT NULL, `correction` INTEGER NOT NULL, PRIMARY KEY(`wordId`))",
         "fields": [
           {
             "fieldPath": "wordId",
@@ -53,6 +53,12 @@
           {
             "fieldPath": "startedDay",
             "columnName": "startedDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correction",
+            "columnName": "correction",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -344,6 +350,48 @@
         }
       },
       {
+        "tableName": "relearn_word",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`wordId` INTEGER NOT NULL, `correction` INTEGER NOT NULL, `meaning` INTEGER NOT NULL, `reading` INTEGER NOT NULL, `fromDay` INTEGER NOT NULL, PRIMARY KEY(`wordId`))",
+        "fields": [
+          {
+            "fieldPath": "wordId",
+            "columnName": "wordId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correction",
+            "columnName": "correction",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meaning",
+            "columnName": "meaning",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reading",
+            "columnName": "reading",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromDay",
+            "columnName": "fromDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "wordId"
+          ]
+        }
+      },
+      {
         "tableName": "record_info",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`edition` TEXT NOT NULL, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -370,7 +418,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '56317d17bccc6f65bdaaa4ccec06468a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f2020f7532fff033c47ee26522ff67ad')"
     ]
   }
 }

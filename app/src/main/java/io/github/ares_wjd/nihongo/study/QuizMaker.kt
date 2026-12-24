@@ -1,9 +1,9 @@
 package io.github.ares_wjd.nihongo.study
 
-import io.github.ares_wjd.nihongo.words.ConfusableGroup
 import io.github.ares_wjd.nihongo.words.MeaningJudge
 import io.github.ares_wjd.nihongo.words.PartOfSpeech
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordPack
 import kotlin.math.ceil
 import kotlin.random.Random
 
@@ -21,20 +21,9 @@ data class TypingQuiz(override val word: Word) : Quiz
 data class BuildQuiz(override val word: Word, val tiles: List<Char>) : Quiz
 
 /** 문제의 보기와 타일을 만든다. */
-class QuizMaker(
-    words: List<Word>,
-    groups: List<ConfusableGroup>,
-    private val judge: MeaningJudge,
-    private val config: StudyConfig = StudyConfig(),
-) {
-    private val words = words.filter { !it.hidden }
-    private val byId = words.associateBy { it.id }
-    private val confusable: Map<Int, Set<Int>> = buildMap<Int, MutableSet<Int>> {
-        for (group in groups) for (id in group.ids) getOrPut(id) { mutableSetOf() } += group.ids - id
-    }
-
+class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, private val config: StudyConfig = StudyConfig()) {
     fun make(question: Question, learned: (Int) -> Boolean, random: Random): Quiz {
-        val word = byId.getValue(question.wordId)
+        val word = pack[question.wordId]!!
         return when (question.type) {
             QuestionType.MEANING_CHOICE, QuestionType.WORD_CHOICE, QuestionType.LISTENING_CHOICE ->
                 ChoiceQuiz(word, question.type, (wrongOptions(word, question, learned, random) + word).shuffled(random))
@@ -45,25 +34,30 @@ class QuizMaker(
     }
 
     private fun wrongOptions(word: Word, question: Question, learned: (Int) -> Boolean, random: Random): List<Word> {
-        val similarIds = confusable[word.id].orEmpty()
-        // 둘 다 정답이 될 수 있는 단어는 어떤 경우에도 넣지 않는다.
-        val candidates = words.filter {
-            it.id != word.id && !judge.sharesMeaning(it.id, word.id) &&
-                (question.type != QuestionType.LISTENING_CHOICE || it.kana != word.kana)
-        }.shuffled(random)
-        fun samePos(other: Word) = family(other.pos) == family(word.pos)
+        val similarIds = pack.groups.filter { word.id in it.ids }.flatMap { it.ids }.toSet()
+        val shuffled = pack.shownIds.copyOf().apply { shuffle(random) }
+        fun samePos(id: Int) = family(pack.position(id)) == family(word.pos)
 
-        val similar = if (question.stage >= config.similarOptionsFrom) {
-            candidates.filter { it.id in similarIds || (samePos(it) && it.topic == word.topic) }
-                .sortedWith(compareBy({ it.id !in similarIds }, { !learned(it.id) }))
-                .take(config.similarOptions)
-        } else {
-            emptyList()
+        // 둘 다 정답이 될 수 있는 단어는 어떤 경우에도 넣지 않는다.
+        fun usable(id: Int) = id != word.id && !judge.sharesMeaning(id, word.id) &&
+            (question.type != QuestionType.LISTENING_CHOICE || pack[id]!!.kana != word.kana)
+
+        /** 순위가 낮은 것부터 [count]개. 단어가 많아도 빠르도록 앞에서부터 필요한 만큼만 살핀다. 순위가 -1이면 뺀다. */
+        fun pick(count: Int, rank: (Int) -> Int): List<Int> {
+            val ranks = IntArray(shuffled.size) { rank(shuffled[it]) }
+            return (0..MAX_RANK).asSequence().flatMap { r -> shuffled.indices.asSequence().filter { ranks[it] == r } }
+                .map { shuffled[it] }.filter(::usable).take(count).toList()
+        }
+        fun Boolean.orLater(weight: Int) = if (this) 0 else weight
+
+        val similar = if (question.stage < config.similarOptionsFrom) emptyList() else pick(config.similarOptions) { id ->
+            if (id in similarIds || (pack.topic(id) == word.topic && samePos(id))) (id in similarIds).orLater(2) + learned(id).orLater(1) else -1
         }
         // 나머지는 품사가 같고 헷갈리는 묶음이 아닌 단어. 숫자처럼 같은 품사가 모두 한 묶음이면 묶음 안에서 고른다.
-        val plain = (candidates - similar.toSet())
-            .sortedWith(compareBy({ !samePos(it) }, { it.id in similarIds }, { !learned(it.id) }))
-        return similar + plain.take(config.wrongOptions - similar.size)
+        val plain = pick(config.wrongOptions - similar.size) { id ->
+            if (id in similar) -1 else samePos(id).orLater(4) + (id !in similarIds).orLater(2) + learned(id).orLater(1)
+        }
+        return (similar + plain).map { pack[it]!! }
     }
 
     /** 활용만 다른 동사끼리는 같은 품사로 본다. */
@@ -83,6 +77,8 @@ class QuizMaker(
     }
 
     private companion object {
+        const val MAX_RANK = 7
+
         /** 모양이나 소리가 헷갈리는 가나. 히라가나로 적고 가타카나에도 같이 쓴다. */
         val SOUND_ALIKE = "かが きぎ くぐ けげ こご さざ しじ すず せぜ そぞ ただ ちぢ つづっ てで とど はばぱ ひびぴ ふぶぷ へべぺ ほぼぽ やゃ ゆゅ よょ おを いえ".split(" ")
         val HIRAGANA_SHAPE = "ぬめ わねれ さき ちさ るろ はほ まも いり こに あお くへ しつ たに うら".split(" ")

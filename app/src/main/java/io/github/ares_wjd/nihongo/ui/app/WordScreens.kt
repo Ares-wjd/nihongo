@@ -82,7 +82,7 @@ fun WordsScreen(list: WordList?, model: AppModel) {
                 Modifier.fillMaxSize(), rememberSaveable(list.tab, list.topic, list.query, saver = LazyListState.Saver) { LazyListState() }, contentPadding = PaddingValues(bottom = 16.dp),
             ) {
                 if (list.rows.isEmpty()) item { Empty(if (tab == WordTab.WRONG && query.isEmpty()) "여러 번 틀린 단어가 여기에 모여요" else "찾는 단어가 없어요") }
-                items(list.rows, key = { it.word.id }) { row -> Row(row) { model.openWord(row.word.id) } }
+                items(list.rows, key = { it.id }) { row -> Row(row) { model.openWord(row.id) } }
             }
         }
     }

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -131,7 +132,7 @@ fun WordPicture(word: Word, modifier: Modifier = Modifier, size: Int = 148) {
     // 그림 이름은 단어 파일에 있어 미리 R로 쓸 수 없다. 짝은 테스트로 확인한다.
     val id = remember(name) { context.resources.getIdentifier(name, "drawable", context.packageName) }
     if (id == 0) return
-    Box(modifier.size(size.dp).clip(RoundedCornerShape(24.dp)).background(colors.picture), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size.dp).clip(RoundedCornerShape(24.dp)).background(colors.picture).testTag("picture"), contentAlignment = Alignment.Center) {
         Image(painterResource(id), contentDescription = null, Modifier.size((size * 0.86f).dp))
     }
 }

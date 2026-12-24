@@ -8,6 +8,7 @@ import io.github.ares_wjd.nihongo.words.PartOfSpeech.NOUN
 import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_GODAN
 import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_ICHIDAN
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordPack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +39,7 @@ class QuizMakerTest {
         word(17, "手", "て", NOUN, "손"),
     )
     private val groups = listOf(ConfusableGroup(40, listOf(10, 11, 12, 13)), ConfusableGroup(40, listOf(6, 7, 8)))
-    private val maker = QuizMaker(words, groups, MeaningJudge(words, emptyList()))
+    private val maker = WordPack.of(words, groups).let { QuizMaker(it, MeaningJudge(it)) }
 
     private fun choices(id: Int, type: QuestionType, stage: Stage, learned: Set<Int> = emptySet()): List<ChoiceQuiz> =
         (0 until 200).map { maker.make(Question(id, type, stage), learned::contains, Random(it)) as ChoiceQuiz }
@@ -93,7 +94,7 @@ class QuizMakerTest {
     @Test
     fun `단어가 적어도 멈추지 않는다`() {
         val few = words.take(2)
-        val quiz = QuizMaker(few, emptyList(), MeaningJudge(few, emptyList())).make(Question(1, QuestionType.WORD_CHOICE, Stage.REVIEW_3), { false }, Random(1))
+        val quiz = WordPack.of(few).let { QuizMaker(it, MeaningJudge(it)) }.make(Question(1, QuestionType.WORD_CHOICE, Stage.REVIEW_3), { false }, Random(1))
         assertEquals(2, (quiz as ChoiceQuiz).options.size)
     }
 

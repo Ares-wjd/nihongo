@@ -15,6 +15,7 @@ import io.github.ares_wjd.nihongo.study.ListeningDay
 import io.github.ares_wjd.nihongo.study.ListeningMode
 import io.github.ares_wjd.nihongo.study.PostponedListening
 import io.github.ares_wjd.nihongo.study.RecordInfo
+import io.github.ares_wjd.nihongo.study.RelearnWord
 import io.github.ares_wjd.nihongo.study.StudyStore
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
 import io.github.ares_wjd.nihongo.study.WordMemo
@@ -25,7 +26,7 @@ import io.github.ares_wjd.nihongo.words.Edition
 @Database(
     entities = [
         WordState::class, AnswerLog::class, DayRecord::class, ListeningDay::class, PostponedListening::class, UnlistedAnswer::class,
-        WordMemo::class, RecordInfo::class,
+        WordMemo::class, RelearnWord::class, RecordInfo::class,
     ],
     version = 1,
 )
@@ -48,6 +49,21 @@ interface StudyDao {
 
     @Upsert
     fun saveState(state: WordState)
+
+    @Query("DELETE FROM word_state WHERE wordId = :wordId")
+    fun removeState(wordId: Int)
+
+    @Query("SELECT * FROM relearn_word WHERE wordId = :wordId")
+    fun relearn(wordId: Int): RelearnWord?
+
+    @Query("SELECT * FROM relearn_word")
+    fun relearnWords(): List<RelearnWord>
+
+    @Upsert
+    fun saveRelearn(word: RelearnWord)
+
+    @Query("DELETE FROM relearn_word WHERE wordId = :wordId")
+    fun removeRelearn(wordId: Int)
 
     @Query("SELECT * FROM word_state")
     fun allStates(): List<WordState>
@@ -133,6 +149,9 @@ interface StudyDao {
 
     @Query("DELETE FROM word_memo WHERE (SELECT edition FROM record_info WHERE id = 1) = 'TRIAL'")
     fun deleteTrialMemos()
+
+    @Query("DELETE FROM relearn_word WHERE (SELECT edition FROM record_info WHERE id = 1) = 'TRIAL'")
+    fun deleteTrialRelearn()
 }
 
 class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
@@ -149,13 +168,19 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
             dao.deleteTrialUnlisted()
             dao.deleteTrialPostponed()
             dao.deleteTrialMemos()
+            dao.deleteTrialRelearn()
         }
         if (recorded != Edition.RELEASE) dao.saveInfo(RecordInfo(edition))
     }
 
     override fun state(wordId: Int) = dao.state(wordId)
     override fun saveState(state: WordState) = dao.saveState(state)
+    override fun removeState(wordId: Int) = dao.removeState(wordId)
     override fun allStates() = dao.allStates()
+    override fun relearn(wordId: Int) = dao.relearn(wordId)
+    override fun relearnWords() = dao.relearnWords()
+    override fun saveRelearn(word: RelearnWord) = dao.saveRelearn(word)
+    override fun removeRelearn(wordId: Int) = dao.removeRelearn(wordId)
     override fun startedWordIds() = dao.startedWordIds().toSet()
     override fun dueUntil(day: Long) = dao.dueUntil(day)
     override fun dueCounts(days: LongRange) = dao.dueCounts(days.first, days.last).associate { it.day to it.count }

@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.study
 
+import io.github.ares_wjd.nihongo.words.CorrectionKind
 import io.github.ares_wjd.nihongo.words.Edition
 
 /** 학습 기록 저장소. 앱에서는 Room, 가상 사용 테스트에서는 메모리 구현을 쓴다. 메인 스레드에서 부르지 않는다. */
@@ -14,8 +15,15 @@ interface StudyStore {
 
     fun state(wordId: Int): WordState?
     fun saveState(state: WordState)
+    fun removeState(wordId: Int)
     fun allStates(): List<WordState>
     fun startedWordIds(): Set<Int>
+
+    /** 정정되어 다시 배울 단어. */
+    fun relearn(wordId: Int): RelearnWord?
+    fun relearnWords(): List<RelearnWord>
+    fun saveRelearn(word: RelearnWord)
+    fun removeRelearn(wordId: Int)
 
     /** [day]까지 예정된 단어. 오래 밀린 것부터. */
     fun dueUntil(day: Long): List<WordState>
@@ -62,4 +70,13 @@ interface WordCatalog {
     /** 앱에 있고 숨기지 않은 단어인지. 아니면 복습에도 내지 않는다(기록은 남는다). */
     operator fun contains(wordId: Int): Boolean
     fun kanaLength(wordId: Int): Int
+
+    /** 정정이 있는 단어. */
+    val correctedIds: Set<Int>
+
+    /** 가장 큰 정정 번호. 없으면 0 */
+    fun correction(wordId: Int): Int
+
+    /** [after]번 뒤의 정정에서 고친 것. */
+    fun correctedKinds(wordId: Int, after: Int): Set<CorrectionKind>
 }

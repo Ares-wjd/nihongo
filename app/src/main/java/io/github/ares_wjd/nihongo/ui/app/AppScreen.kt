@@ -115,7 +115,7 @@ fun AppScreen(model: AppModel) {
                 Screen.Credits -> {
                     TopBar("단어와 예문 출처", model)
                     val notices = remember { context.assets.open("notices.md").bufferedReader().use { it.readText() }.replace("(?m)^#+ |```\n?|`".toRegex(), "").trim() }
-                    CreditsScreen(model.graph.book.words, notices, context::openPage)
+                    CreditsScreen(model.graph.book.pack, notices, context::openPage)
                 }
                 is Screen.Main, Screen.Study -> Unit
             }

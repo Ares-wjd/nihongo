@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ares_wjd.nihongo.AppGraph
 import io.github.ares_wjd.nihongo.data.Release
+import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.study.DaySummary
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Records
@@ -15,6 +16,7 @@ import io.github.ares_wjd.nihongo.ui.study.StudyModel
 import io.github.ares_wjd.nihongo.ui.study.StudyState
 import io.github.ares_wjd.nihongo.words.TOPICS
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordPack
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,13 +52,16 @@ data class TopicCount(val topic: String, val words: Int)
 
 enum class WordTab(val title: String) { ALL("전체"), WRONG("오답 노트"), TYPED("내가 쓴 답") }
 
-data class WordRow(val word: Word, /** 다음 복습. "내일", "6일 뒤", "안 배움" */ val next: String)
+/** [word]는 화면에 보일 때 읽는다. */
+class WordRow(val id: Int, /** 다음 복습. "내일", "6일 뒤", "안 배움" */ val next: String, private val book: WordBook) {
+    val word: Word get() = book[id]!!
+}
 
 data class TypedRow(val answer: UnlistedAnswer, val word: Word?, val date: LocalDate)
 
 data class WordList(val tab: WordTab, val topic: String?, val query: String, val rows: List<WordRow>, val typed: List<TypedRow>)
 
-/** [memo]는 오답 노트 단어가 아니면 null. */
+/** [memo]는 오답 노트 단어도 아니고 적어 둔 것도 없으면 null. */
 data class WordDetail(val word: Word, val next: String, val memo: String?)
 
 /** 앱 전체의 화면 이동과, 화면에 보여 줄 값을 읽어 오는 일을 맡는다. */
@@ -81,6 +86,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     init {
         refresh()
+        work { graph.book.pack.warmUp() }
     }
 
     private fun work(block: suspend () -> Unit) = viewModelScope.launch(graph.worker) { block() }
@@ -125,7 +131,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     fun startPractice(topics: Set<String>) = openStudy {
         StudyModel(graph, viewModelScope) { day, capabilities ->
-            engine().startPractice(day, random, capabilities) { book[it]?.topic in topics }
+            engine().startPractice(day, random, capabilities) { it in book && book.pack.topic(it) in topics }
         }
     }
 
@@ -208,7 +214,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     }
 
     private fun loadTopics() {
-        val counts = graph.engine().practiceWords(graph.today(), graph.random).groupingBy { graph.book[it.wordId]!!.topic }.eachCount()
+        val counts = graph.engine().practiceWords(graph.today(), graph.random).groupingBy { graph.book.pack.topic(it.wordId) }.eachCount()
         mutableTopics.value = TOPICS.map { TopicCount(it, counts[it] ?: 0) }
     }
 
@@ -225,20 +231,21 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         searching = work {
             val states = graph.store.allStates().associateBy { it.wordId }
             val today = graph.today()
-            val key = searchKey(query)
-            fun rows(wanted: (Word) -> Boolean) = graph.book.orderedIds.mapNotNull(graph.book::get)
-                .filter { wanted(it) && matches(it, key) }.map { WordRow(it, nextReview(states[it.id]?.dueDay, today)) }
+            fun rows(wanted: (Int) -> Boolean) = graph.book.pack.search(query).filter(wanted).map { WordRow(it, nextReview(states[it]?.dueDay, today), graph.book) }
             mutableWords.value = when (tab) {
-                WordTab.ALL -> WordList(tab, topic, query, rows { topic == null || it.topic == topic }, emptyList())
-                WordTab.WRONG -> WordList(tab, topic, query, rows { isWrongNote(states[it.id]?.lapses) }, emptyList())
-                WordTab.TYPED -> WordList(tab, topic, query, emptyList(), typedRows(key))
+                WordTab.ALL -> WordList(tab, topic, query, rows { topic == null || graph.book.pack.topic(it) == topic }, emptyList())
+                WordTab.WRONG -> WordList(tab, topic, query, rows { isWrongNote(states[it]?.lapses) }, emptyList())
+                WordTab.TYPED -> WordList(tab, topic, query, emptyList(), typedRows(query))
             }
         }
     }
 
-    private fun typedRows(key: String) = graph.store.unlistedAnswers()
-        .map { TypedRow(it, graph.book[it.wordId], graph.dateOf(it.answeredAtMillis)) }
-        .filter { key.isEmpty() || key in searchKey(it.answer.text) || it.word?.let { w -> matches(w, key) } == true }
+    private fun typedRows(query: String): List<TypedRow> {
+        val key = WordPack.searchKey(query)
+        val found = graph.book.pack.search(query).toSet()
+        return graph.store.unlistedAnswers().filter { key.isEmpty() || it.wordId in found || key in WordPack.searchKey(it.text) }
+            .map { TypedRow(it, graph.book[it.wordId], graph.dateOf(it.answeredAtMillis)) }
+    }
 
     fun removeTyped(answer: UnlistedAnswer, query: String) {
         work { graph.store.removeUnlisted(answer.id) }
@@ -250,9 +257,9 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         push(Screen.Detail(id))
         work {
             val state = graph.store.state(id)
-            mutableDetail.value = WordDetail(
-                graph.book[id]!!, nextReview(state?.dueDay, graph.today()), if (isWrongNote(state?.lapses)) graph.store.memo(id) else null,
-            )
+            // 정정으로 다시 배우는 단어처럼 오답 노트에서 빠져도 적어 둔 메모는 보여 준다.
+            val memo = graph.store.memo(id).takeIf { isWrongNote(state?.lapses) || it.isNotEmpty() }
+            mutableDetail.value = WordDetail(graph.book[id]!!, nextReview(state?.dueDay, graph.today()), memo)
         }
     }
 
@@ -282,12 +289,5 @@ class AppModel(val graph: AppGraph) : ViewModel() {
             dueDay == today + 1 -> "내일"
             else -> "${dueDay - today}일 뒤"
         }
-
-        /** 띄어쓰기와 히라가나·가타카나, 대소문자를 가리지 않고 찾는다. */
-        fun searchKey(text: String): String =
-            text.filterNot { it.isWhitespace() }.lowercase().map { if (it in 'ァ'..'ヶ') it - 0x60 else it }.joinToString("")
-
-        fun matches(word: Word, key: String) =
-            key.isEmpty() || key in searchKey(word.word) || key in searchKey(word.kana) || word.meanings.any { key in searchKey(it) }
     }
 }

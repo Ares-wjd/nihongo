@@ -21,39 +21,24 @@ sealed interface Verdict {
 }
 
 /** 뜻 쓰기를 판정하고 오답에 덧붙일 한 줄을 만든다. */
-class MeaningJudge(words: List<Word>, forms: List<WordForms>) {
-    private val words = words.associateBy { it.id }
-    private val forms = forms.associateBy { it.id }
-
-    /** 단어별 정답(비교용 글자) */
-    private val answers: Map<Int, Set<String>> = words.associate { word ->
-        word.id to (word.accepted + this.forms[word.id]?.same.orEmpty()).map(MeaningText::normalize).toSet()
-    }
-
-    /** 정답 → 그 뜻을 가진 단어들(순서 번호대로) */
-    private val byMeaning: Map<String, List<Int>> = buildMap<String, MutableList<Int>> {
-        for (word in words.filter { !it.hidden }.sortedBy { it.order ?: Int.MAX_VALUE }) {
-            for (answer in answers.getValue(word.id)) getOrPut(answer) { mutableListOf() } += word.id
-        }
-    }
-
+class MeaningJudge(private val pack: WordPack) {
     /** 한 단어의 뜻으로 다른 단어도 정답이 되는지. */
-    fun sharesMeaning(a: Int, b: Int): Boolean = answers.getValue(a).any { it in answers.getValue(b) }
+    fun sharesMeaning(a: Int, b: Int): Boolean = pack.answers(b).let { other -> pack.answers(a).any { it in other } }
 
     /** 쓴 글자가 없으면 null. */
     fun judge(wordId: Int, text: String): Verdict? {
         val typed = MeaningText.normalize(text)
         if (typed.isEmpty()) return null
-        val own = answers.getValue(wordId)
+        val own = pack.answers(wordId)
         if (typed in own) return Verdict.Correct
 
-        val form = forms[wordId]
+        val form = pack.forms(wordId)
         fun WordForm?.has() = this != null && ko.any { MeaningText.normalize(it) == typed }
         if (form?.polite.has()) return Verdict.Tone(form!!.polite!!)
         if (form?.past.has()) return Verdict.OtherForm(form!!.past!!)
         if (form?.negative.has()) return Verdict.OtherForm(form!!.negative!!)
 
-        byMeaning[typed]?.let { return Verdict.OtherWord(it) }
+        pack.idsByAnswer(typed).ifEmpty { null }?.let { return Verdict.OtherWord(it) }
         return if (own.any { Hangul.differsByOneLetter(it, typed) }) Verdict.Typo else Verdict.Unlisted
     }
 
@@ -70,17 +55,17 @@ class MeaningJudge(words: List<Word>, forms: List<WordForms>) {
 
     /** 뜻 고르기, 듣고 고르기에서 다른 단어의 뜻을 골랐을 때. */
     fun explainMeaningChoice(pickedId: Int, learned: (Int) -> Boolean): String =
-        otherWord(MeaningText.withoutNote(words.getValue(pickedId).meanings.first()), pickedId.takeIf(learned))
+        otherWord(MeaningText.withoutNote(pack[pickedId]!!.meanings.first()), pickedId.takeIf(learned))
 
     /** 일본어 고르기에서 다른 단어를 골랐을 때. */
     fun explainJapaneseChoice(pickedId: Int): String {
-        val word = words.getValue(pickedId)
+        val word = pack[pickedId]!!
         val meaning = MeaningText.withoutNote(word.meanings.first())
         return "${label(word.word, word.kana)}${topic(word.kana)} '$meaning'${if (closed(meaning)) "이라는" else "라는"} 뜻이에요."
     }
 
     private fun otherWord(shown: String, id: Int?): String {
-        val word = id?.let(words::get) ?: return "$shown${topic(shown)} 다른 단어의 뜻이에요."
+        val word = id?.let(pack::get) ?: return "$shown${topic(shown)} 다른 단어의 뜻이에요."
         return sentence(shown, word.word, word.kana)
     }
 

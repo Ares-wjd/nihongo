@@ -105,7 +105,7 @@ class StudyEngine(
         val minimum = rules.minNewWords(today, store.daysBefore(day, config.busyDays - 1))
         val quota = rules.newWordQuota(share, timing, minimum)
         val started = startedToday.size
-        return DayPlan(day, open.take(shareLeft), open.drop(shareLeft), done, quota, started, newWords(quota - started), timing)
+        return DayPlan(day, open.take(shareLeft), open.drop(shareLeft), done, quota, started, newWords(quota - started, day), timing)
     }
 
     /** "오늘 완료"인지. 하루 몫의 복습과 새 단어를 다시 풀 것까지 모두 마친 상태. */
@@ -113,12 +113,13 @@ class StudyEngine(
 
     fun today(day: Long): Today {
         val plan = plan(day)
-        val (started, retries) = unfinished(day).partition { it.stage == Stage.FIRST_DAY }
+        val unfinished = unfinished(day)
+        val (started, retries) = unfinished.partition { it.stage == Stage.FIRST_DAY }
         val steps = config.firstDayGaps.size
         val partlyDone = started.sumOf { if (it.single) 1.0 / steps else (steps - it.step).toDouble() / steps }
         val reviews = plan.reviews.size + retries.size
         val seconds = reviews * plan.timing.reviewSeconds + (plan.newWords.size + partlyDone) * plan.timing.newWordSeconds
-        val done = isDone(plan)
+        val done = isDone(plan, unfinished)
         return Today(
             reviews = reviews,
             newWords = plan.newWords.size + started.map { it.wordId }.distinct().size,
@@ -127,7 +128,7 @@ class StudyEngine(
             done = done,
             listeningLeft = if (store.listeningMode(day) == ListeningMode.SKIP) 0 else postponed(day).size,
             reviewsLeftOver = plan.reviewsLeftOver.size,
-            extra = extra(day),
+            extra = extra(plan, done),
         )
     }
 
@@ -156,14 +157,16 @@ class StudyEngine(
         return session(day, plan.reviewsLeftOver.take(rules.reviewBatch), emptyList(), random, capabilities)
     }
 
-    fun extra(day: Long): Extra {
-        val plan = plan(day)
-        if (!isDone(plan)) return Extra.TodayNotFinished
+    fun extra(day: Long): Extra = plan(day).let { extra(it, isDone(it)) }
+
+    private fun extra(plan: DayPlan, done: Boolean): Extra {
+        val day = plan.day
+        if (!done) return Extra.TodayNotFinished
         if (plan.reviewsLeftOver.isNotEmpty()) return Extra.ReviewsLeft(plan.reviewsLeftOver.size)
 
         val room = rules.extraDailyCap - plan.newWordsStarted
         if (room <= 0) return Extra.DailyCapReached
-        val words = newWords(minOf(room, config.extraBatchSize))
+        val words = newWords(minOf(room, config.extraBatchSize), day)
         if (words.isEmpty()) return Extra.NoNewWords
 
         // 새로 시작하는 단어의 첫 복습은 모두 내일이다.
@@ -224,12 +227,10 @@ class StudyEngine(
         }
 
     /** 뜻 쓰기 문제를 시작한다. 목록에 없던 답은 쓸 때마다 저장된다. */
-    fun meaningTyping(judge: MeaningJudge, wordId: Int, clock: () -> Instant): MeaningTyping {
-        val learned = store.startedWordIds().toSet()
-        return MeaningTyping(judge, wordId, learned::contains) { text ->
+    fun meaningTyping(judge: MeaningJudge, wordId: Int, learned: (Int) -> Boolean, clock: () -> Instant) =
+        MeaningTyping(judge, wordId, learned) { text ->
             store.addUnlisted(UnlistedAnswer(wordId = wordId, text = text, answeredAtMillis = clock().toEpochMilli()))
         }
-    }
 
     /** 답을 기록하고, 그날 첫 답이면 다음 복습일을 정한다. */
     internal fun record(q: Question, rating: Rating, durationMillis: Long, cardMillis: Long, day: Long, at: Instant, postponedId: Long? = null) =
@@ -242,14 +243,12 @@ class StudyEngine(
             val first = log(q, rating, durationMillis, cardMillis, day, at)
             if (first && q.source == AnswerSource.STUDY) {
                 val state = store.state(q.wordId)
-                store.saveState(
-                    if (state == null) {
-                        scheduler.start(q.wordId, rating, day)
-                    } else {
-                        val counts by lazy { store.dueCounts(day + 1..day + config.maxIntervalDays) }
-                        scheduler.review(state, rating, day) { counts[it] ?: 0 }
-                    },
-                )
+                if (state == null) {
+                    startWord(scheduler.start(q.wordId, rating, day))
+                } else {
+                    val counts by lazy { store.dueCounts(day + 1..day + config.maxIntervalDays) }
+                    store.saveState(scheduler.review(state, rating, day) { counts[it] ?: 0 })
+                }
             }
         }
 
@@ -294,13 +293,20 @@ class StudyEngine(
     internal fun recordKnown(wordId: Int, day: Long) =
         store.transaction {
             val counts = store.dueCounts(day + config.knownMinDays..day + config.knownMaxDays)
-            store.saveState(scheduler.startKnown(wordId, day) { counts[it] ?: 0 })
+            startWord(scheduler.startKnown(wordId, day) { counts[it] ?: 0 })
         }
 
-    /** 통과한 "이미 알아요" 대신 낼 새 단어. [taken]은 이미 이 묶음에 든 단어. */
-    internal fun replacement(taken: Set<Int>): Int? = newWords(1, taken).firstOrNull()
+    /** 지금 단어 파일의 뜻과 읽기로 배우기 시작했다. 정정 안내는 더 보여 주지 않는다. */
+    private fun startWord(state: WordState) {
+        store.saveState(state.copy(correction = catalog.correction(state.wordId)))
+        store.removeRelearn(state.wordId)
+    }
 
-    private fun isDone(plan: DayPlan) = plan.reviews.isEmpty() && plan.newWords.isEmpty() && unfinished(plan.day).isEmpty()
+    /** 통과한 "이미 알아요" 대신 낼 새 단어. [taken]은 이미 이 묶음에 든 단어. */
+    internal fun replacement(taken: Set<Int>, day: Long): Int? = newWords(1, day, taken).firstOrNull()
+
+    private fun isDone(plan: DayPlan, unfinished: List<Pending> = unfinished(plan.day)) =
+        plan.reviews.isEmpty() && plan.newWords.isEmpty() && unfinished.isEmpty()
 
     private fun log(q: Question, rating: Rating, durationMillis: Long, cardMillis: Long, day: Long, at: Instant): Boolean {
         val first = !store.hasAnswer(q.wordId, day, q.source)
@@ -333,6 +339,8 @@ class StudyEngine(
     /** 오늘 답을 시작했지만 끝내지 못한 단어. 앱을 껐다 켜도 이어지도록 기록에서 되살린다. */
     private fun unfinished(day: Long): List<Pending> {
         val held = postponed(day).groupBy { it.wordId }
+        // 오늘 답한 뒤 정정된 단어는 다음 학습일에 새 단어로 나온다.
+        val relearn = store.relearnWords().map { it.wordId }.toSet()
         val fromAnswers = store.answers(day..day, AnswerSource.STUDY).groupBy { it.wordId }.mapNotNull { (wordId, logs) ->
             val last = logs.last()
             val wrong = logs.count { !it.correct }
@@ -341,7 +349,7 @@ class StudyEngine(
             val step = logs.count { it.correct } + postponed.size
             val retryPostponed = postponed.any { it.retry && it.answersBefore == logs.size }
             when {
-                wordId !in catalog || wrong >= config.maxWrongPerDay -> null
+                wordId !in catalog || wordId in relearn || wrong >= config.maxWrongPerDay -> null
                 !last.correct && !retryPostponed -> Pending(wordId, last.stage, step, wrong, readyAt = 0, retryAfter = last.type)
                 last.stage == Stage.FIRST_DAY && step < config.firstDayGaps.size -> Pending(wordId, last.stage, step, wrong, readyAt = 0)
                 else -> null
@@ -351,9 +359,10 @@ class StudyEngine(
         return if (store.listeningMode(day) == ListeningMode.SKIP) fromAnswers + heldAsPending(day) else fromAnswers
     }
 
-    private fun newWords(count: Int, except: Set<Int> = emptySet()): List<Int> {
+    private fun newWords(count: Int, day: Long, except: Set<Int> = emptySet()): List<Int> {
         if (count <= 0) return emptyList()
         val started = store.startedWordIds()
-        return catalog.orderedIds.asSequence().filter { it !in started && it !in except }.take(count).toList()
+        val later = store.relearnWords().filter { it.fromDay > day }.map { it.wordId }.toSet()
+        return catalog.orderedIds.asSequence().filter { it !in started && it !in except && it !in later }.take(count).toList()
     }
 }

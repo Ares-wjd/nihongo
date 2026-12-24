@@ -87,7 +87,17 @@ val copyNotices by tasks.registering(Copy::class) {
     rename { "notices.md" }
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/notices"))
-tasks.named("preBuild") { dependsOn(copyNotices) }
+// 단어는 words/data의 JSON이 아니라 빨리 열리는 묶음으로 넣는다(docs/words.md).
+android.sourceSets["main"].assets.srcDir(project(":words").layout.buildDirectory.dir("pack"))
+tasks.named("preBuild") { dependsOn(copyNotices, ":words:packWords") }
+
+// 모든 화면의 사진을 docs/screens.png로 옮긴다. 화면을 고친 뒤 실행:
+// ./gradlew :app:testDebugUnitTest --tests '*AllScreensTest' :app:screenSheet
+tasks.register<Copy>("screenSheet") {
+    from(layout.buildDirectory.file("screens/screens.png"))
+    into(rootProject.file("docs"))
+    mustRunAfter("testDebugUnitTest")
+}
 
 // Robolectric은 테스트 중에 Android 이미지를 직접 내려받아 네트워크가 흔들리면 실패한다.
 // Gradle이 미리 받아(캐시됨) 폴더에 두고, 테스트는 오프라인으로 돌린다.
