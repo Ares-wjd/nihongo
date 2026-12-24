@@ -6,7 +6,7 @@ import kotlin.random.Random
 /** 오늘 할 일. */
 data class DayPlan(
     val day: Long,
-    /** 하루 몫 중 남은 복습. 오래 밀린 것부터. */
+    /** 하루 몫 중 남은 복습. 첫 복습과 틀린 뒤의 복습 먼저, 그 안에서는 오래 밀린 것부터. */
     val reviews: List<WordState>,
     /** 하루 몫을 넘어 밀린 복습. 완료 뒤 "이어서 복습"으로 하거나 다음 날로 넘어간다. */
     val reviewsLeftOver: List<WordState>,
@@ -44,7 +44,8 @@ class StudyEngine(
     private val scheduler = WordScheduler(config)
 
     fun plan(day: Long): DayPlan {
-        val due = store.dueUntil(day).filter { it.wordId in catalog }
+        // 다음 날 꼭 나와야 하는 첫 복습과 틀린 뒤의 복습이 먼저. 정렬은 오래 밀린 순서를 지킨다.
+        val due = store.dueUntil(day).filter { it.wordId in catalog }.sortedBy { it.stage != Stage.REVIEW_1 }
         val (startedToday, reviewedToday) = store.answers(day..day, AnswerSource.STUDY)
             .filter { it.firstOfDay }.partition { it.stage == Stage.FIRST_DAY }
         // 복습을 하나 하면 due가 줄고 done이 늘어 합이 같으므로, 이어서 복습해도 하루 몫은 변하지 않는다.
@@ -53,7 +54,9 @@ class StudyEngine(
         val shareLeft = maxOf(0, share - done)
         // 오늘 답 때문에 하루 중에 새 단어 수가 흔들리지 않도록 어제까지의 기록만 쓴다.
         val timing = rules.timing(store.answers(day - config.timingWindowDays until day, AnswerSource.STUDY))
-        val quota = rules.newWordQuota(share, timing)
+        val today = DayRecord(day, scheduledReviews = due.size + done, reviewLimit = rules.reviewBatch)
+        val minimum = rules.minNewWords(today, store.daysBefore(day, config.busyDays - 1))
+        val quota = rules.newWordQuota(share, timing, minimum)
         val started = startedToday.size
         return DayPlan(day, due.take(shareLeft), due.drop(shareLeft), done, quota, started, newWords(quota - started), timing)
     }
@@ -111,6 +114,11 @@ class StudyEngine(
     /** 답을 기록하고, 그날 첫 답이면 다음 복습일을 정한다. */
     internal fun record(q: Question, correct: Boolean, durationMillis: Long, cardMillis: Long, day: Long, at: Instant) =
         store.transaction {
+            if (q.source == AnswerSource.STUDY && store.day(day) == null) {
+                // 아직 오늘 복습을 하나도 하지 않았으므로 지금 예정된 수가 하루 시작 때의 수다.
+                val scheduled = store.dueUntil(day).count { it.wordId in catalog }
+                store.saveDay(DayRecord(day, scheduled, rules.reviewBatch))
+            }
             val first = log(q, correct, durationMillis, cardMillis, day, at)
             if (first && q.source == AnswerSource.STUDY) {
                 val state = store.state(q.wordId)

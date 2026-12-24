@@ -32,6 +32,18 @@ data class WordState(
     val startedDay: Long,
 )
 
+/** 공부한 날의 시작 상태. 그날 첫 답을 할 때 한 번 쓴다. 공부하지 않은 날은 없다. */
+@Entity(tableName = "study_day")
+data class DayRecord(
+    @PrimaryKey val day: Long,
+    /** 하루 시작 때 예정돼 있던 복습 수(밀린 것 포함). */
+    val scheduledReviews: Int,
+    /** 그날의 하루 몫(목표 분 × 6). 목표를 바꿔도 지난날의 판단이 바뀌지 않게 함께 남긴다. */
+    val reviewLimit: Int,
+) {
+    val isBusy: Boolean get() = scheduledReviews > reviewLimit
+}
+
 /** 이 기록이 시험판 번호에 연결된 것인지 정식판 번호에 연결된 것인지. 한 줄만 있다. */
 @Entity(tableName = "record_info")
 data class RecordInfo(val edition: Edition, @PrimaryKey val id: Int = 1)

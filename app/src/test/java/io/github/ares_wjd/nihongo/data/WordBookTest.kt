@@ -97,16 +97,20 @@ class WordBookTest {
 
         store.prepareFor(Edition.RELEASE)
         assertTrue(store.allStates().isEmpty())
+        assertTrue(store.daysBefore(DAY0 + 100, 100).isEmpty())
         AnswerSource.entries.forEach { assertTrue(store.answers(allDays, it).isEmpty()) }
 
         learn(20)
         val states = store.allStates()
         val answers = store.answers(allDays, AnswerSource.STUDY)
-        assertTrue(answers.isNotEmpty())
+        val days = store.daysBefore(DAY0 + 100, 100)
+        assertTrue(answers.isNotEmpty() && days.isNotEmpty())
         // 다음 업데이트, 그리고 잘못해서 시험판 파일이 들어온 경우까지.
         listOf(Edition.RELEASE, Edition.TRIAL, Edition.RELEASE).forEach { store.prepareFor(it) }
         db.dao().deleteTrialStates()
         db.dao().deleteTrialAnswers()
+        db.dao().deleteTrialDays()
+        assertEquals(days, store.daysBefore(DAY0 + 100, 100))
         assertEquals(states, store.allStates())
         assertEquals(answers, store.answers(allDays, AnswerSource.STUDY))
     }

@@ -10,11 +10,17 @@ class DayRules(private val config: StudyConfig, private val goalMinutes: Int) {
     val extraDailyCap = goalMinutes * config.extraMaxPerGoalMinute
     val extraLockReviews = goalMinutes * config.extraLockReviewsPerGoalMinute
 
-    /** [reviewShare]는 하루 몫 복습 수. 이어서 한 복습은 넣지 않는다. */
-    fun newWordQuota(reviewShare: Int, timing: Timing): Int {
+    /** [reviewShare]는 하루 몫 복습 수. 이어서 한 복습은 넣지 않는다. [minimum]은 [minNewWords]의 결과. */
+    fun newWordQuota(reviewShare: Int, timing: Timing, minimum: Int = config.minNewWords): Int {
         val left = goalMinutes * 60 - reviewShare * timing.reviewSeconds
         return (left / timing.newWordSeconds).toInt()
-            .coerceIn(config.minNewWords, goalMinutes * config.maxNewWordsPerGoalMinute)
+            .coerceIn(minimum, goalMinutes * config.maxNewWordsPerGoalMinute)
+    }
+
+    /** 최소 새 단어 수. [previous]는 오늘보다 앞서 공부한 날들로, 가까운 날부터 [StudyConfig.busyDays] - 1개. */
+    fun minNewWords(today: DayRecord, previous: List<DayRecord>): Int {
+        val busy = today.isBusy && previous.size == config.busyDays - 1 && previous.all { it.isBusy }
+        return if (busy) config.minNewWordsWhenBusy else config.minNewWords
     }
 
     /** [answers]는 STUDY 기록. */

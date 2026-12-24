@@ -24,6 +24,9 @@ data class StudyConfig(
     val initialReviewSeconds: Double = 10.0,
     val initialNewWordSeconds: Double = 45.0,
     val minNewWords: Int = 3,
+    /** 예정된 복습이 하루 몫을 넘는 날이 [busyDays]일 이어지면 그날부터 최소 새 단어 수를 이만큼으로 줄인다. */
+    val minNewWordsWhenBusy: Int = 1,
+    val busyDays: Int = 7,
     val maxNewWordsPerGoalMinute: Int = 1,
 
     // 실제 평균 시간: 최근 N일 기록을 쓰고, 표본이 모자라면 시작값을 쓴다.

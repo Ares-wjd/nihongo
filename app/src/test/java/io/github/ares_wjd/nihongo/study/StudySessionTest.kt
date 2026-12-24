@@ -164,6 +164,34 @@ class StudySessionTest {
     }
 
     @Test
+    fun `첫 복습 시기의 단어가 먼저, 그 안에서는 오래 밀린 것부터`() {
+        val ids = (101..180).toList()
+        ids.forEach { store.saveState(wordState(it, due = DAY0 - it % 10, stage = if (it % 4 == 0) Stage.REVIEW_1 else Stage.REVIEW_4)) }
+        val expected = ids.sortedWith(compareBy({ it % 4 != 0 }, { -(it % 10) }, { it }))
+        val asked = start().finish().filterIsInstance<Question>().filter { it.stage != Stage.FIRST_DAY }.map { it.wordId }
+        val more = engine.startMoreReviews(DAY0, Random(1))!!.finish().map { it.wordId }
+        assertEquals(60, asked.size)
+        assertEquals(expected, asked + more)
+    }
+
+    @Test
+    fun `공부하지 않은 날은 바쁜 날로 세지 않고 하루 중에 새 단어 수가 바뀌지 않는다`() {
+        val engine = StudyEngine(store, FakeCatalog(3000), goalMinutes = 10)
+        (1001..3000).forEach { store.saveState(wordState(it, due = DAY0 - 1)) }
+        val quotas = (0 until 9).map { n ->
+            val day = DAY0 + n * 3 // 사흘에 한 번 공부
+            val before = engine.plan(day).newWordQuota
+            engine.startSession(day, Random(n)).finish()
+            engine.startMoreReviews(day, Random(n))!!.finish()
+            assertEquals(before, engine.plan(day).newWordQuota)
+            before
+        }
+        assertEquals(listOf(3, 3, 3, 3, 3, 3, 1, 1, 1), quotas)
+        (store.allStates()).forEach { if (it.dueDay <= DAY0 + 27) store.saveState(it.copy(dueDay = DAY0 + 400)) }
+        assertTrue(engine.plan(DAY0 + 27).newWordQuota >= 3)
+    }
+
+    @Test
     fun `자유 연습에는 오늘 복습이 남은 단어와 안 배운 단어가 없다`() {
         store.saveState(wordState(101, DAY0))
         store.saveState(wordState(102, DAY0 + 1))
