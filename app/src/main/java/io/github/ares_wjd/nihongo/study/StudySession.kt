@@ -58,6 +58,9 @@ class StudySession internal constructor(
 ) {
     private val reviews = ArrayDeque(reviews)
     private val newWords = ArrayDeque(newWords)
+
+    /** 이 묶음에서 새 단어로 꺼낸 단어. */
+    private val taken = newWords.toMutableSet()
     private val pending = unfinished.toMutableList()
 
     /** 지금까지 끝낸 카드와 문제 수. */
@@ -67,6 +70,7 @@ class StudySession internal constructor(
 
     private var current: StudyItem? = null
     private var active: Pending? = null
+    private var knownCardMillis = 0L
 
     /** 지금 풀 것. 넘기기 전에는 같은 것을 돌려준다. 끝났으면 null. */
     fun next(): StudyItem? {
@@ -89,9 +93,10 @@ class StudySession internal constructor(
         pending += Pending(card.wordId, Stage.FIRST_DAY, 0, 0, position + config.firstDayGaps[0], cardMillis = viewMillis)
     }
 
-    /** 카드에서 "이미 알아요"를 눌렀다. 바로 뜻 쓰기, 가나 조립을 낸다. */
-    fun alreadyKnown() {
+    /** 카드에서 "이미 알아요"를 눌렀다. 바로 뜻 쓰기, 가나 조립을 낸다. [viewMillis]는 카드를 본 시간. */
+    fun alreadyKnown(viewMillis: Long) {
         val card = current as? Card ?: error("카드가 아님: $current")
+        knownCardMillis = viewMillis
         current = Question(card.wordId, KNOWN_CHECKS.first(), Stage.FIRST_DAY, AnswerSource.KNOWN_CHECK)
     }
 
@@ -117,7 +122,8 @@ class StudySession internal constructor(
     }
 
     private fun answerKnownCheck(question: Question, correct: Boolean, durationMillis: Long, at: Instant): AnswerResult {
-        engine.record(question, correct, durationMillis, 0, day, at)
+        engine.record(question, correct, durationMillis, knownCardMillis, day, at)
+        knownCardMillis = 0
         if (!correct) {
             // 정답을 보여 준 것이 카드를 대신하고, 이후는 보통 새 단어와 같다.
             finishItem(question)
@@ -129,6 +135,8 @@ class StudySession internal constructor(
             current = question.copy(type = nextCheck)
         } else {
             engine.recordKnown(question.wordId, day)
+            // 통과한 단어는 새 단어 수에 넣지 않으므로 그 자리를 다른 새 단어로 채운다.
+            engine.replacement(taken)?.let { newWords += it; taken += it }
             finishItem(question)
         }
         return AnswerResult.CORRECT

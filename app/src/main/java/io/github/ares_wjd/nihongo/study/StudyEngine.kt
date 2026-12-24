@@ -6,12 +6,15 @@ import kotlin.random.Random
 /** 오늘 할 일. */
 data class DayPlan(
     val day: Long,
-    /** 남은 복습. 오래 밀린 것부터. */
+    /** 하루 몫 중 남은 복습. 오래 밀린 것부터. */
     val reviews: List<WordState>,
+    /** 하루 몫을 넘어 밀린 복습. 완료 뒤 "이어서 복습"으로 하거나 다음 날로 넘어간다. */
+    val reviewsLeftOver: List<WordState>,
+    /** 오늘 한 복습 수(이어서 한 것 포함). */
     val reviewsDone: Int,
     /** 오늘 시작할 새 단어 수(이미 시작한 것 포함). */
     val newWordQuota: Int,
-    /** 오늘 이미 시작한 단어 수. "이미 알아요"와 더 하기 포함. */
+    /** 오늘 이미 시작한 새 단어 수. 더 하기는 포함하고, "이미 알아요"로 통과한 단어는 뺀다. */
     val newWordsStarted: Int,
     /** 오늘 몫에서 아직 시작하지 않은 새 단어. */
     val newWords: List<String>,
@@ -22,6 +25,9 @@ data class DayPlan(
 sealed interface Extra {
     data class Available(val words: List<String>) : Extra
     data object TodayNotFinished : Extra
+
+    /** 밀린 복습이 남아 있다. */
+    data class ReviewsLeft(val reviews: Int) : Extra
     data object DailyCapReached : Extra
     data class TooManyReviewsAhead(val day: Long, val reviews: Int) : Extra
     data object NoNewWords : Extra
@@ -38,14 +44,22 @@ class StudyEngine(
     private val scheduler = WordScheduler(config)
 
     fun plan(day: Long): DayPlan {
-        val reviews = store.dueUntil(day).filter { it.wordId in catalog }
-        val done = store.answers(day..day, AnswerSource.STUDY).count { it.firstOfDay && it.stage != Stage.FIRST_DAY }
+        val due = store.dueUntil(day).filter { it.wordId in catalog }
+        val (startedToday, reviewedToday) = store.answers(day..day, AnswerSource.STUDY)
+            .filter { it.firstOfDay }.partition { it.stage == Stage.FIRST_DAY }
+        // 복습을 하나 하면 due가 줄고 done이 늘어 합이 같으므로, 이어서 복습해도 하루 몫은 변하지 않는다.
+        val done = reviewedToday.size
+        val share = minOf(rules.reviewBatch, due.size + done)
+        val shareLeft = maxOf(0, share - done)
         // 오늘 답 때문에 하루 중에 새 단어 수가 흔들리지 않도록 어제까지의 기록만 쓴다.
         val timing = rules.timing(store.answers(day - config.timingWindowDays until day, AnswerSource.STUDY))
-        val quota = rules.newWordQuota(reviews.size + done, timing)
-        val started = store.startedCount(day)
-        return DayPlan(day, reviews, done, quota, started, newWords(quota - started), timing)
+        val quota = rules.newWordQuota(share, timing)
+        val started = startedToday.size
+        return DayPlan(day, due.take(shareLeft), due.drop(shareLeft), done, quota, started, newWords(quota - started), timing)
     }
+
+    /** "오늘 완료"인지. 하루 몫의 복습과 새 단어를 다시 풀 것까지 모두 마친 상태. */
+    fun isTodayDone(day: Long): Boolean = isDone(plan(day))
 
     /** 오늘 공부를 시작하거나 이어서 한다. 04:00을 넘겨도 이 묶음의 답은 [day]에 기록된다. */
     fun startSession(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession {
@@ -53,9 +67,17 @@ class StudyEngine(
         return session(day, plan.reviews, plan.newWords, random, capabilities)
     }
 
+    /** "이어서 복습". 오늘 완료 뒤 밀린 복습을 하루 몫과 같은 수만큼 더 낸다. 아직이거나 남은 복습이 없으면 null. */
+    fun startMoreReviews(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession? {
+        val plan = plan(day)
+        if (!isDone(plan) || plan.reviewsLeftOver.isEmpty()) return null
+        return session(day, plan.reviewsLeftOver.take(rules.reviewBatch), emptyList(), random, capabilities)
+    }
+
     fun extra(day: Long): Extra {
         val plan = plan(day)
-        if (plan.reviews.isNotEmpty() || plan.newWords.isNotEmpty() || unfinished(day).isNotEmpty()) return Extra.TodayNotFinished
+        if (!isDone(plan)) return Extra.TodayNotFinished
+        if (plan.reviewsLeftOver.isNotEmpty()) return Extra.ReviewsLeft(plan.reviewsLeftOver.size)
 
         val room = rules.extraDailyCap - plan.newWordsStarted
         if (room <= 0) return Extra.DailyCapReached
@@ -104,7 +126,15 @@ class StudyEngine(
         }
 
     internal fun recordKnown(wordId: String, day: Long) =
-        store.transaction { store.saveState(scheduler.startKnown(wordId, day)) }
+        store.transaction {
+            val counts = store.dueCounts(day + config.knownMinDays..day + config.knownMaxDays)
+            store.saveState(scheduler.startKnown(wordId, day) { counts[it] ?: 0 })
+        }
+
+    /** 통과한 "이미 알아요" 대신 낼 새 단어. [taken]은 이미 이 묶음에 든 단어. */
+    internal fun replacement(taken: Set<String>): String? = newWords(1, taken).firstOrNull()
+
+    private fun isDone(plan: DayPlan) = plan.reviews.isEmpty() && plan.newWords.isEmpty() && unfinished(plan.day).isEmpty()
 
     private fun log(q: Question, correct: Boolean, durationMillis: Long, cardMillis: Long, day: Long, at: Instant): Boolean {
         val first = !store.hasAnswer(q.wordId, day, q.source)
@@ -142,9 +172,9 @@ class StudyEngine(
             }
         }
 
-    private fun newWords(count: Int): List<String> {
+    private fun newWords(count: Int, except: Set<String> = emptySet()): List<String> {
         if (count <= 0) return emptyList()
         val started = store.startedWordIds()
-        return catalog.orderedIds.asSequence().filter { it !in started }.take(count).toList()
+        return catalog.orderedIds.asSequence().filter { it !in started && it !in except }.take(count).toList()
     }
 }

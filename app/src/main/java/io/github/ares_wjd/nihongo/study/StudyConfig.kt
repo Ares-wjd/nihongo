@@ -17,6 +17,9 @@ data class StudyConfig(
     val defaultGoalMinutes: Int = 10,
     val goalMinuteOptions: List<Int> = listOf(10, 15, 20),
 
+    // 하루 몫 복습. "이어서 복습"도 한 번에 같은 수씩 낸다.
+    val dailyReviewsPerGoalMinute: Int = 6,
+
     // 새 단어 수
     val initialReviewSeconds: Double = 10.0,
     val initialNewWordSeconds: Double = 45.0,
@@ -38,8 +41,11 @@ data class StudyConfig(
 
     // 간격
     val desiredRetention: Double = 0.9,
-    val maxIntervalDays: Int = 180,
-    val knownIntervalDays: Int = 8,
+    val maxIntervalDays: Int = 365,
+    /** "이미 알아요"를 통과한 단어의 첫 확인: 이 범위에서 복습이 가장 적은 날, 같으면 [knownPreferredDays]에 가까운 날. */
+    val knownMinDays: Int = 5,
+    val knownMaxDays: Int = 15,
+    val knownPreferredDays: Int = 10,
     /** 이 간격부터 복습이 적은 날로 옮긴다. */
     val minSpreadIntervalDays: Int = 3,
 

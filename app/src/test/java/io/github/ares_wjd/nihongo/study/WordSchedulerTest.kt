@@ -33,10 +33,16 @@ class WordSchedulerTest {
     }
 
     @Test
-    fun `이미 알아요는 8일 뒤 두 번째 복습`() {
-        val s = scheduler.startKnown("w", DAY0)
-        assertEquals(DAY0 + 8, s.dueDay)
+    fun `이미 알아요는 5~15일 중 복습이 가장 적은 날`() {
+        val s = scheduler.startKnown("w", DAY0, empty)
+        assertEquals(DAY0 + 10, s.dueDay) // 모두 같으면 10일
         assertEquals(Stage.REVIEW_2, s.stage)
+        assertEquals(8.2956, s.stability, 0.0005)
+
+        fun daysWith(counts: Map<Int, Int>) =
+            scheduler.startKnown("w", DAY0) { counts[(it - DAY0).toInt()] ?: 9 }.dueDay - DAY0
+        assertEquals(15, daysWith(mapOf(4 to 0, 6 to 3, 15 to 2, 16 to 0)))
+        assertEquals(12, daysWith(mapOf(5 to 1, 12 to 1, 15 to 1)))
     }
 
     @Test
@@ -50,7 +56,7 @@ class WordSchedulerTest {
     fun `간격 범위`() {
         val expected = mapOf(1 to 1..1, 2 to 2..2, 3 to 2..4, 7 to 5..9, 14 to 12..16, 32 to 28..36, 118 to 110..126)
         expected.forEach { (interval, range) -> assertEquals("$interval", range, scheduler.spreadRange(interval)) }
-        assertEquals(180, scheduler.spreadRange(180).last)
+        assertEquals(365, scheduler.spreadRange(365).last)
     }
 
     @Test
@@ -63,16 +69,16 @@ class WordSchedulerTest {
     }
 
     @Test
-    fun `간격은 180일을 넘지 않는다`() {
+    fun `간격은 365일을 넘지 않는다`() {
         var s = scheduler.start("w", true, DAY0)
         repeat(12) {
             val today = s.dueDay
             s = scheduler.review(s, true, today, empty)
-            assertTrue(s.dueDay - today <= 180)
+            assertTrue(s.dueDay - today <= 365)
         }
-        assertEquals(180, s.dueDay - s.lastReviewDay)
+        assertEquals(365, s.dueDay - s.lastReviewDay)
         // 앞쪽 날이 붐벼도 상한 밖으로 밀리지 않는다.
-        val crowded = scheduler.review(s, true, s.dueDay) { if (it - s.dueDay <= 180) 5 else 0 }
-        assertTrue(crowded.dueDay - s.dueDay <= 180)
+        val crowded = scheduler.review(s, true, s.dueDay) { if (it - s.dueDay <= 365) 5 else 0 }
+        assertTrue(crowded.dueDay - s.dueDay <= 365)
     }
 }

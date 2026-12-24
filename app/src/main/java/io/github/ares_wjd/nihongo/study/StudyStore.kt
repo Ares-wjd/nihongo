@@ -8,7 +8,6 @@ interface StudyStore {
     fun saveState(state: WordState)
     fun allStates(): List<WordState>
     fun startedWordIds(): Set<String>
-    fun startedCount(day: Long): Int
 
     /** [day]까지 예정된 단어. 오래 밀린 것부터. */
     fun dueUntil(day: Long): List<WordState>

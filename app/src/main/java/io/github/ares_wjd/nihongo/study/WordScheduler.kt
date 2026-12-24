@@ -16,8 +16,10 @@ class WordScheduler(
     }
 
     /** "이미 알아요" 확인을 통과한 단어. */
-    fun startKnown(wordId: String, today: Long): WordState =
-        newState(wordId, fsrs.first(Rating.EASY), today, today + config.knownIntervalDays, Stage.REVIEW_2)
+    fun startKnown(wordId: String, today: Long, reviewsOn: (Long) -> Int): WordState {
+        val days = quietest(config.knownMinDays..config.knownMaxDays, config.knownPreferredDays, today, reviewsOn)
+        return newState(wordId, fsrs.first(Rating.EASY), today, today + days, Stage.REVIEW_2)
+    }
 
     /** 복습의 첫 답. [reviewsOn]은 그날 예정된 복습 수. */
     fun review(state: WordState, correct: Boolean, today: Long, reviewsOn: (Long) -> Int): WordState {
@@ -31,7 +33,7 @@ class WordScheduler(
         if (!correct) return updated.copy(dueDay = today + 1, stage = Stage.REVIEW_1, lapses = state.lapses + 1)
 
         val interval = min(fsrs.intervalDays(memory.stability), config.maxIntervalDays)
-        return updated.copy(dueDay = today + spread(interval, today, reviewsOn), stage = state.stage.next())
+        return updated.copy(dueDay = today + quietest(spreadRange(interval), interval, today, reviewsOn), stage = state.stage.next())
     }
 
     /** 자유 연습에서 틀린 단어는 내일로 당기기만 한다. 시기와 FSRS 값은 그대로. */
@@ -47,9 +49,9 @@ class WordScheduler(
         return min(low, high)..high
     }
 
-    /** 범위 안에서 복습이 가장 적은 날. 같으면 원래 간격에 가까운 날. */
-    private fun spread(interval: Int, today: Long, reviewsOn: (Long) -> Int): Int =
-        spreadRange(interval).minWith(compareBy({ reviewsOn(today + it) }, { abs(it - interval) }))
+    /** 범위 안에서 복습이 가장 적은 날. 같으면 [preferred]에 가까운 날. */
+    private fun quietest(range: IntRange, preferred: Int, today: Long, reviewsOn: (Long) -> Int): Int =
+        range.minWith(compareBy({ reviewsOn(today + it) }, { abs(it - preferred) }))
 
     private fun newState(wordId: String, memory: Memory, today: Long, dueDay: Long, stage: Stage) = WordState(
         wordId = wordId,

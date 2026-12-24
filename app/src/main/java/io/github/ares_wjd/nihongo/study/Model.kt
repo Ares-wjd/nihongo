@@ -18,7 +18,7 @@ enum class Stage {
 enum class AnswerSource { STUDY, KNOWN_CHECK, PRACTICE }
 
 /** 단어별 학습 상태. 한 번이라도 답한 단어만 있다. 날짜는 모두 학습일(04:00 기준)의 epoch day. */
-@Entity(tableName = "word_state", indices = [Index("dueDay"), Index("startedDay")])
+@Entity(tableName = "word_state", indices = [Index("dueDay")])
 data class WordState(
     @PrimaryKey val wordId: String,
     val stability: Double,

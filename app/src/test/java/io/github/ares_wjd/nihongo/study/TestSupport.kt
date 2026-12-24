@@ -1,6 +1,8 @@
 package io.github.ares_wjd.nihongo.study
 
 import java.time.Instant
+import java.util.TreeMap
+import java.util.TreeSet
 
 /** 가상 단어. 읽기 길이는 1~8글자를 돌아가며 쓴다. */
 class FakeCatalog(size: Int) : WordCatalog {
@@ -12,17 +14,20 @@ class FakeCatalog(size: Int) : WordCatalog {
 
 class MemoryStore : StudyStore {
     val states = HashMap<String, WordState>()
+    private val byDue = TreeMap<Long, TreeSet<String>>()
     val log = ArrayList<AnswerLog>()
     private val logByDay = HashMap<Long, MutableList<AnswerLog>>()
 
     override fun <T> transaction(block: () -> T): T = block()
     override fun state(wordId: String) = states[wordId]
-    override fun saveState(state: WordState) { states[state.wordId] = state }
+    override fun saveState(state: WordState) {
+        states.put(state.wordId, state)?.let { old -> byDue.getValue(old.dueDay).remove(old.wordId) }
+        byDue.getOrPut(state.dueDay) { TreeSet() } += state.wordId
+    }
     override fun allStates() = states.values.sortedBy { it.wordId }
     override fun startedWordIds(): Set<String> = states.keys
-    override fun startedCount(day: Long) = states.values.count { it.startedDay == day }
-    override fun dueUntil(day: Long) = states.values.filter { it.dueDay <= day }.sortedWith(compareBy({ it.dueDay }, { it.wordId }))
-    override fun dueCounts(days: LongRange) = states.values.filter { it.dueDay in days }.groupingBy { it.dueDay }.eachCount()
+    override fun dueUntil(day: Long) = byDue.headMap(day, true).values.flatten().map(states::getValue)
+    override fun dueCounts(days: LongRange) = byDue.subMap(days.first, true, days.last, true).mapValues { it.value.size }
     override fun addAnswer(answer: AnswerLog) {
         val saved = answer.copy(id = log.size + 1L)
         log += saved

@@ -75,6 +75,19 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// Robolectric은 테스트 중에 Android 이미지를 직접 내려받아 네트워크가 흔들리면 실패한다.
+// Gradle이 미리 받아(캐시됨) 폴더에 두고, 테스트는 오프라인으로 돌린다.
+val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
+val prepareRobolectricSdk by tasks.registering(Sync::class) {
+    from(robolectricSdk)
+    into(layout.buildDirectory.dir("robolectric-sdk"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(prepareRobolectricSdk)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.path)
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -89,5 +102,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    robolectricSdk(libs.robolectric.sdk35)
     testImplementation(libs.androidx.test.core)
 }

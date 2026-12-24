@@ -41,9 +41,6 @@ interface StudyDao {
     @Query("SELECT wordId FROM word_state")
     fun startedWordIds(): List<String>
 
-    @Query("SELECT COUNT(*) FROM word_state WHERE startedDay = :day")
-    fun startedCount(day: Long): Int
-
     @Query("SELECT * FROM word_state WHERE dueDay <= :day ORDER BY dueDay, wordId")
     fun dueUntil(day: Long): List<WordState>
 
@@ -68,7 +65,6 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
     override fun saveState(state: WordState) = dao.saveState(state)
     override fun allStates() = dao.allStates()
     override fun startedWordIds() = dao.startedWordIds().toSet()
-    override fun startedCount(day: Long) = dao.startedCount(day)
     override fun dueUntil(day: Long) = dao.dueUntil(day)
     override fun dueCounts(days: LongRange) = dao.dueCounts(days.first, days.last).associate { it.day to it.count }
     override fun addAnswer(answer: AnswerLog) = dao.addAnswer(answer)

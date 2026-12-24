@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "c04dc656c676bbdaeafec4976f50bf5e",
+    "identityHash": "588b2c46efcbb09552586e07d258bda1",
     "entities": [
       {
         "tableName": "word_state",
@@ -72,15 +72,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_word_state_dueDay` ON `${TABLE_NAME}` (`dueDay`)"
-          },
-          {
-            "name": "index_word_state_startedDay",
-            "unique": false,
-            "columnNames": [
-              "startedDay"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_word_state_startedDay` ON `${TABLE_NAME}` (`startedDay`)"
           }
         ]
       },
@@ -187,7 +178,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c04dc656c676bbdaeafec4976f50bf5e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '588b2c46efcbb09552586e07d258bda1')"
     ]
   }
 }
