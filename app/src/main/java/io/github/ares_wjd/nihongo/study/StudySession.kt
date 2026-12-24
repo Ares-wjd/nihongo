@@ -3,14 +3,14 @@ package io.github.ares_wjd.nihongo.study
 import java.time.Instant
 
 sealed interface StudyItem {
-    val wordId: String
+    val wordId: Int
 }
 
 /** 새 단어를 처음 보여 주는 카드. */
-data class Card(override val wordId: String) : StudyItem
+data class Card(override val wordId: Int) : StudyItem
 
 data class Question(
-    override val wordId: String,
+    override val wordId: Int,
     val type: QuestionType,
     val stage: Stage,
     val source: AnswerSource = AnswerSource.STUDY,
@@ -18,7 +18,7 @@ data class Question(
 
 /** 오늘 다시 나올 단어. */
 internal data class Pending(
-    val wordId: String,
+    val wordId: Int,
     val stage: Stage,
     /** 첫날 단계(0부터). 복습에서는 쓰지 않는다. */
     val step: Int,
@@ -53,7 +53,7 @@ class StudySession internal constructor(
     private val catalog: WordCatalog,
     private val picker: QuestionPicker,
     reviews: List<WordState>,
-    newWords: List<String>,
+    newWords: List<Int>,
     unfinished: List<Pending>,
 ) {
     private val reviews = ArrayDeque(reviews)
@@ -66,7 +66,7 @@ class StudySession internal constructor(
     /** 지금까지 끝낸 카드와 문제 수. */
     private var position = 0
     private var lastWasCard = false
-    private var lastWordId: String? = null
+    private var lastWordId: Int? = null
 
     private var current: StudyItem? = null
     private var active: Pending? = null

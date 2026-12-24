@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo.study
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.ares_wjd.nihongo.words.Edition
 
 /** 문제 유형. 쉬운 것부터 적은 순서이며, 틀렸을 때 이 순서로 한 단계 쉬운 유형을 고른다. */
 enum class QuestionType { MEANING_CHOICE, WORD_CHOICE, LISTENING_CHOICE, MEANING_TYPING, KANA_BUILD, KANA_WRITE }
@@ -17,10 +18,10 @@ enum class Stage {
 /** 답이 나온 곳. 간격 계산과 시간 평균에는 STUDY만 쓴다. */
 enum class AnswerSource { STUDY, KNOWN_CHECK, PRACTICE }
 
-/** 단어별 학습 상태. 한 번이라도 답한 단어만 있다. 날짜는 모두 학습일(04:00 기준)의 epoch day. */
+/** 단어별 학습 상태. 단어 파일의 고유 번호에만 연결한다. 한 번이라도 답한 단어만 있다. 날짜는 모두 학습일(04:00 기준)의 epoch day. */
 @Entity(tableName = "word_state", indices = [Index("dueDay")])
 data class WordState(
-    @PrimaryKey val wordId: String,
+    @PrimaryKey val wordId: Int,
     val stability: Double,
     val difficulty: Double,
     val dueDay: Long,
@@ -31,13 +32,17 @@ data class WordState(
     val startedDay: Long,
 )
 
-/** 모든 답의 기록. 추가만 하고 고치거나 지우지 않는다. */
+/** 이 기록이 시험판 번호에 연결된 것인지 정식판 번호에 연결된 것인지. 한 줄만 있다. */
+@Entity(tableName = "record_info")
+data class RecordInfo(val edition: Edition, @PrimaryKey val id: Int = 1)
+
+/** 모든 답의 기록. 추가만 하고 고치거나 지우지 않는다(시험판에서 정식판으로 바뀔 때 한 번만 비운다). */
 @Entity(tableName = "answer_log", indices = [Index("studyDay", "source"), Index("wordId", "studyDay")])
 data class AnswerLog(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val answeredAtMillis: Long,
     val studyDay: Long,
-    val wordId: String,
+    val wordId: Int,
     val type: QuestionType,
     val stage: Stage,
     val correct: Boolean,

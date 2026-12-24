@@ -1,31 +1,32 @@
 package io.github.ares_wjd.nihongo.study
 
+import io.github.ares_wjd.nihongo.words.Edition
 import java.time.Instant
 import java.util.TreeMap
 import java.util.TreeSet
 
 /** 가상 단어. 읽기 길이는 1~8글자를 돌아가며 쓴다. */
 class FakeCatalog(size: Int) : WordCatalog {
-    override val orderedIds = List(size) { "w%04d".format(it) }
-    private val ids = orderedIds.toSet()
-    override fun contains(wordId: String) = wordId in ids
-    override fun kanaLength(wordId: String) = wordId.drop(1).toInt() % 8 + 1
+    override val orderedIds = (1..size).toList()
+    override fun contains(wordId: Int) = wordId in 1..orderedIds.size
+    override fun kanaLength(wordId: Int) = wordId % 8 + 1
 }
 
 class MemoryStore : StudyStore {
-    val states = HashMap<String, WordState>()
-    private val byDue = TreeMap<Long, TreeSet<String>>()
+    val states = HashMap<Int, WordState>()
+    private val byDue = TreeMap<Long, TreeSet<Int>>()
     val log = ArrayList<AnswerLog>()
     private val logByDay = HashMap<Long, MutableList<AnswerLog>>()
 
     override fun <T> transaction(block: () -> T): T = block()
-    override fun state(wordId: String) = states[wordId]
+    override fun prepareFor(edition: Edition) = error("판 처리는 Room 저장소에서 시험한다")
+    override fun state(wordId: Int) = states[wordId]
     override fun saveState(state: WordState) {
         states.put(state.wordId, state)?.let { old -> byDue.getValue(old.dueDay).remove(old.wordId) }
         byDue.getOrPut(state.dueDay) { TreeSet() } += state.wordId
     }
     override fun allStates() = states.values.sortedBy { it.wordId }
-    override fun startedWordIds(): Set<String> = states.keys
+    override fun startedWordIds(): Set<Int> = states.keys
     override fun dueUntil(day: Long) = byDue.headMap(day, true).values.flatten().map(states::getValue)
     override fun dueCounts(days: LongRange) = byDue.subMap(days.first, true, days.last, true).mapValues { it.value.size }
     override fun addAnswer(answer: AnswerLog) {
@@ -33,7 +34,7 @@ class MemoryStore : StudyStore {
         log += saved
         logByDay.getOrPut(saved.studyDay) { mutableListOf() } += saved
     }
-    override fun hasAnswer(wordId: String, day: Long, source: AnswerSource) =
+    override fun hasAnswer(wordId: Int, day: Long, source: AnswerSource) =
         logByDay[day].orEmpty().any { it.wordId == wordId && it.source == source }
     override fun answers(days: LongRange, source: AnswerSource) =
         days.flatMap { logByDay[it].orEmpty() }.filter { it.source == source }
@@ -43,7 +44,7 @@ const val DAY0 = 20_000L
 
 fun noonOf(day: Long): Instant = Instant.ofEpochSecond(day * 86_400 + 43_200)
 
-fun wordState(id: String, due: Long, stage: Stage = Stage.REVIEW_3, stability: Double = 10.0, last: Long = due - 10) =
+fun wordState(id: Int, due: Long, stage: Stage = Stage.REVIEW_3, stability: Double = 10.0, last: Long = due - 10) =
     WordState(id, stability, 5.0, due, stage, 0, last, last)
 
 /** 끝까지 풀고 나온 순서를 돌려준다. */

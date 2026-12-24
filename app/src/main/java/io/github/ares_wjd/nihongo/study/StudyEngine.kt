@@ -17,13 +17,13 @@ data class DayPlan(
     /** 오늘 이미 시작한 새 단어 수. 더 하기는 포함하고, "이미 알아요"로 통과한 단어는 뺀다. */
     val newWordsStarted: Int,
     /** 오늘 몫에서 아직 시작하지 않은 새 단어. */
-    val newWords: List<String>,
+    val newWords: List<Int>,
     val timing: Timing,
 )
 
 /** 더 하기를 누를 수 있는지. */
 sealed interface Extra {
-    data class Available(val words: List<String>) : Extra
+    data class Available(val words: List<Int>) : Extra
     data object TodayNotFinished : Extra
 
     /** 밀린 복습이 남아 있다. */
@@ -98,10 +98,10 @@ class StudyEngine(
         (extra(day) as? Extra.Available)?.let { session(day, emptyList(), it.words, random, capabilities) }
 
     /** 자유 연습에 낼 단어. 배운 단어 중 오늘 복습이 남지 않은 것. 주제는 [include]로 고른다. */
-    fun practiceWords(day: Long, random: Random, include: (String) -> Boolean = { true }): List<WordState> =
+    fun practiceWords(day: Long, random: Random, include: (Int) -> Boolean = { true }): List<WordState> =
         store.allStates().filter { it.dueDay > day && it.wordId in catalog && include(it.wordId) }.shuffled(random)
 
-    fun answerPractice(wordId: String, type: QuestionType, correct: Boolean, durationMillis: Long, day: Long, at: Instant) =
+    fun answerPractice(wordId: Int, type: QuestionType, correct: Boolean, durationMillis: Long, day: Long, at: Instant) =
         store.transaction {
             val state = checkNotNull(store.state(wordId)) { "배우지 않은 단어: $wordId" }
             log(Question(wordId, type, state.stage, AnswerSource.PRACTICE), correct, durationMillis, 0, day, at)
@@ -125,14 +125,14 @@ class StudyEngine(
             }
         }
 
-    internal fun recordKnown(wordId: String, day: Long) =
+    internal fun recordKnown(wordId: Int, day: Long) =
         store.transaction {
             val counts = store.dueCounts(day + config.knownMinDays..day + config.knownMaxDays)
             store.saveState(scheduler.startKnown(wordId, day) { counts[it] ?: 0 })
         }
 
     /** 통과한 "이미 알아요" 대신 낼 새 단어. [taken]은 이미 이 묶음에 든 단어. */
-    internal fun replacement(taken: Set<String>): String? = newWords(1, taken).firstOrNull()
+    internal fun replacement(taken: Set<Int>): Int? = newWords(1, taken).firstOrNull()
 
     private fun isDone(plan: DayPlan) = plan.reviews.isEmpty() && plan.newWords.isEmpty() && unfinished(plan.day).isEmpty()
 
@@ -155,7 +155,7 @@ class StudyEngine(
         return first
     }
 
-    private fun session(day: Long, reviews: List<WordState>, newWords: List<String>, random: Random, capabilities: Capabilities) =
+    private fun session(day: Long, reviews: List<WordState>, newWords: List<Int>, random: Random, capabilities: Capabilities) =
         StudySession(day, this, config, catalog, QuestionPicker(config, capabilities, random), reviews, newWords, unfinished(day))
 
     /** 오늘 답을 시작했지만 끝내지 못한 단어. 앱을 껐다 켜도 이어지도록 기록에서 되살린다. */
@@ -172,7 +172,7 @@ class StudyEngine(
             }
         }
 
-    private fun newWords(count: Int, except: Set<String> = emptySet()): List<String> {
+    private fun newWords(count: Int, except: Set<Int> = emptySet()): List<Int> {
         if (count <= 0) return emptyList()
         val started = store.startedWordIds()
         return catalog.orderedIds.asSequence().filter { it !in started && it !in except }.take(count).toList()

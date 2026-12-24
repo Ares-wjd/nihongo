@@ -1,0 +1,96 @@
+package io.github.ares_wjd.nihongo.words
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** 시험판은 임시 번호, 정식판(v0.3.0부터)은 바뀌지 않는 번호를 쓴다. */
+@Serializable
+enum class Edition {
+    @SerialName("trial") TRIAL,
+    @SerialName("release") RELEASE,
+}
+
+@Serializable
+enum class PartOfSpeech {
+    NOUN, PRONOUN, NUMERAL,
+    /** 5단 동사 */ VERB_GODAN,
+    /** 1단 동사 */ VERB_ICHIDAN,
+    /** する, 来る */ VERB_IRREGULAR,
+    /** い형용사 */ ADJECTIVE_I,
+    /** な형용사 */ ADJECTIVE_NA,
+    ADVERB,
+    /** この, その처럼 명사 앞에만 오는 말 */ PRENOUN,
+    /** 인사말과 굳은 표현 */ EXPRESSION,
+}
+
+val TOPICS = listOf("숫자", "동사", "장소·이동", "지시·질문", "음식", "사람", "인사", "생활", "시간", "부사", "형용사")
+
+@Serializable
+data class Word(
+    /** 고유 번호. 학습 기록은 이 번호에만 연결한다. */
+    val id: Int,
+    /** 새 단어로 나오는 순서. 숨긴 단어는 없다. */
+    val order: Int? = null,
+    /** 표기 */
+    val word: String,
+    val kana: String,
+    /** 인정 뜻. 첫째가 화면에 보일 뜻. */
+    val meanings: List<String>,
+    val pos: PartOfSpeech,
+    val topic: String,
+    /** 0~6. 클수록 먼저 배운다. */
+    val importance: Int,
+    val example: Example? = null,
+    /** 뜻까지 같은 한국어 한자어 */
+    val cognate: String? = null,
+    /** 그림 파일 이름 */
+    val image: String? = null,
+    /** 뺀 단어. 번호는 남기고 다시 내지 않는다. */
+    val hidden: Boolean = false,
+) {
+    /** 새 단어로 낼 수 있는지. */
+    val isReady: Boolean get() = !hidden && order != null && meanings.isNotEmpty() && example != null
+}
+
+/** [start]와 [length]는 [ja]에서 단어(활용형 포함)가 있는 위치. */
+@Serializable
+data class Example(val ja: String, val ko: String, val start: Int, val length: Int, val source: ExampleSource? = null) {
+    val target: String? get() = if (start >= 0 && length > 0 && start + length <= ja.length) ja.substring(start, start + length) else null
+}
+
+/** 예문 출처. Tatoeba 문장은 CC BY 2.0 FR이라 작성자와 번호를 함께 보여 줘야 한다. */
+@Serializable
+sealed interface ExampleSource {
+    @Serializable @SerialName("tatoeba")
+    data class Tatoeba(val id: Long, val author: String) : ExampleSource
+
+    /** 직접 쓴 문장 */
+    @Serializable @SerialName("own")
+    data object Own : ExampleSource
+}
+
+@Serializable
+data class WordFile(val edition: Edition, val words: List<Word>)
+
+/** 헷갈리는 묶음. 순서에서 서로 [distance]칸 이상 떨어뜨리고, 비슷한 틀린 보기를 고를 때도 쓴다. */
+@Serializable
+data class ConfusableGroup(val distance: Int, val ids: List<Int>)
+
+@Serializable
+data class GroupFile(val groups: List<ConfusableGroup>)
+
+object WordJson {
+    private val json = Json { explicitNulls = false }
+
+    fun readWords(text: String): WordFile = json.decodeFromString(text)
+    fun readGroups(text: String): List<ConfusableGroup> = json.decodeFromString<GroupFile>(text).groups
+
+    /** 고친 단어만 변경 내역에 보이도록 한 줄에 단어 하나씩 쓴다. */
+    fun write(file: WordFile): String = file.words.joinToString(
+        separator = ",\n",
+        prefix = "{\"edition\":${json.encodeToString(file.edition)},\"words\":[\n",
+        postfix = "\n]}\n",
+    ) { json.encodeToString(it) }
+}
