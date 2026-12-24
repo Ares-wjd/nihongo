@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="@color/pic_green"
+        android:pathData="M22.8 84.9L22.8 66.9C22.8 59.7 29.1 56.1 39 55.2L55.2 55.2C65.1 56.1 71.4 59.7 71.4 66.9L71.4 84.9Z" />
+    <path
+        android:fillColor="@color/pic_skin"
+        android:pathData="M45.3 47.1L48 47.1C50.5 47.1 52.5 49.1 52.5 51.6L52.5 54.3C52.5 56.8 50.5 58.8 48 58.8L45.3 58.8C42.8 58.8 40.8 56.8 40.8 54.3L40.8 51.6C40.8 49.1 42.8 47.1 45.3 47.1Z" />
+    <path
+        android:fillColor="@color/pic_skin"
+        android:pathData="M26.9 31.8C26.9 42.7 35.8 51.6 46.7 51.6C57.6 51.6 66.5 42.7 66.5 31.8C66.5 20.9 57.6 12 46.7 12C35.8 12 26.9 20.9 26.9 31.8Z" />
+    <path
+        android:fillColor="@color/pic_hair"
+        android:pathData="M26.4 32.8C24 2.6 69.3 2.6 67 32.8C61.8 30 58 26.2 56.1 20.5C48.5 26.2 37.2 26.2 33.4 23.4C32.5 27.1 30.6 30 26.4 32.8Z" />
+    <path
+        android:strokeColor="@color/pic_ink"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M36.8 34.1Q39.5 30.5 42.1 34.1M51.1 34.1Q53.9 30.5 56.5 34.1" />
+    <path
+        android:fillColor="@color/pic_dark_red"
+        android:pathData="M41.2 39.9L52 39.9Q52 47.1 46.6 47.1Q41.2 47.1 41.2 39.9Z" />
+    <path
+        android:strokeColor="@color/pic_ocher"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54.3 43.5L78.6 51.6M56.1 48L78.6 55.2" />
+    <path
+        android:fillColor="@color/pic_white"
+        android:pathData="M50.7 45.3C50.7 47.3 52.7 48.9 55.2 48.9C57.7 48.9 59.7 47.3 59.7 45.3C59.7 43.3 57.7 41.7 55.2 41.7C52.7 41.7 50.7 43.3 50.7 45.3Z" />
+    <path
+        android:strokeColor="@color/pic_dark_green"
+        android:strokeWidth="10.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M64.2 62.4L79.5 76.8L75 58.8" />
+    <path
+        android:fillColor="@color/pic_skin"
+        android:pathData="M69.1 54.3C69.1 56.2 70.1 58 71.8 59C73.5 59.9 75.5 59.9 77.2 59C78.9 58 79.9 56.2 79.9 54.3C79.9 52.4 78.9 50.6 77.2 49.6C75.5 48.7 73.5 48.7 71.8 49.6C70.1 50.6 69.1 52.4 69.1 54.3Z" />
+    <path
+        android:strokeColor="@color/pic_dark_green"
+        android:strokeWidth="10.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M29.1 62.4L16.5 76.8L30 80.4" />
+    <path
+        android:fillColor="@color/pic_blue"
+        android:pathData="M27.3 64.2L59.7 64.2C58.8 75 53.4 81.3 43.5 81.3C33.6 81.3 28.2 75 27.3 64.2Z" />
+    <path
+        android:fillColor="@color/pic_white"
+        android:pathData="M30.9 64.6C32.7 55.2 54.3 55.2 56.1 64.6Z" />
+    <path
+        android:fillColor="@color/pic_skin"
+        android:pathData="M27.8 79.5C27.5 81 28.7 82.5 30.9 83.4C33.1 84.2 36 84.2 38.2 83.4C40.4 82.5 41.6 81 41.3 79.5C41.6 78 40.4 76.5 38.2 75.6C36 74.8 33.1 74.8 30.9 75.6C28.7 76.5 27.5 78 27.8 79.5Z" />
+</vector>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:strokeColor="@color/pic_skin"
+        android:strokeWidth="11.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M27.2 47.4L21.2 21.3M36.2 45.4L34.2 12.3M46.2 45.4L48.3 13.3M55.3 48.4L61.3 23.3" />
+    <path
+        android:strokeColor="@color/pic_skin"
+        android:strokeWidth="12.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M55.3 67.4L74.3 49.4" />
+    <path
+        android:fillColor="@color/pic_skin"
+        android:pathData="M21.5 46.4L61 46.4L61 63.4C61 73.4 55.3 79.5 45.2 79.5L35.2 79.5C26.2 79.5 21.5 72.4 21.5 61.4Z" />
+    <path
+        android:strokeColor="@color/pic_brown"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M29.2 59.4Q41.2 53.4 53.3 57.4M53.3 73.4Q47.2 67.4 48.3 62.4" />
+    <path
+        android:fillColor="@color/pic_blue"
+        android:pathData="M29.2 75.4L53.3 75.4C55.5 75.4 57.3 77.2 57.3 79.5L57.3 85.5C57.3 87.7 55.5 89.5 53.3 89.5L29.2 89.5C27 89.5 25.2 87.7 25.2 85.5L25.2 79.5C25.2 77.2 27 75.4 29.2 75.4Z" />
+</vector>
