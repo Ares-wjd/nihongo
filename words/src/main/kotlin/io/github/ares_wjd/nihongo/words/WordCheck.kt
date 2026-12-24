@@ -28,6 +28,8 @@ object WordCheck {
         }
 
         if (previous?.edition == Edition.RELEASE) addAll(changesFrom(previous, file))
+        // 시험판에서 정식판으로 바뀔 때는 기록을 비우므로 정정이 필요 없다.
+        if (previous != null && previous.edition == file.edition) addAll(missingCorrections(previous, file))
     }
 
     /** 저장된 다른 형태가 지금 단어 파일로 만든 것과 같은지. */
@@ -44,6 +46,8 @@ object WordCheck {
         val meanings = word.meanings.map(MeaningText::normalize)
         word.synonyms.filter { MeaningText.normalize(it) in meanings }.forEach { add("비슷한말이 인정 뜻과 같음($it)") }
         word.polite?.let { if (!KANA.matches(it.kana) || it.ko.isEmpty()) add("존댓말 형태가 잘못됨") }
+        if (word.corrections.map { it.number } != (1..word.corrections.size).toList()) add("정정 번호가 1부터 이어지지 않음")
+        if (word.corrections.any { it.kinds.isEmpty() }) add("정정의 종류가 없음")
         if (word.topic !in TOPICS) add("모르는 주제(${word.topic})")
         if (word.importance !in IMPORTANCE) add("중요도가 0~6이 아님(${word.importance})")
 
@@ -68,7 +72,21 @@ object WordCheck {
         for (old in previous.words) {
             val word = now[old.id]
             if (word == null) add("이전 배포의 ${old.label}이 없음. 빼려면 숨김으로 표시할 것")
-            else if (word.word != old.word || word.kana != old.kana) add("이전 배포의 ${old.label}이 ${word.label}으로 바뀜")
+            else if (word.word != old.word) add("이전 배포의 ${old.label}이 ${word.label}으로 바뀜")
+        }
+    }
+
+    /** 보여 주는 뜻이나 읽기를 바꿨으면 정정이 있어야 이미 배운 단어를 다시 낸다. */
+    private fun missingCorrections(previous: WordFile, file: WordFile): List<String> = buildList {
+        val now = file.words.associateBy { it.id }
+        for (old in previous.words) {
+            val word = now[old.id] ?: continue
+            if (word.corrections.take(old.corrections.size) != old.corrections) add("${word.label}: 이전 배포의 정정 목록이 바뀜")
+            val kinds = word.corrections.drop(old.corrections.size).flatMap { it.kinds }
+            if (word.meanings.firstOrNull() != old.meanings.firstOrNull() && CorrectionKind.MEANING !in kinds) {
+                add("${word.label}: 보여 주는 뜻이 '${old.meanings.firstOrNull()}'에서 '${word.meanings.firstOrNull()}'로 바뀌었는데 뜻 정정이 없음")
+            }
+            if (word.kana != old.kana && CorrectionKind.READING !in kinds) add("${word.label}: 읽기가 ${old.kana}에서 바뀌었는데 읽기 정정이 없음")
         }
     }
 

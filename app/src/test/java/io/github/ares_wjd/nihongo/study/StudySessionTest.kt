@@ -127,6 +127,39 @@ class StudySessionTest {
     }
 
     @Test
+    fun `남은 문제 수는 새 단어의 뒤 문제까지 세고 막대는 뒤로 가지 않는다`() {
+        addReviews(12)
+        var session = start()
+        val quota = engine.plan(DAY0).newWordQuota
+        assertEquals(12 + quota * 3, session.remaining)
+        assertEquals(0f, session.progress)
+        val random = Random(9)
+        var last = 0f
+        var steps = 0
+        while (true) {
+            if (steps++ % 11 == 10) session = start() // 닫았다가 다시 연다.
+            val item = session.next()
+            assertTrue("${session.progress} $last", session.progress >= last - 1e-6)
+            last = session.progress
+            val left = session.remaining
+            when (item) {
+                null -> break
+                is Card -> { session.cardSeen(1_000); assertEquals(left, session.remaining) }
+                is Question -> {
+                    val result = session.answer(random.nextDouble() < 0.7, 1_000, noonOf(DAY0))
+                    when (result) {
+                        AnswerResult.CORRECT -> assertEquals(left - 1, session.remaining)
+                        AnswerResult.WRONG_RETRY -> assertEquals(left, session.remaining)
+                        else -> assertTrue(session.remaining < left)
+                    }
+                }
+            }
+        }
+        assertEquals(0, session.remaining)
+        assertEquals(1f, session.progress)
+    }
+
+    @Test
     fun `이미 알아요를 둘 다 맞히면 바로 확인일이 정해진다`() {
         val session = start()
         val word = session.next()!!.wordId

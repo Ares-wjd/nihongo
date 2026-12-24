@@ -25,6 +25,18 @@ enum class PartOfSpeech {
     /** 인사말과 굳은 표현 */ EXPRESSION,
 }
 
+/** 무엇이 틀려서 고쳤는지. */
+@Serializable
+enum class CorrectionKind {
+    /** 보여 주는 뜻 */
+    @SerialName("meaning") MEANING,
+    @SerialName("reading") READING,
+}
+
+/** 배포한 뒤 틀린 뜻이나 읽기를 고친 기록. [number]는 단어마다 1부터. 이미 배운 단어를 다시 새 단어로 낸다. */
+@Serializable
+data class Correction(val number: Int, val kinds: List<CorrectionKind>)
+
 val TOPICS = listOf("숫자", "동사", "장소·이동", "지시·질문", "음식", "사람", "인사", "생활", "시간", "부사", "형용사")
 
 @Serializable
@@ -55,6 +67,8 @@ data class Word(
     val image: String? = null,
     /** 뺀 단어. 번호는 남기고 다시 내지 않는다. */
     val hidden: Boolean = false,
+    /** 정정 목록. 보여 주는 뜻이나 읽기가 틀렸을 때만 더한다(docs/words.md). */
+    val corrections: List<Correction> = emptyList(),
 ) {
     /** 뜻 쓰기에서 정답인 말. */
     val accepted: List<String> get() = meanings + synonyms
@@ -94,6 +108,8 @@ object WordJson {
     private val json = Json { explicitNulls = false }
 
     fun readWords(text: String): WordFile = json.decodeFromString(text)
+    fun readWord(text: String): Word = json.decodeFromString(text)
+    fun write(word: Word): String = json.encodeToString(word)
     fun readGroups(text: String): List<ConfusableGroup> = json.decodeFromString<GroupFile>(text).groups
 
     fun readForms(text: String): List<WordForms> = json.decodeFromString<FormFile>(text).forms
@@ -106,5 +122,5 @@ object WordJson {
         separator = ",\n",
         prefix = "{\"edition\":${json.encodeToString(file.edition)},\"words\":[\n",
         postfix = "\n]}\n",
-    ) { json.encodeToString(it) }
+    ) { write(it) }
 }

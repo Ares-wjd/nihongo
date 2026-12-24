@@ -16,7 +16,7 @@ class PictureFiles(root: File) {
     val drawables = root.resolve("app/src/main/res/drawable")
     val colors = root.resolve("app/src/main/res/values/picture_colors.xml")
     val sheet = root.resolve("docs/pictures.png")
-    private val wordFile = root.resolve("app/src/main/assets/words/words.json")
+    private val wordFile = root.resolve("words/data/words.json")
 
     fun words(): List<Word> = WordJson.readWords(wordFile.readText()).words
     fun svgs(): List<File> = pictures(sources, "svg")

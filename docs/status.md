@@ -23,14 +23,29 @@
   - 10년(단어 20,000개): 평균 11.5분, 최대 15.4분, 시작한 단어 8,464개. 약 5,000개부터 복습이 하루 몫을 넘기 시작해 밀린 복습이 최대 267개
 - **로드맵 1단계 완료(시험판)**: 기초 회화 단어 200개, 묶음 67개, 순서 스크립트, 자동 검사 → `docs/words.md`
   - 예문: Tatoeba 197개, 직접 쓴 것 3개(いただきます, 七, こんばんは)
-  - 앱은 `WordBook.load`로 단어 파일을 읽고, 열 때 `StudyStore.prepareFor(edition)`을 먼저 불러야 함(3~4단계에서 연결)
+  - 앱은 `AppGraph.store`를 열 때 `prepareFor`(판)와 `applyCorrections`(정정)를 차례로 부름
 - **단어 그림 첫 묶음 30장 완료**(뺀 단어 없음) → `docs/pictures.md`, 모음 `docs/pictures.png`. 도구는 `pictures/` 모듈. 화면에는 아직 연결하지 않음
 - **뜻 쓰기 채점·오답 설명**(화면 없음): `MeaningJudge`(판정과 설명), `MeaningTyping`(기회 두 번), Rating에 HARD, 목록에 없던 답 저장. 비슷한말 92개, 다른 형태 62단어 → `docs/plan.md`, `docs/words.md`
+- **문제 화면(화면 1/3)**: 카드, 문제 5종, 답 화면, 소리, 밝음/어두움
+  - `QuizMaker`(보기와 타일), `ui/study/`(`StudyModel`이 순서와 채점을 화면에 옮김), `sound/AndroidSpeaker`, `AppGraph`(함께 쓰는 것)
+  - 화면 시험은 Robolectric으로 하고, 그린 화면을 `app/build/screens`에 남김. 실기기에서는 아직 확인하지 않음
+- **하루 흐름과 나머지 화면(화면 2/3)**: 메뉴 3개, 오늘, 오늘 완료, 못 들어요, 자유 연습, 단어장, 기록, 설정, 출처, 업데이트
+  - `ui/app/`(`AppModel`이 화면 이동과 값 읽기), `study/PracticeSession`, `data/AppUpdate`(인터넷을 쓰는 유일한 곳)
+  - `StudyViewModel`은 `StudyModel`로 바꿈(공부 한 번에 하나). 남긴 듣기는 `postponed_listening`, 고른 방식은 `listening_day`, 메모는 `word_memo` 표
+  - DB는 아직 배포 전이라 버전 1 그대로 구조를 바꿈. v0.2.0을 낸 뒤에는 버전을 올리고 옮기는 코드가 필요
+  - 실기기에서 확인할 것: 소리와 속도, 한국어 자판, 글꼴, 업데이트 받기와 설치 화면
+
+- **단어 정정, 큰 단어 파일, 확인(화면 3/3)**
+  - `study/Corrections.kt`, `relearn_word` 표, `WordCheck`의 정정 검사
+  - 단어 원본을 `words/data`로 옮기고 앱에는 `WordPack`(빌드할 때 만듦)을 넣음
+  - 24,000개 측정(개발용 PC, 가짜 단어): 여는 시간 0.8초 → 0.05~0.12초, 메모리 74MB → 14MB, 고르기 문제 하나 22~39ms → 3~12ms, 검색 0.4~22ms. 모두 배운 뒤 오늘 화면 0.16초. 실기기에서는 재지 못함. `LargeWordsTest`가 계속 잼
+  - 확인한 것(테스트): 가장 큰 글자(2배)와 작은 화면에서 버튼, 답하기 전 그림, 껐다 켜기, 음성 없음, 인터넷 없음. 화면 사진 `docs/screens.png`
+  - 寝る 그림을 옆에서 본 침대와 달로 교체(뜻 맞히기, 화풍 점검 통과)
+- **로드맵 3단계와 4단계 코드 완료**. v0.2.0 배포와 실기기 확인만 남음
 
 ## 다음 할 일
-- 3단계(카드와 문제 5종 화면, 소리, 다크 모드, 예문 출처를 보여 주는 정보 화면). 사용자 지시 대기
-- 뜻 쓰기 화면은 `StudyEngine.meaningTyping`으로 시작하고, 나온 점수를 `StudySession.answer(rating, …)`에 넘김
-- `WordBook`과 `StudyEngine`은 백그라운드 스레드에서 호출
+- 화면 사진 확인 뒤 v0.2.0 배포(사용자가 따로 말함)
+- 실기기 확인
 
 ## 미결정
 - v0.3.0에 넣을 나머지 단어(전체 약 18,000개)

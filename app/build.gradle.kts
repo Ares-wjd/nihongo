@@ -70,9 +70,33 @@ android {
     }
 }
 
+// 디버그와 릴리스의 앱 코드는 같다. 화면 시험 도구가 디버그에만 들어가므로 단위 테스트는 디버그에서 한 번만 돌린다.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
+
 // DB 구조를 파일로 남겨 이후 마이그레이션의 기준으로 씀.
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// 출처 화면이 THIRD_PARTY_NOTICES.md를 그대로 보여 준다. 같은 내용을 두 곳에 적지 않는다.
+val copyNotices by tasks.registering(Copy::class) {
+    from(rootProject.file("THIRD_PARTY_NOTICES.md"))
+    into(layout.buildDirectory.dir("generated/notices"))
+    rename { "notices.md" }
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/notices"))
+// 단어는 words/data의 JSON이 아니라 빨리 열리는 묶음으로 넣는다(docs/words.md).
+android.sourceSets["main"].assets.srcDir(project(":words").layout.buildDirectory.dir("pack"))
+tasks.named("preBuild") { dependsOn(copyNotices, ":words:packWords") }
+
+// 모든 화면의 사진을 docs/screens.png로 옮긴다. 화면을 고친 뒤 실행:
+// ./gradlew :app:testDebugUnitTest --tests '*AllScreensTest' :app:screenSheet
+tasks.register<Copy>("screenSheet") {
+    from(layout.buildDirectory.file("screens/screens.png"))
+    into(rootProject.file("docs"))
+    mustRunAfter("testDebugUnitTest")
 }
 
 // Robolectric은 테스트 중에 Android 이미지를 직접 내려받아 네트워크가 흔들리면 실패한다.
@@ -83,6 +107,7 @@ val prepareRobolectricSdk by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("robolectric-sdk"))
 }
 tasks.withType<Test>().configureEach {
+    maxParallelForks = 3
     dependsOn(prepareRobolectricSdk)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.path)
@@ -102,6 +127,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
     testImplementation(libs.robolectric)
     robolectricSdk(libs.robolectric.sdk35)
     testImplementation(libs.androidx.test.core)

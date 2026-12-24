@@ -1,10 +1,10 @@
 package io.github.ares_wjd.nihongo.study
 
 import io.github.ares_wjd.nihongo.words.Example
-import io.github.ares_wjd.nihongo.words.FormBuilder
 import io.github.ares_wjd.nihongo.words.MeaningJudge
 import io.github.ares_wjd.nihongo.words.PartOfSpeech
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordPack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -20,7 +20,7 @@ class MeaningTypingTest {
     private val unlisted = mutableListOf<String>()
 
     private fun typing(learned: Boolean = true) =
-        MeaningTyping(MeaningJudge(words, FormBuilder.build(words)), wordId = 1, learned = { learned }, onUnlisted = { unlisted += it })
+        MeaningTyping(MeaningJudge(WordPack.of(words)), wordId = 1, learned = { learned }, onUnlisted = { unlisted += it })
 
     /** 차례로 입력한 결과. */
     private fun run(vararg texts: String): List<TypingStep> = typing().let { t -> texts.map(t::submit) }

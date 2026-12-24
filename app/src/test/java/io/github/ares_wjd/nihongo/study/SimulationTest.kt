@@ -165,7 +165,7 @@ class SimulationTest {
         val before = user.store.states.toMap()
         val words = user.engine.practiceWords(day, user.random)
         assertTrue(words.size > 100)
-        words.forEachIndexed { i, w -> user.engine.answerPractice(w.wordId, QuestionType.MEANING_CHOICE, i % 2 == 0, 5_000, day, noonOf(day)) }
+        words.forEachIndexed { i, w -> user.engine.answerPractice(w.wordId, QuestionType.MEANING_CHOICE, Rating.of(i % 2 == 0), 5_000, day, noonOf(day)) }
         words.forEachIndexed { i, w ->
             val old = before.getValue(w.wordId)
             assertEquals(if (i % 2 == 0) old else old.copy(dueDay = day + 1), user.store.state(w.wordId))

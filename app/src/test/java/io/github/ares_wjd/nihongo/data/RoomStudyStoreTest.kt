@@ -6,10 +6,15 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.DAY0
 import io.github.ares_wjd.nihongo.study.FakeCatalog
+import io.github.ares_wjd.nihongo.study.ListeningMode
 import io.github.ares_wjd.nihongo.study.MemoryStore
+import io.github.ares_wjd.nihongo.study.PostponedListening
 import io.github.ares_wjd.nihongo.study.QuestionType
+import io.github.ares_wjd.nihongo.study.Rating
+import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.StudyStore
+import io.github.ares_wjd.nihongo.study.UnlistedAnswer
 import io.github.ares_wjd.nihongo.study.finish
 import io.github.ares_wjd.nihongo.study.noonOf
 import org.junit.After
@@ -35,7 +40,7 @@ class RoomStudyStoreTest {
             engine.startSession(day, random).finish { random.nextDouble() < 0.85 }
             engine.startExtra(day, random)?.finish { random.nextDouble() < 0.85 }
             engine.practiceWords(day, random).take(3).forEach {
-                engine.answerPractice(it.wordId, QuestionType.WORD_CHOICE, random.nextBoolean(), 1_000, day, noonOf(day))
+                engine.answerPractice(it.wordId, QuestionType.WORD_CHOICE, Rating.of(random.nextBoolean()), 1_000, day, noonOf(day))
             }
         }
     }
@@ -69,6 +74,32 @@ class RoomStudyStoreTest {
         }
         assertEquals(states, room.allStates())
         assertEquals(answers, room.answers(DAY0..DAY0, AnswerSource.STUDY))
+    }
+
+    @Test
+    fun `남겨 둔 듣기, 메모, 쓴 답이 저장되고 지워진다`() {
+        val room = RoomStudyStore(db)
+        assertEquals(ListeningMode.NORMAL, room.listeningMode(DAY0))
+        room.saveListeningMode(DAY0, ListeningMode.LATER)
+        room.saveListeningMode(DAY0, ListeningMode.SKIP)
+        assertEquals(ListeningMode.SKIP, room.listeningMode(DAY0))
+        assertEquals(ListeningMode.NORMAL, room.listeningMode(DAY0 + 1))
+
+        val item = PostponedListening(day = DAY0, wordId = 7, stage = Stage.FIRST_DAY, step = 1, retry = true, answersBefore = 2)
+        room.addPostponed(item)
+        room.addPostponed(item.copy(wordId = 8))
+        assertEquals(listOf(7, 8), room.postponed().map { it.wordId })
+        assertEquals(item, room.postponed().first().copy(id = 0))
+        room.removePostponed(listOf(room.postponed().first().id))
+        assertEquals(listOf(8), room.postponed().map { it.wordId })
+
+        room.saveMemo(3, "가")
+        room.saveMemo(3, "나")
+        assertEquals("나", room.memo(3))
+        assertEquals("", room.memo(4))
+        room.addUnlisted(UnlistedAnswer(wordId = 1, text = "식사", answeredAtMillis = 0))
+        room.removeUnlisted(room.unlistedAnswers().single().id)
+        assertTrue(room.unlistedAnswers().isEmpty())
     }
 
     @Test

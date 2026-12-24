@@ -65,6 +65,35 @@ class WordCheckTest {
     }
 
     @Test
+    fun `보여 주는 뜻이나 읽기가 바뀌면 정정이 있어야 한다`() {
+        fun fix(vararg kinds: CorrectionKind) = listOf(Correction(1, kinds.toList()))
+        for (edition in Edition.entries) {
+            val before = WordFile(edition, good)
+            fun now(change: (Word) -> Word) = check(changed(4, change), edition, before)
+            val meaning = { w: Word -> w.copy(meanings = listOf("다른 뜻")) }
+            val reading = { w: Word -> w.copy(kana = "べつ", example = w.example!!.copy(ja = "べつ", start = 0, length = 2)) }
+
+            assertProblem("뜻 정정이 없음", now(meaning))
+            assertProblem("뜻 정정이 없음", now { meaning(it).copy(corrections = fix(CorrectionKind.READING)) })
+            assertProblem("읽기 정정이 없음", now(reading))
+            assertEquals(emptyList<String>(), now { meaning(it).copy(corrections = fix(CorrectionKind.MEANING)) })
+            assertEquals(emptyList<String>(), now { reading(it).copy(corrections = fix(CorrectionKind.READING)) })
+            assertProblem("읽기 정정이 없음", now { reading(meaning(it)).copy(corrections = fix(CorrectionKind.MEANING)) })
+            assertEquals(emptyList<String>(), now { reading(meaning(it)).copy(corrections = fix(CorrectionKind.MEANING, CorrectionKind.READING)) })
+            // 인정 뜻이나 비슷한말만 더하는 것은 정정이 아니다.
+            assertEquals(emptyList<String>(), now { it.copy(meanings = it.meanings + "새로 안 뜻", synonyms = listOf("비슷한 말")) })
+        }
+        // 앞서 정정한 단어를 또 바꾸면 새 번호가 필요하다.
+        val once = changed(4) { it.copy(corrections = fix(CorrectionKind.MEANING)) }
+        assertProblem("뜻 정정이 없음", check(once.map { if (it.id == 4) it.copy(meanings = listOf("또 다른 뜻")) else it }, previous = WordFile(Edition.TRIAL, once)))
+        assertProblem("정정 목록이 바뀜", check(good, previous = WordFile(Edition.TRIAL, once)))
+        assertProblem("정정 번호가", check(changed(4) { it.copy(corrections = listOf(Correction(2, listOf(CorrectionKind.MEANING)))) }))
+        assertProblem("정정의 종류", check(changed(4) { it.copy(corrections = listOf(Correction(1, emptyList()))) }))
+        // 정식판으로 바뀔 때는 기록을 비우므로 비교하지 않는다.
+        assertEquals(emptyList<String>(), check(changed(4) { it.copy(meanings = listOf("다른 뜻")) }, Edition.RELEASE, WordFile(Edition.TRIAL, good)))
+    }
+
+    @Test
     fun `예문 위치의 활용형`() {
         fun fits(text: String, dictionary: String, kana: String, pos: PartOfSpeech) =
             Inflection.matches(text, word(1).copy(word = dictionary, kana = kana, pos = pos))

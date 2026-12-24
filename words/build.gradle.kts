@@ -17,7 +17,7 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-val wordFolder = rootProject.layout.projectDirectory.dir("app/src/main/assets/words").asFile.path
+val wordFolder = rootProject.layout.projectDirectory.dir("words/data").asFile.path
 
 fun wordTool(name: String, summary: String, vararg arguments: String) = tasks.register<JavaExec>(name) {
     group = "words"
@@ -39,3 +39,11 @@ val checkWords = wordTool(
     *listOfNotNull("check", wordFolder, findProperty("previousWords") as String?).toTypedArray(),
 )
 tasks.named("test") { dependsOn(checkWords) }
+
+// 앱에 넣는 단어 묶음. app 모듈이 빌드할 때마다 부르고, 단어 파일이 그대로면 건너뛴다.
+val packFolder = layout.buildDirectory.dir("pack")
+val packWords = wordTool("packWords", "단어 파일로 앱에 넣을 묶음을 만든다. 앱을 빌드하면 저절로 실행된다.", "pack", wordFolder, packFolder.get().dir("words").asFile.path)
+packWords.configure {
+    inputs.dir(wordFolder)
+    outputs.dir(packFolder)
+}

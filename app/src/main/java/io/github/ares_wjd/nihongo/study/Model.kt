@@ -30,6 +30,20 @@ data class WordState(
     val lapses: Int,
     val lastReviewDay: Long,
     val startedDay: Long,
+    /** 배우기 시작할 때 단어 파일의 정정 번호 */
+    val correction: Int = 0,
+)
+
+/** 뜻이나 읽기가 정정되어 다시 배울 단어. 카드에 한 번 알리고, 답하기 시작하면 지운다. */
+@Entity(tableName = "relearn_word")
+data class RelearnWord(
+    @PrimaryKey val wordId: Int,
+    /** 여기까지 처리한 정정 번호 */
+    val correction: Int,
+    val meaning: Boolean,
+    val reading: Boolean,
+    /** 이 학습일부터 새 단어로 낸다. */
+    val fromDay: Long,
 )
 
 /** 공부한 날의 시작 상태. 그날 첫 답을 할 때 한 번 쓴다. 공부하지 않은 날은 없다. */
@@ -66,6 +80,42 @@ data class AnswerLog(
     val firstOfDay: Boolean,
 ) {
     val correct: Boolean get() = rating.isCorrect
+}
+
+/** 오답 노트 단어에 적은 메모. */
+@Entity(tableName = "word_memo")
+data class WordMemo(@PrimaryKey val wordId: Int, val text: String)
+
+/** 그날 듣고 고르기를 어떻게 할지. 다음 날에는 처음([NORMAL])으로 돌아간다. */
+enum class ListeningMode {
+    NORMAL,
+
+    /** "나중에 할게요": 듣기만 남겨 둔다. */
+    LATER,
+
+    /** "오늘은 건너뛸게요": 다른 문제로 바꿔 낸다. */
+    SKIP,
+}
+
+@Entity(tableName = "listening_day")
+data class ListeningDay(@PrimaryKey val day: Long, val mode: ListeningMode)
+
+/** 나중에 하려고 남겨 둔 듣기 문제 하나. 답하면 지운다. */
+@Entity(tableName = "postponed_listening")
+data class PostponedListening(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val wordId: Int,
+    val stage: Stage,
+    /** 첫날 단계(0부터). 복습에서는 0 */
+    val step: Int,
+    /** 틀려서 다시 나온 문제인지 */
+    val retry: Boolean,
+    /** 남겨 둘 때까지 그날 그 단어에 답한 수. 다시 낼 차례인지 가리는 데 쓴다. */
+    val answersBefore: Int,
+) {
+    /** 그날 답이 하나도 없는 복습. 날이 지나면 다음에 공부하는 날 먼저 낸다. */
+    val isUnansweredReview: Boolean get() = stage != Stage.FIRST_DAY && !retry
 }
 
 /** 뜻 쓰기에서 목록에 없던 답. 단어장에서 모아 보고, 비슷한말을 더할 때 참고한다. */

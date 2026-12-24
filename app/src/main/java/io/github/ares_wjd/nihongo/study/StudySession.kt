@@ -28,6 +28,12 @@ internal data class Pending(
     /** 틀려서 다시 내는 경우 직전에 틀린 유형. */
     val retryAfter: QuestionType? = null,
     val cardMillis: Long = 0,
+    /** 남겨 두었던 듣기의 번호. 답하면 지운다. */
+    val postponedId: Long? = null,
+    /** 남겨 두었던 문제라 맞혀도 다음 단계가 없는지. */
+    val single: Boolean = false,
+    /** 지난번에 듣기로 나왔다가 답 없이 지나간 복습. 계속 미뤄지지 않게 듣기로 내지 않는다. */
+    val avoidListening: Boolean = false,
 )
 
 /** 답한 뒤 화면이 할 일. */
@@ -42,6 +48,9 @@ enum class AnswerResult {
 
     /** 오늘 너무 많이 틀렸다. 카드만 보여 주고 오늘은 끝낸다. */
     WRONG_FINISHED,
+
+    /** 자유 연습에서 틀렸다. 내일 복습에 나온다. */
+    PRACTICE_WRONG,
 }
 
 /**
@@ -50,7 +59,7 @@ enum class AnswerResult {
  * 순서: 낼 때가 된 단어 → 새 카드와 복습을 번갈아 → 둘 다 없으면 아직 때가 안 된 단어를 앞당김.
  */
 class StudySession internal constructor(
-    val day: Long,
+    override val day: Long,
     private val engine: StudyEngine,
     private val config: StudyConfig,
     private val catalog: WordCatalog,
@@ -58,7 +67,13 @@ class StudySession internal constructor(
     reviews: List<WordState>,
     newWords: List<Int>,
     unfinished: List<Pending>,
-) {
+    /** 오늘 이 묶음을 열기 전에 푼 문제 수. 다시 열어도 진행 막대가 이어진다. */
+    private var answered: Int,
+    private var listening: ListeningMode,
+    /** 남겨 둔 듣기만 푸는 묶음인지. */
+    private val listeningOnly: Boolean,
+    private val avoidListening: Set<Int>,
+) : StudyFlow {
     private val reviews = ArrayDeque(reviews)
     private val newWords = ArrayDeque(newWords)
 
@@ -75,18 +90,60 @@ class StudySession internal constructor(
     private var active: Pending? = null
     private var knownCardMillis = 0L
 
+    /** 남은 문제 수. 새 단어의 뒤 문제까지 센다. */
+    override val remaining: Int
+        get() = reviews.size + newWords.size * config.firstDayGaps.size + pending.sumOf(::questionsLeft) + when (current) {
+            null -> 0
+            is Card -> config.firstDayGaps.size
+            is Question -> active?.let(::questionsLeft) ?: config.firstDayGaps.size
+        }
+
+    /** 진행 정도(0~1). 틀려서 문제가 늘어도 뒤로 가지 않는다. */
+    override var progress: Float = 0f
+        private set
+        get() {
+            val total = answered + remaining
+            field = maxOf(field, if (total == 0) 1f else answered.toFloat() / total)
+            return field
+        }
+
+    private fun questionsLeft(word: Pending) = if (word.stage == Stage.FIRST_DAY && !word.single) config.firstDayGaps.size - word.step else 1
+
     /** 지금 풀 것. 넘기기 전에는 같은 것을 돌려준다. 끝났으면 null. */
-    fun next(): StudyItem? {
-        current?.let { return it }
+    override fun next(): StudyItem? {
+        while (current == null) {
+            val item = pick() ?: return null
+            if (item is Question && item.type == QuestionType.LISTENING_CHOICE && listening == ListeningMode.LATER && !listeningOnly) {
+                postpone(checkNotNull(active))
+            } else {
+                current = item
+            }
+        }
+        return current
+    }
+
+    private fun pick(): StudyItem? {
         val ready = pending.filter { it.readyAt <= position && it.wordId != lastWordId }.minByOrNull { it.readyAt }
-        val item = when {
+        return when {
             ready != null -> ask(ready)
             newWords.isNotEmpty() && (reviews.isEmpty() || !lastWasCard) -> Card(newWords.removeFirst())
-            reviews.isNotEmpty() -> reviews.removeFirst().let { ask(Pending(it.wordId, it.stage, 0, 0, position)) }
+            reviews.isNotEmpty() -> reviews.removeFirst().let { ask(Pending(it.wordId, it.stage, 0, 0, position, avoidListening = it.wordId in avoidListening)) }
             else -> pending.minWithOrNull(compareBy({ it.wordId == lastWordId }, { it.readyAt }))?.let(::ask)
         }
-        current = item
-        return item
+    }
+
+    /** 듣기를 남겨 둔다. 첫날 단어는 기다리지 않고 다음 단계로 간다. */
+    private fun postpone(word: Pending) {
+        engine.postpone(word, day)
+        active = null
+        scheduleNextStep(word)
+    }
+
+    private fun scheduleNextStep(word: Pending) {
+        val step = word.step + 1
+        if (word.stage == Stage.FIRST_DAY && !word.single && step < config.firstDayGaps.size) {
+            pending += word.copy(step = step, readyAt = position + config.firstDayGaps[step], retryAfter = null, cardMillis = 0)
+        }
     }
 
     /** 카드를 다 봤다. [viewMillis]는 카드를 본 시간. */
@@ -103,29 +160,61 @@ class StudySession internal constructor(
         current = Question(card.wordId, KNOWN_CHECKS.first(), Stage.FIRST_DAY, AnswerSource.KNOWN_CHECK)
     }
 
+    /** "지금은 못 들어요" → "나중에 할게요". 오늘 남은 듣기를 모두 남겨 두고 나머지를 이어서 낸다. */
+    fun listenLater() {
+        val word = activeListening()
+        listening = ListeningMode.LATER
+        engine.chooseListening(day, listening)
+        current = null
+        if (listeningOnly) {
+            // 이미 남겨 둔 것들이므로 저장된 그대로 두고 이 묶음에서만 뺀다.
+            active = null
+            pending.removeAll { it.postponedId != null }
+        } else {
+            postpone(word)
+        }
+    }
+
+    /** "지금은 못 들어요" → "오늘은 건너뛸게요". 지금 문제부터 오늘 남은 듣기를 모두 다른 문제로 바꾼다. */
+    fun skipListening() {
+        val word = activeListening()
+        listening = ListeningMode.SKIP
+        engine.chooseListening(day, listening)
+        picker.capabilities = picker.capabilities.copy(listening = false)
+        current = (current as Question).copy(type = insteadOfListening(word))
+    }
+
+    private fun activeListening(): Pending {
+        check((current as? Question)?.type == QuestionType.LISTENING_CHOICE) { "듣고 고르기가 아님: $current" }
+        return checkNotNull(active)
+    }
+
     /** 고르기와 조립의 답. */
     fun answer(correct: Boolean, durationMillis: Long, at: Instant): AnswerResult = answer(Rating.of(correct), durationMillis, at)
 
     /** 뜻 쓰기는 [MeaningTyping]이 준 점수로 답한다. */
-    fun answer(rating: Rating, durationMillis: Long, at: Instant): AnswerResult {
+    override fun answer(rating: Rating, durationMillis: Long, at: Instant): AnswerResult {
         require(rating != Rating.EASY) { "EASY는 이미 알아요에서만 쓴다" }
         val question = current as? Question ?: error("문제가 아님: $current")
         if (question.source == AnswerSource.KNOWN_CHECK) return answerKnownCheck(question, rating, durationMillis, at)
 
         val word = checkNotNull(active)
-        engine.record(question, rating, durationMillis, word.cardMillis, day, at)
+        engine.record(question, rating, durationMillis, word.cardMillis, day, at, word.postponedId)
+        answered++
         finishItem(question)
 
         if (rating.isCorrect) {
-            val step = word.step + 1
-            if (word.stage == Stage.FIRST_DAY && step < config.firstDayGaps.size) {
-                pending += word.copy(step = step, readyAt = position + config.firstDayGaps[step], retryAfter = null, cardMillis = 0)
-            }
+            scheduleNextStep(word)
             return AnswerResult.CORRECT
         }
         val wrong = word.wrongToday + 1
-        if (wrong >= config.maxWrongPerDay) return AnswerResult.WRONG_FINISHED
-        pending += word.copy(wrongToday = wrong, readyAt = position + config.retryGap, retryAfter = question.type, cardMillis = 0)
+        if (wrong >= config.maxWrongPerDay) {
+            // 오늘은 끝낸 단어이므로 남겨 둔 듣기도 없앤다.
+            engine.dropPostponed(word.wordId, day)
+            pending.removeAll { it.wordId == word.wordId }
+            return AnswerResult.WRONG_FINISHED
+        }
+        pending += word.copy(wrongToday = wrong, readyAt = position + config.retryGap, retryAfter = question.type, cardMillis = 0, postponedId = null)
         return AnswerResult.WRONG_RETRY
     }
 
@@ -144,7 +233,7 @@ class StudySession internal constructor(
         } else {
             engine.recordKnown(question.wordId, day)
             // 통과한 단어는 새 단어 수에 넣지 않으므로 그 자리를 다른 새 단어로 채운다.
-            engine.replacement(taken)?.let { newWords += it; taken += it }
+            engine.replacement(taken, day)?.let { newWords += it; taken += it }
             finishItem(question)
         }
         return AnswerResult.CORRECT
@@ -153,12 +242,18 @@ class StudySession internal constructor(
     private fun ask(word: Pending): Question {
         pending.remove(word)
         active = word
-        val type = when {
-            word.retryAfter != null -> picker.easierThan(word.retryAfter)
-            word.stage == Stage.FIRST_DAY -> picker.forFirstDay(word.step)
-            else -> picker.forReview(word.stage, catalog.kanaLength(word.wordId))
-        }
-        return Question(word.wordId, type, word.stage)
+        return Question(word.wordId, typeOf(word), word.stage)
+    }
+
+    /** 듣기 대신 낼 유형. 틀려서 다시 나온 문제는 듣기보다 한 단계 쉬운 유형, 아니면 뜻 문제. */
+    private fun insteadOfListening(word: Pending) =
+        if (word.retryAfter != null) picker.easierThan(word.retryAfter, avoidListening = true) else picker.insteadOfListening(word.stage)
+
+    private fun typeOf(word: Pending): QuestionType = when {
+        word.postponedId != null -> if (picker.capabilities.listening) QuestionType.LISTENING_CHOICE else insteadOfListening(word)
+        word.retryAfter != null -> picker.easierThan(word.retryAfter, word.avoidListening)
+        word.stage == Stage.FIRST_DAY -> picker.forFirstDay(word.step)
+        else -> picker.forReview(word.stage, catalog.kanaLength(word.wordId), word.avoidListening)
     }
 
     private fun finishItem(item: StudyItem) {

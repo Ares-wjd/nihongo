@@ -27,7 +27,7 @@ class MeaningJudgeTest {
         entry(12, "二", "に", PartOfSpeech.NUMERAL, "이", "둘", "2"),
         entry(13, "お茶", "おちゃ", PartOfSpeech.NOUN, "차(마시는 차)", "차"),
     )
-    private val judge = MeaningJudge(words, FormBuilder.build(words))
+    private val judge = MeaningJudge(WordPack.of(words))
     private val all: (Int) -> Boolean = { true }
     private val none: (Int) -> Boolean = { false }
 
