@@ -1,6 +1,8 @@
 package io.github.ares_wjd.nihongo.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -8,6 +10,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import io.github.ares_wjd.nihongo.backup.DamagedBackup
 import io.github.ares_wjd.nihongo.study.AnswerLog
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.DayRecord
@@ -21,6 +24,7 @@ import io.github.ares_wjd.nihongo.study.UnlistedAnswer
 import io.github.ares_wjd.nihongo.study.WordMemo
 import io.github.ares_wjd.nihongo.study.WordState
 import io.github.ares_wjd.nihongo.words.Edition
+import java.io.File
 
 /** 학습 기록 DB. 구조를 바꿀 때는 버전을 올리고 마이그레이션을 쓴다. 기록을 지우는 방식은 쓰지 않는다. */
 @Database(
@@ -28,20 +32,41 @@ import io.github.ares_wjd.nihongo.words.Edition
         WordState::class, AnswerLog::class, DayRecord::class, ListeningDay::class, PostponedListening::class, UnlistedAnswer::class,
         WordMemo::class, RelearnWord::class, RecordInfo::class,
     ],
-    version = 1,
+    version = StudyDatabase.VERSION,
 )
 abstract class StudyDatabase : RoomDatabase() {
     abstract fun dao(): StudyDao
 
     companion object {
+        /** 구조를 바꾸면 올리고 마이그레이션을 [build]에 넣는다. 드라이브에 저장된 옛 기록도 같은 마이그레이션으로 읽는다. */
+        const val VERSION = 1
+
         fun open(context: Context): StudyDatabase =
-            Room.databaseBuilder(context, StudyDatabase::class.java, "study.db").build()
+            build(context, "study.db")
+
+        private fun build(context: Context, name: String) = Room.databaseBuilder(context, StudyDatabase::class.java, name).build()
+
+        /** DB 폴더에 풀어 둔 기록을 연다. 온전하지 않으면 [DamagedBackup]. */
+        fun openCopy(context: Context, file: File): StudyDatabase {
+            try {
+                // 기본 처리기는 망가진 파일을 지우므로 아무것도 하지 않게 한다.
+                SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE) { }.use { db ->
+                    val result = db.rawQuery("PRAGMA integrity_check", null).use { if (it.moveToFirst()) it.getString(0) else "" }
+                    if (result != "ok" || db.version !in 1..VERSION) throw DamagedBackup("DB가 온전하지 않음")
+                }
+                return build(context, file.name).also { it.openHelper.writableDatabase }
+            } catch (e: SQLiteException) {
+                throw DamagedBackup("DB를 열 수 없음")
+            } catch (e: IllegalStateException) {
+                throw DamagedBackup("DB 구조가 다름")
+            }
+        }
     }
 }
 
 data class DayCount(val day: Long, val count: Int)
 
-/** 답 기록(answer_log)은 추가와 조회만 있다. 지우는 것은 시험판 기록뿐이다. */
+/** 답 기록(answer_log)은 추가와 조회만 있다. 지우는 것은 시험판 기록과, 저장해 둔 기록으로 통째로 바꿀 때뿐이다. */
 @Dao
 interface StudyDao {
     @Query("SELECT * FROM word_state WHERE wordId = :wordId")
@@ -125,6 +150,32 @@ interface StudyDao {
     @Upsert
     fun saveMemo(memo: WordMemo)
 
+    @Query("SELECT MAX(answeredAtMillis) FROM answer_log")
+    fun lastAnsweredAt(): Long?
+
+    // ---- 저장해 둔 기록으로 바꿀 때만 쓴다(RoomStudyStore.replaceWith).
+
+    @Query("SELECT * FROM answer_log WHERE id > :after ORDER BY id LIMIT :count")
+    fun answersAfter(after: Long, count: Int): List<AnswerLog>
+
+    @Query("SELECT * FROM study_day")
+    fun allDays(): List<DayRecord>
+
+    @Query("SELECT * FROM listening_day")
+    fun allListening(): List<ListeningDay>
+
+    @Query("SELECT * FROM word_memo")
+    fun allMemos(): List<WordMemo>
+
+    @Query("DELETE FROM word_state") fun clearStates()
+    @Query("DELETE FROM answer_log") fun clearAnswers()
+    @Query("DELETE FROM study_day") fun clearDays()
+    @Query("DELETE FROM listening_day") fun clearListening()
+    @Query("DELETE FROM postponed_listening") fun clearPostponed()
+    @Query("DELETE FROM unlisted_answer") fun clearUnlisted()
+    @Query("DELETE FROM word_memo") fun clearMemos()
+    @Query("DELETE FROM relearn_word") fun clearRelearn()
+
     @Query("SELECT edition FROM record_info WHERE id = 1")
     fun edition(): Edition?
 
@@ -171,6 +222,38 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
             dao.deleteTrialRelearn()
         }
         if (recorded != Edition.RELEASE) dao.saveInfo(RecordInfo(edition))
+    }
+
+    fun lastAnsweredAt(): Long? = dao.lastAnsweredAt()
+
+    /** 지금 기록을 [file]에 복사한다. 다른 곳에서 DB를 쓰지 않을 때 불러야 한다. */
+    fun copyTo(file: File) {
+        val database = db.openHelper.writableDatabase
+        // 아직 DB 파일에 옮겨지지 않은 변경을 모두 옮긴다.
+        val busy = database.query("PRAGMA wal_checkpoint(TRUNCATE)").use { !it.moveToFirst() || it.getInt(0) != 0 }
+        check(!busy) { "기록을 쓰는 중" }
+        File(checkNotNull(database.path)).copyTo(file, overwrite = true)
+    }
+
+    /** 기록을 [other]의 것으로 통째로 바꾼다. 중간에 실패하면 전부 그대로다. */
+    fun replaceWith(other: StudyDatabase) = transaction {
+        val from = other.dao()
+        dao.clearStates(); dao.clearAnswers(); dao.clearDays(); dao.clearListening()
+        dao.clearPostponed(); dao.clearUnlisted(); dao.clearMemos(); dao.clearRelearn()
+
+        from.allStates().forEach(dao::saveState)
+        var some = from.answersAfter(0, 2_000)
+        while (some.isNotEmpty()) {
+            some.forEach(dao::addAnswer)
+            some = from.answersAfter(some.last().id, 2_000)
+        }
+        from.allDays().forEach(dao::saveDay)
+        from.allListening().forEach(dao::saveListening)
+        from.postponed().forEach(dao::addPostponed)
+        from.unlistedAnswers().asReversed().forEach(dao::addUnlisted)
+        from.allMemos().forEach(dao::saveMemo)
+        from.relearnWords().forEach(dao::saveRelearn)
+        from.edition()?.let { dao.saveInfo(RecordInfo(it)) }
     }
 
     override fun state(wordId: Int) = dao.state(wordId)

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 앱은 설정에서 새 버전이나 손글씨 인식 자료를 받을 때만 인터넷을 쓴다. 자료를 받은 뒤에는 ML Kit가 사용 통계를 보낸다. -->
+    <!-- 인터넷은 새 버전과 손글씨 인식 자료를 받을 때, 연결한 사람의 드라이브에 저장할 때 쓴다. 자료를 받은 뒤에는 ML Kit가 사용 통계를 보낸다. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

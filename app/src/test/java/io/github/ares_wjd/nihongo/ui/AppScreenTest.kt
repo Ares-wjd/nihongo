@@ -409,9 +409,9 @@ class AppScreenTest : AppScreens() {
     }
 
     @Test
-    fun `인터넷을 쓰는 코드는 업데이트 한 곳뿐이다`() {
+    fun `인터넷을 쓰는 코드는 업데이트와 드라이브뿐이다`() {
         val files = java.io.File("src/main/java").walk().filter { it.extension == "kt" }
             .filter { file -> file.readText().let { "java.net" in it || "openConnection" in it || "Socket" in it || "WebView" in it } }
-        assertEquals(listOf("AppUpdate.kt"), files.map { it.name }.toList())
+        assertEquals(setOf("AppUpdate.kt", "DriveFolder.kt"), files.map { it.name }.toSet())
     }
 }
