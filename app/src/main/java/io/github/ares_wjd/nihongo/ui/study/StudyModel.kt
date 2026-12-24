@@ -11,6 +11,8 @@ import io.github.ares_wjd.nihongo.study.Capabilities
 import io.github.ares_wjd.nihongo.study.Card
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.KanaCandidates
+import io.github.ares_wjd.nihongo.study.KanaQuiz
+import io.github.ares_wjd.nihongo.study.ListeningMode
 import io.github.ares_wjd.nihongo.study.MeaningTyping
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Question
@@ -20,6 +22,7 @@ import io.github.ares_wjd.nihongo.study.Rating
 import io.github.ares_wjd.nihongo.study.RelearnWord
 import io.github.ares_wjd.nihongo.study.StudyFlow
 import io.github.ares_wjd.nihongo.study.StudySession
+import io.github.ares_wjd.nihongo.study.alternativeOf
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WriteQuiz
@@ -53,6 +56,8 @@ sealed interface StudyState {
     /** [practice]면 듣기를 나중으로 미룰 수 없다. */
     data class QuizStep(
         override val id: Int, override val header: Header, val quiz: Quiz, val hint: TypingHint? = null, val practice: Boolean = false,
+        /** 가나로 다른 읽기나 같은 뜻의 단어를 썼을 때의 안내 */
+        val notice: String? = null,
     ) : Step {
         override val word get() = quiz.word
     }
@@ -144,7 +149,13 @@ class StudyModel(
     }
 
     override fun build(from: StudyState, kana: String) = act<StudyState.QuizStep>(from) { step ->
-        finish(Rating.of(kana == step.word.kana), kana, picked = false) { null }
+        val alternative = (step.quiz as KanaQuiz).alternativeOf(kana)
+        if (alternative == null) {
+            finish(Rating.of(kana == step.word.kana), kana, picked = false) { null }
+        } else {
+            // 틀린 답이 아니므로 기록하지 않고 처음부터 다시 쓰게 한다.
+            mutableState.value = step.copy(id = ++lastId, notice = alternative.notice)
+        }
     }
 
     override fun type(from: StudyState, text: String) = act<StudyState.QuizStep>(from) { step ->
@@ -175,7 +186,7 @@ class StudyModel(
         KanaCandidates.pick(graph.recognizer.recognize(ink, before), KanaCandidates.isKatakanaWord(word.kana))
 
     override fun cannotWrite(from: StudyState) = act<StudyState.QuizStep>(from) {
-        (flow as StudySession).buildInsteadOfWriting()
+        flow.buildInsteadOfWriting()
         showNext()
     }
 
@@ -211,7 +222,7 @@ class StudyModel(
             is Card -> {
                 val word = graph.book[item.wordId]!!
                 mutableState.value = StudyState.CardStep(++lastId, header, word, cardTitle(graph.store.relearn(word.id)))
-                speak(word)
+                speakByItself(word)
             }
             is Question -> {
                 question = item
@@ -219,7 +230,7 @@ class StudyModel(
                 typing = if (quiz is TypingQuiz) graph.engine().meaningTyping(graph.book.judge, item.wordId, learned::contains, graph::now) else null
                 mutableState.value = StudyState.QuizStep(++lastId, header, quiz, practice = item.source == AnswerSource.PRACTICE)
                 // 한국어를 보고 일본어를 떠올리는 문제는 소리가 답이므로 답한 뒤에만 들려준다.
-                if (item.type != QuestionType.WORD_CHOICE && quiz !is BuildQuiz && quiz !is WriteQuiz) speak(quiz.word)
+                if (item.type != QuestionType.WORD_CHOICE && quiz !is BuildQuiz && quiz !is WriteQuiz) speakByItself(quiz.word)
             }
         }
     }
@@ -248,7 +259,19 @@ class StudyModel(
                 AnswerResult.LEARN_AS_NEW -> "새 단어로 배울게요. 조금 뒤에 다시 나와요."
             },
         )
-        speak(word)
+        speakByItself(word)
+    }
+
+    /**
+     * 화면이 바뀔 때 저절로 들려주는 소리. 오늘 "지금은 못 들어요"를 골랐으면 버튼을 눌러야만 나온다.
+     * 남은 듣기 문제를 푸는 동안은 들을 수 있는 때이므로 나온다.
+     */
+    private fun speakByItself(word: Word) {
+        val allowed = when (val now = flow) {
+            is StudySession -> now.listeningMode == ListeningMode.NORMAL || (now.listeningOnly && now.listeningMode == ListeningMode.LATER)
+            is PracticeSession -> now.listens && graph.engine().soundsByItself(day)
+        }
+        if (allowed) speak(word)
     }
 
     private fun spent() = (graph.elapsed() - shownAt).coerceAtLeast(0)

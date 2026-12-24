@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -73,6 +74,7 @@ import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WriteQuiz
+import io.github.ares_wjd.nihongo.study.endsEarly
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
 import io.github.ares_wjd.nihongo.ui.common.Japanese
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
@@ -189,8 +191,8 @@ internal fun Guide(text: String) = Text(text, Modifier.padding(bottom = 16.dp), 
 
 /** 한국어 뜻과 그림. 그림은 늘 뜻과 함께 보인다. */
 @Composable
-internal fun MeaningPrompt(word: Word, pictureSize: Int = 124) {
-    WordPicture(word, Modifier.padding(bottom = 12.dp), size = pictureSize)
+private fun MeaningPrompt(word: Word) {
+    WordPicture(word, Modifier.padding(bottom = 12.dp), size = 124)
     Text(word.meanings.first(), color = colors.text, fontSize = 28.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
 }
 
@@ -318,7 +320,13 @@ private fun BuildBody(state: StudyState.QuizStep, quiz: BuildQuiz, actions: Stud
             ) {
                 quiz.tiles.forEachIndexed { i, kana ->
                     val used = i in picked
-                    KanaTile(kana, enabled = !used) { if (!full) picked = picked + i }
+                    KanaTile(kana, enabled = !used) {
+                        if (!full) {
+                            picked = picked + i
+                            val built = picked.joinToString("") { quiz.tiles[it].toString() }
+                            if (quiz.endsEarly(built)) actions.build(state, built)
+                        }
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -328,11 +336,19 @@ private fun BuildBody(state: StudyState.QuizStep, quiz: BuildQuiz, actions: Stud
             DontKnow(state, actions)
         },
     ) {
-        Guide("가나를 순서대로 누르세요")
+        KanaGuide(state.notice, "가나를 순서대로 누르세요")
         MeaningPrompt(quiz.word)
         KanaSlots(picked.joinToString("") { quiz.tiles[it].toString() }, length)
     }
 }
+
+/** 무엇을 할지. 다른 읽기나 같은 뜻의 단어로 답했으면 그 안내로 바뀐다. */
+@Composable
+internal fun KanaGuide(notice: String?, guide: String) = Text(
+    notice ?: guide, Modifier.padding(bottom = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    color = if (notice == null) colors.subText else colors.main, fontSize = 16.sp, fontWeight = if (notice == null) null else FontWeight.SemiBold,
+    textAlign = TextAlign.Center, style = TextStyle(localeList = Japanese),
+)
 
 /** 누르는 가나 한 글자. 조립의 타일과 쓰기의 후보에 쓴다. */
 @Composable
@@ -343,8 +359,8 @@ internal fun KanaTile(kana: Char, enabled: Boolean, onClick: () -> Unit) = Surfa
 /** 답이 들어가는 칸. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun KanaSlots(answer: String, length: Int) = FlowRow(
-    Modifier.padding(top = 18.dp).semantics(mergeDescendants = true) {},
+internal fun KanaSlots(answer: String, length: Int, space: Dp = 18.dp) = FlowRow(
+    Modifier.padding(top = space).semantics(mergeDescendants = true) {},
     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     repeat(length) { i -> Box(Modifier.background(colors.line, RoundedCornerShape(10.dp))) { KanaCell(answer.getOrNull(i)?.toString() ?: "") } }

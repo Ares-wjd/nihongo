@@ -76,7 +76,7 @@ fun WordsScreen(list: WordList?, model: AppModel) {
         when {
             // 탭을 바꾼 직후에는 앞 탭의 목록이 남아 있다.
             list == null || list.tab != tab -> Unit
-            tab == WordTab.TYPED -> TypedAnswers(list.typed) { model.removeTyped(it.answer, query) }
+            tab == WordTab.TYPED -> TypedAnswers(list.typed, searching = list.query.isNotBlank()) { model.removeTyped(it.answer, query) }
             // 탭이나 주제, 찾는 말이 바뀌면 맨 위부터 보여 준다.
             else -> LazyColumn(
                 Modifier.fillMaxSize(), rememberSaveable(list.tab, list.topic, list.query, saver = LazyListState.Saver) { LazyListState() }, contentPadding = PaddingValues(bottom = 16.dp),
@@ -119,13 +119,14 @@ private fun Row(row: WordRow, onClick: () -> Unit) = Column(Modifier.clickable(o
 }
 
 @Composable
-private fun TypedAnswers(rows: List<TypedRow>, onRemove: (TypedRow) -> Unit) = Column(Modifier.fillMaxSize()) {
+private fun TypedAnswers(rows: List<TypedRow>, searching: Boolean, onRemove: (TypedRow) -> Unit) = Column(Modifier.fillMaxSize()) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("목록에 없던 답이에요", Modifier.weight(1f), color = colors.subText, fontSize = 15.sp)
+        if (rows.isNotEmpty()) Text("목록에 없던 답이에요", Modifier.weight(1f), color = colors.subText, fontSize = 15.sp)
         if (rows.isNotEmpty()) QuietButton("모두 복사", { copy(context, typedText(rows)) })
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (rows.isEmpty()) item { Empty(if (searching) "찾는 답이 없어요" else "뜻 쓰기에서 정답 목록에 없는 말을 쓰면 여기에 모여요") }
         items(rows, key = { it.answer.id }) { row ->
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -117,6 +117,15 @@ class WordPack(private val read: (String) -> ByteArray) {
     /** 이 말이 정답인 단어. 순서 번호대로. [text]는 비교용 글자. */
     internal fun idsByAnswer(text: String): List<Int> = answerLines.find("\t$text\t").map { shownIds[it] }
 
+    /**
+     * 한국어 뜻([id]의 보여 주는 뜻)만 보고 떠올릴 수 있는 다른 단어. 순서 번호대로.
+     * はい(네)와 四(네 개의 네)처럼 말만 같은 것은 품사로 가려 뺀다.
+     */
+    fun sameMeaning(id: Int): List<Word> {
+        val word = get(id)!!
+        return idsByAnswer(MeaningText.normalize(word.meanings.first())).filter { it != id && position(it).family == word.pos.family }.map { get(it)!! }.filter { it.kana != word.kana }
+    }
+
     /** 표기, 가나, 뜻에 [query]가 든 단어. 순서 번호대로. 비어 있으면 전부. */
     fun search(query: String): List<Int> {
         val key = searchKey(query)

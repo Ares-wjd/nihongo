@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +38,7 @@ sealed interface UpdateState {
 
     /** [progress]는 0~1. 크기를 모르면 null. */
     data class Downloading(val release: Release, val progress: Float?) : UpdateState
-    data class Ready(val release: Release, val apk: File) : UpdateState
+    data class Ready(val version: String, val apk: File) : UpdateState
 
     /** [release]가 있으면 내려받다가 실패한 것 */
     data class Failed(val release: Release?) : UpdateState
@@ -56,7 +57,10 @@ class AppUpdate(private val context: Context, private val latestUrl: String = LA
         attempt(null) {
             val release = parse(open(latestUrl, 10_000).use { it.inputStream.bufferedReader().readText() })
             val current = AppVersion.parse(installed)
-            if (current != null && release.version <= current) UpdateState.UpToDate else UpdateState.Available(release)
+            when {
+                current != null && release.version <= current -> UpdateState.UpToDate
+                else -> downloaded()?.takeIf { it.version == "${release.version}" } ?: UpdateState.Available(release)
+            }
         }
     }
 
@@ -64,15 +68,39 @@ class AppUpdate(private val context: Context, private val latestUrl: String = LA
         if (state.value is UpdateState.Downloading) return
         mutableState.value = UpdateState.Downloading(release, 0f)
         attempt(release) {
-            val folder = File(context.cacheDir, "updates").apply { mkdirs() }
+            folder.mkdirs()
             folder.listFiles()?.forEach { it.delete() }
-            val apk = File(folder, "nihongo-${release.version}.apk")
+            val apk = File(folder, "nihongo.apk")
             open(release.apkUrl, 30_000).use { connection ->
                 connection.inputStream.use { input -> apk.outputStream().use { copy(input, it, release) } }
             }
             if (release.size > 0 && apk.length() != release.size) throw IOException("크기가 다름")
-            UpdateState.Ready(release, apk)
+            downloaded() ?: throw IOException("앱 파일이 아님")
         }
+    }
+
+    /**
+     * 앱을 열 때 부른다. 설치 허용을 켜면 앱이 꺼지는 기기가 있으므로, 받아 둔 새 버전이 있으면 다시 받지 않고 설치부터 이어서 하게 한다.
+     * 인터넷은 쓰지 않는다. 이미 설치했거나 온전하지 않은 파일은 지운다.
+     */
+    suspend fun findDownloaded() {
+        if (state.value != UpdateState.Idle) return
+        withContext(Dispatchers.IO) {
+            val found = runCatching { downloaded() }.getOrNull()
+            if (found != null) mutableState.compareAndSet(UpdateState.Idle, found) else if (state.value == UpdateState.Idle) folder.listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    private val folder = File(context.cacheDir, "updates")
+
+    /** 받아 둔 파일이 이 앱의 더 새로운 버전이고 온전하면 돌려준다. 받다 만 파일은 앱 정보가 읽히지 않는다. */
+    @Suppress("DEPRECATION")
+    private fun downloaded(): UpdateState.Ready? {
+        val apk = File(folder, "nihongo.apk").takeIf { it.exists() } ?: return null
+        val packages = context.packageManager
+        val info = packages.getPackageArchiveInfo(apk.path, 0) ?: return null
+        val now = PackageInfoCompat.getLongVersionCode(packages.getPackageInfo(context.packageName, 0))
+        return if (info.packageName == context.packageName && PackageInfoCompat.getLongVersionCode(info) > now) UpdateState.Ready(info.versionName ?: "새 버전", apk) else null
     }
 
     private fun copy(input: java.io.InputStream, output: java.io.OutputStream, release: Release) {

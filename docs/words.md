@@ -17,6 +17,7 @@
 | pos, topic, importance | 품사, 주제, 중요도(0~6, 클수록 먼저) |
 | example | 예문(ja), 번역(ko), 단어 위치(start, length), 출처(source) |
 | readingNote | 카드에 보여 줄 다른 읽기 한 줄 |
+| otherReadings | 가나로 답할 때 틀린 것으로 치지 않는 다른 읽기(家의 うち) |
 | polite | 활용하지 않는 말의 존댓말(ありがとうございます, よろしくお願いします) |
 | cognate | 뜻까지 같은 한국어 한자어. 없으면 비움 |
 | image | 그림 파일 이름. 없으면 비움 |

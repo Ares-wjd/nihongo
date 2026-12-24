@@ -11,7 +11,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** 앱의 색. 기기 배경색을 따르지 않고 고정한다. 밝음과 어두움만 시스템 설정을 따른다. */
+/** 앱의 색. 기기 배경색을 따르지 않고 고정한다. 밝음과 어두움은 설정의 화면 모드를 따른다. */
 @Immutable
 data class AppColors(
     val background: Color,

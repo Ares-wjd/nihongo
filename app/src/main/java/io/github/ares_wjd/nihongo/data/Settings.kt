@@ -2,6 +2,11 @@ package io.github.ares_wjd.nihongo.data
 
 import android.content.Context
 import io.github.ares_wjd.nihongo.study.StudyConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** 화면 모드. [SYSTEM]은 휴대폰 설정을 따른다. */
+enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
 /** 기기에만 두는 설정. */
 class Settings(context: Context, private val config: StudyConfig = StudyConfig()) {
@@ -33,6 +38,16 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
             prefs.edit().putInt("goal", it).remove("goalNext").remove("goalNextFrom").apply()
         }
         values["slowVoice"]?.toBooleanStrictOrNull()?.let { slowVoice = it }
+    }
+
+    private val mutableTheme = MutableStateFlow(ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM)
+
+    /** 바꾸면 바로 화면에 나타난다. 휴대폰마다 다르게 쓸 수 있으므로 드라이브에는 저장하지 않는다. */
+    val theme = mutableTheme.asStateFlow()
+
+    fun chooseTheme(mode: ThemeMode) {
+        prefs.edit().putString("theme", mode.name).apply()
+        mutableTheme.value = mode
     }
 
     var slowVoice: Boolean

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import io.github.ares_wjd.nihongo.backup.nobody
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -66,10 +67,17 @@ class AppUpdateTest {
         shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).versionName = version
     }
 
-    private fun check(json: String, version: String = "0.1.0"): UpdateState {
+    /** 받은 파일에서 읽힐 앱 정보. */
+    private fun archive(version: String, code: Int, name: String = context.packageName) {
+        val info = android.content.pm.PackageInfo().apply { packageName = name; versionName = version; versionCode = code }
+        shadowOf(context.packageManager).setPackageArchiveInfo(file.path, info)
+    }
+    private val file get() = java.io.File(context.cacheDir, "updates/nihongo.apk")
+
+    private fun check(json: String, version: String = "0.1.0", address: String = base): UpdateState {
         install(version)
         body = json
-        return AppUpdate(context, "$base/latest").let { runBlocking { it.check() }; it.state.value }
+        return AppUpdate(context, "$address/latest").let { runBlocking { it.check() }; it.state.value }
     }
 
     @Test
@@ -87,12 +95,12 @@ class AppUpdateTest {
         }
         status = 404
         assertEquals(UpdateState.Failed(null), check(json("v0.2.0")))
-        server.close()
-        assertEquals(UpdateState.Failed(null), check(json("v0.2.0")))
+        assertEquals(UpdateState.Failed(null), check(json("v0.2.0"), address = nobody()))
     }
 
     @Test
     fun `내려받고 크기를 확인한다`() {
+        archive("0.2.0", 9)
         val release = Release(AppVersion(0, 2, 0), "$base/app.apk", apk.size.toLong())
         runBlocking { update.download(release) }
         val ready = update.state.value as UpdateState.Ready
@@ -106,6 +114,7 @@ class AppUpdateTest {
 
     @Test
     fun `내려받는 중에 화면을 닫아도 멈춘 채 남지 않는다`() = runBlocking {
+        archive("0.2.0", 9)
         val job = launch(Dispatchers.Default, CoroutineStart.UNDISPATCHED) { update.download(Release(AppVersion(0, 2, 0), "$base/app.apk", apk.size.toLong())) }
         job.cancelAndJoin()
         assertTrue(update.state.value is UpdateState.Ready)
@@ -113,6 +122,7 @@ class AppUpdateTest {
 
     @Test
     fun `설치를 허용하지 않았으면 그 설정부터 연다`() {
+        archive("0.2.0", 9)
         val release = Release(AppVersion(0, 2, 0), "$base/app.apk", apk.size.toLong())
         runBlocking { update.download(release) }
         val file = (update.state.value as UpdateState.Ready).apk
@@ -123,6 +133,43 @@ class AppUpdateTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals("content", intent.data!!.scheme)
         assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    private fun reopen() = AppUpdate(context, "$base/latest").also { runBlocking { it.findDownloaded() } }.state.value
+
+    @Test
+    fun `받은 뒤 앱이 꺼져도 다시 열면 바로 설치할 수 있다`() {
+        archive("0.2.0", 9)
+        runBlocking { update.download(Release(AppVersion(0, 2, 0), "$base/app.apk", apk.size.toLong())) }
+        server.close() // 다시 받지 않는다.
+        val ready = reopen() as UpdateState.Ready
+        assertEquals("0.2.0", ready.version)
+        assertArrayEquals(apk, ready.apk.readBytes())
+    }
+
+    @Test
+    fun `설치가 끝났거나 온전하지 않은 파일은 지운다`() {
+        fun leave() = file.run { parentFile!!.mkdirs(); writeBytes(apk) }
+        leave()
+        archive("0.2.0", 0) // 지금 버전과 같거나 낮다.
+        assertEquals(UpdateState.Idle, reopen())
+        assertTrue(!file.exists())
+        leave()
+        archive("0.2.0", 9, name = "other.app")
+        assertEquals(UpdateState.Idle, reopen())
+        assertTrue(!file.exists())
+        leave()
+        shadowOf(context.packageManager).setPackageArchiveInfo(file.path, null) // 받다 만 파일은 읽히지 않는다.
+        assertEquals(UpdateState.Idle, reopen())
+        assertTrue(!file.exists())
+    }
+
+    @Test
+    fun `받아 둔 것이 최신이면 확인해도 다시 받지 않고, 더 새 버전이 있으면 받게 한다`() {
+        archive("0.2.0", 9)
+        file.run { parentFile!!.mkdirs(); writeBytes(apk) }
+        assertTrue(check(json("v0.2.0")) is UpdateState.Ready)
+        assertTrue(check(json("v0.3.0")) is UpdateState.Available)
     }
 
     @Test

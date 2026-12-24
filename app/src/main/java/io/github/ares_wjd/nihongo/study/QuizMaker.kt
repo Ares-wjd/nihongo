@@ -1,7 +1,6 @@
 package io.github.ares_wjd.nihongo.study
 
 import io.github.ares_wjd.nihongo.words.MeaningJudge
-import io.github.ares_wjd.nihongo.words.PartOfSpeech
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordPack
 import kotlin.math.ceil
@@ -17,11 +16,31 @@ data class ChoiceQuiz(override val word: Word, val type: QuestionType, val optio
 
 data class TypingQuiz(override val word: Word) : Quiz
 
+/** 가나로 답하는 문제. */
+sealed interface KanaQuiz : Quiz {
+    val alternatives: List<Alternative>
+}
+
+/** 정답은 아니지만 틀린 것도 아닌 답. [notice]로 알리고 벌점 없이 다시 쓰게 한다. */
+data class Alternative(val kana: String, val notice: String)
+
+/** [written]이 다른 읽기이거나 같은 뜻의 다른 단어인지. 정답이면 null. */
+fun KanaQuiz.alternativeOf(written: String): Alternative? = when {
+    written == word.kana -> null
+    else -> alternatives.firstOrNull { it.kana == written }
+        // 정답보다 긴 답은 칸에 다 들어가지 않으므로 칸이 찰 때까지 맞게 썼으면 그 답을 쓰려던 것으로 본다.
+        ?: alternatives.firstOrNull { written.length == word.kana.length && it.kana.startsWith(written) }
+}
+
+/** 정답보다 짧은 다른 답을 다 써서, 칸이 남았지만 더 쓸 것이 없는지. 정답의 앞부분이기도 하면 이어서 쓰게 둔다. */
+fun KanaQuiz.endsEarly(written: String): Boolean =
+    written.length < word.kana.length && alternatives.any { it.kana == written } && !word.kana.startsWith(written)
+
 /** [tiles]는 정답 글자와 틀린 글자를 섞은 가나. */
-data class BuildQuiz(override val word: Word, val tiles: List<Char>) : Quiz
+data class BuildQuiz(override val word: Word, val tiles: List<Char>, override val alternatives: List<Alternative> = emptyList()) : KanaQuiz
 
 /** 손가락으로 가나를 쓴다. */
-data class WriteQuiz(override val word: Word) : Quiz
+data class WriteQuiz(override val word: Word, override val alternatives: List<Alternative> = emptyList()) : KanaQuiz
 
 /** 문제의 보기와 타일을 만든다. */
 class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, private val config: StudyConfig = StudyConfig()) {
@@ -31,15 +50,19 @@ class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, pri
             QuestionType.MEANING_CHOICE, QuestionType.WORD_CHOICE, QuestionType.LISTENING_CHOICE ->
                 ChoiceQuiz(word, question.type, (wrongOptions(word, question, learned, random) + word).shuffled(random))
             QuestionType.MEANING_TYPING -> TypingQuiz(word)
-            QuestionType.KANA_BUILD -> BuildQuiz(word, tiles(word.kana, question.stage, random))
-            QuestionType.KANA_WRITE -> WriteQuiz(word)
+            QuestionType.KANA_BUILD -> BuildQuiz(word, tiles(word.kana, question.stage, random), alternatives(word))
+            QuestionType.KANA_WRITE -> WriteQuiz(word, alternatives(word))
         }
     }
+
+    private fun alternatives(word: Word): List<Alternative> =
+        word.otherReadings.map { Alternative(it, "${it}도 맞아요. 이번에는 다른 읽기로 써 보세요") } +
+            pack.sameMeaning(word.id).map { Alternative(it.kana, "${if (it.word == it.kana) it.kana else "${it.word}(${it.kana})"}도 같은 뜻이에요. 이번에는 다른 단어로 써 보세요") }
 
     private fun wrongOptions(word: Word, question: Question, learned: (Int) -> Boolean, random: Random): List<Word> {
         val similarIds = pack.groups.filter { word.id in it.ids }.flatMap { it.ids }.toSet()
         val shuffled = pack.shownIds.copyOf().apply { shuffle(random) }
-        fun samePos(id: Int) = family(pack.position(id)) == family(word.pos)
+        fun samePos(id: Int) = pack.position(id).family == word.pos.family
 
         // 둘 다 정답이 될 수 있는 단어는 어떤 경우에도 넣지 않는다.
         fun usable(id: Int) = id != word.id && !judge.sharesMeaning(id, word.id) &&
@@ -61,13 +84,6 @@ class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, pri
             if (id in similar) -1 else samePos(id).orLater(4) + (id !in similarIds).orLater(2) + learned(id).orLater(1)
         }
         return (similar + plain).map { pack[it]!! }
-    }
-
-    /** 활용만 다른 동사끼리는 같은 품사로 본다. */
-    private fun family(pos: PartOfSpeech) = when (pos) {
-        PartOfSpeech.VERB_GODAN, PartOfSpeech.VERB_ICHIDAN, PartOfSpeech.VERB_IRREGULAR -> PartOfSpeech.VERB_GODAN
-        PartOfSpeech.ADJECTIVE_I, PartOfSpeech.ADJECTIVE_NA -> PartOfSpeech.ADJECTIVE_I
-        else -> pos
     }
 
     private fun tiles(kana: String, stage: Stage, random: Random): List<Char> {

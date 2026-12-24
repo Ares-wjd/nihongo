@@ -46,6 +46,8 @@ class WordCheckTest {
         assertProblem("단어 중복", check(changed(2) { it.copy(word = good[0].word, kana = good[0].kana) }))
         assertProblem("첫째 뜻 중복", check(changed(2) { it.copy(meanings = good[0].meanings) }))
         listOf("語", "go", "ご ", "ご。").forEach { kana -> assertProblem("다른 글자", check(changed(2) { it.copy(kana = kana) })) }
+        assertEquals(emptyList<String>(), check(changed(2) { it.copy(otherReadings = listOf("べつ")) }))
+        for (bad in listOf(listOf("別"), listOf(good[1].kana), listOf("べつ", "べつ"))) assertProblem("다른 읽기가", check(changed(2) { it.copy(otherReadings = bad) }))
         assertProblem("없는 고유 번호", check(good, groups = listOf(ConfusableGroup(1, listOf(1, 99)))))
     }
 

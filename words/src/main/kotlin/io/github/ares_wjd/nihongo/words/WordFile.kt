@@ -22,7 +22,15 @@ enum class PartOfSpeech {
     /** な형용사 */ ADJECTIVE_NA,
     ADVERB,
     /** この, その처럼 명사 앞에만 오는 말 */ PRENOUN,
-    /** 인사말과 굳은 표현 */ EXPRESSION,
+    /** 인사말과 굳은 표현 */ EXPRESSION;
+
+    /** 활용만 다른 동사끼리, 형용사끼리는 같은 품사로 본다. */
+    val family: PartOfSpeech
+        get() = when (this) {
+            VERB_GODAN, VERB_ICHIDAN, VERB_IRREGULAR -> VERB_GODAN
+            ADJECTIVE_I, ADJECTIVE_NA -> ADJECTIVE_I
+            else -> this
+        }
 }
 
 /** 무엇이 틀려서 고쳤는지. */
@@ -59,6 +67,8 @@ data class Word(
     val example: Example? = null,
     /** 카드에 보여 줄 다른 읽기 한 줄 */
     val readingNote: String? = null,
+    /** 가나로 답할 때 틀린 것으로 치지 않는 다른 읽기(家의 うち). */
+    val otherReadings: List<String> = emptyList(),
     /** 인사말처럼 활용하지 않는 단어의 존댓말(ありがとうございます). 동사와 형용사는 코드로 만든다. */
     val polite: WordForm? = null,
     /** 뜻까지 같은 한국어 한자어 */

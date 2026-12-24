@@ -88,6 +88,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     init {
         refresh()
         work { graph.book.pack.warmUp() }
+        viewModelScope.launch { graph.update.findDownloaded() }
     }
 
     private fun work(block: suspend () -> Unit) = viewModelScope.launch(graph.worker) { block() }
