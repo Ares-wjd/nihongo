@@ -8,7 +8,8 @@ data class Capabilities(val listening: Boolean = true, val kanaWriting: Boolean 
 /** 시기와 비율에 따라 문제 유형을 고른다. */
 class QuestionPicker(
     private val config: StudyConfig,
-    private val capabilities: Capabilities,
+    /** 공부 중에 소리를 끄면 바뀐다. */
+    var capabilities: Capabilities,
     private val random: Random,
 ) {
     fun forFirstDay(step: Int): QuestionType = when (step) {
@@ -32,11 +33,12 @@ class QuestionPicker(
     fun easierThan(type: QuestionType): QuestionType =
         QuestionType.entries.take(type.ordinal).lastOrNull { it != QuestionType.LISTENING_CHOICE || capabilities.listening } ?: type
 
-    private fun listeningOrMeaning(stage: Stage) = when {
-        capabilities.listening -> QuestionType.LISTENING_CHOICE
-        stage == Stage.FIRST_DAY -> QuestionType.MEANING_CHOICE
-        else -> QuestionType.MEANING_TYPING
-    }
+    /** 소리를 들을 수 없을 때 대신 낼 유형. */
+    fun insteadOfListening(stage: Stage): QuestionType =
+        if (stage == Stage.FIRST_DAY) QuestionType.MEANING_CHOICE else QuestionType.MEANING_TYPING
+
+    private fun listeningOrMeaning(stage: Stage) =
+        if (capabilities.listening) QuestionType.LISTENING_CHOICE else insteadOfListening(stage)
 
     private fun canWrite(kanaLength: Int) = capabilities.kanaWriting && kanaLength <= config.kanaWriteMaxLength
 }

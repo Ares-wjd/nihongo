@@ -70,6 +70,11 @@ android {
     }
 }
 
+// 디버그와 릴리스의 앱 코드는 같다. 화면 시험 도구가 디버그에만 들어가므로 단위 테스트는 디버그에서 한 번만 돌린다.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
+
 // DB 구조를 파일로 남겨 이후 마이그레이션의 기준으로 씀.
 room {
     schemaDirectory("$projectDir/schemas")
@@ -83,6 +88,7 @@ val prepareRobolectricSdk by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("robolectric-sdk"))
 }
 tasks.withType<Test>().configureEach {
+    maxParallelForks = 2
     dependsOn(prepareRobolectricSdk)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.path)
@@ -102,6 +108,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
     testImplementation(libs.robolectric)
     robolectricSdk(libs.robolectric.sdk35)
     testImplementation(libs.androidx.test.core)

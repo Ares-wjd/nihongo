@@ -37,6 +37,9 @@ class MeaningJudge(words: List<Word>, forms: List<WordForms>) {
         }
     }
 
+    /** 한 단어의 뜻으로 다른 단어도 정답이 되는지. */
+    fun sharesMeaning(a: Int, b: Int): Boolean = answers.getValue(a).any { it in answers.getValue(b) }
+
     /** 쓴 글자가 없으면 null. */
     fun judge(wordId: Int, text: String): Verdict? {
         val typed = MeaningText.normalize(text)
@@ -65,11 +68,11 @@ class MeaningJudge(words: List<Word>, forms: List<WordForms>) {
         }
     }
 
-    /** 뜻 고르기에서 다른 단어의 뜻을 골랐을 때. */
+    /** 뜻 고르기, 듣고 고르기에서 다른 단어의 뜻을 골랐을 때. */
     fun explainMeaningChoice(pickedId: Int, learned: (Int) -> Boolean): String =
         otherWord(MeaningText.withoutNote(words.getValue(pickedId).meanings.first()), pickedId.takeIf(learned))
 
-    /** 일본어 고르기, 듣고 고르기에서 다른 단어를 골랐을 때. */
+    /** 일본어 고르기에서 다른 단어를 골랐을 때. */
     fun explainJapaneseChoice(pickedId: Int): String {
         val word = words.getValue(pickedId)
         val meaning = MeaningText.withoutNote(word.meanings.first())

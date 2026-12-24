@@ -26,11 +26,14 @@
   - 앱은 `WordBook.load`로 단어 파일을 읽고, 열 때 `StudyStore.prepareFor(edition)`을 먼저 불러야 함(3~4단계에서 연결)
 - **단어 그림 첫 묶음 30장 완료**(뺀 단어 없음) → `docs/pictures.md`, 모음 `docs/pictures.png`. 도구는 `pictures/` 모듈. 화면에는 아직 연결하지 않음
 - **뜻 쓰기 채점·오답 설명**(화면 없음): `MeaningJudge`(판정과 설명), `MeaningTyping`(기회 두 번), Rating에 HARD, 목록에 없던 답 저장. 비슷한말 92개, 다른 형태 62단어 → `docs/plan.md`, `docs/words.md`
+- **문제 화면(화면 1/3)**: 카드, 문제 5종, 답 화면, 소리, 밝음/어두움
+  - `QuizMaker`(보기와 타일), `ui/study/`(`StudyViewModel`이 순서와 채점을 화면에 옮김), `sound/AndroidSpeaker`, `AppGraph`(함께 쓰는 것)
+  - 화면 시험은 Robolectric으로 하고, 그린 화면을 `app/build/screens`에 남김. 실기기에서는 아직 확인하지 않음
+  - 앱을 열면 바로 공부 화면이 나오고, 다 하면 닫힘(홈은 다음 통)
 
 ## 다음 할 일
-- 3단계(카드와 문제 5종 화면, 소리, 다크 모드, 예문 출처를 보여 주는 정보 화면). 사용자 지시 대기
-- 뜻 쓰기 화면은 `StudyEngine.meaningTyping`으로 시작하고, 나온 점수를 `StudySession.answer(rating, …)`에 넘김
-- `WordBook`과 `StudyEngine`은 백그라운드 스레드에서 호출
+- 화면 2/3, 3/3 지시(홈, 공부 끝, 단어장, 통계, 설정, 정보 화면 등)
+- "지금은 못 들어요"는 임시로 이 묶음에서만 듣기를 뜻 문제로 바꿈. 정확한 규칙은 2/3에서
 
 ## 미결정
 - v0.3.0에 넣을 나머지 단어(전체 약 18,000개)

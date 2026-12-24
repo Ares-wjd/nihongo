@@ -13,6 +13,7 @@ import io.github.ares_wjd.nihongo.words.WordJson
 /** 앱에 든 단어 파일. */
 class WordBook(file: WordFile, val groups: List<ConfusableGroup> = emptyList(), forms: List<WordForms> = emptyList()) : WordCatalog {
     val edition: Edition = file.edition
+    val words: List<Word> = file.words
     private val byId: Map<Int, Word> = file.words.associateBy { it.id }
 
     override val orderedIds: List<Int> = file.words.filter { it.isReady }.sortedBy { it.order }.map { it.id }

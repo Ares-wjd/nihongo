@@ -62,6 +62,16 @@ data class StudyConfig(
     val maxWrongPerDay: Int = 3,
     val wrongNoteLapses: Int = 4,
 
+    // 보기: 틀린 보기 수와, 이 시기부터 그중 비슷한 단어의 수
+    val wrongOptions: Int = 3,
+    val similarOptions: Int = 2,
+    val similarOptionsFrom: Stage = Stage.REVIEW_2,
+
+    // 가나 조립 타일: 글자 수의 배수
+    val tiles: Double = 1.5,
+    val moreTiles: Double = 2.0,
+    val moreTilesFrom: Stage = Stage.REVIEW_3,
+
     // 가나 쓰기는 이 글자 수까지만
     val kanaWriteMaxLength: Int = 5,
 

@@ -1,0 +1,136 @@
+package io.github.ares_wjd.nihongo.study
+
+import io.github.ares_wjd.nihongo.words.ConfusableGroup
+import io.github.ares_wjd.nihongo.words.Example
+import io.github.ares_wjd.nihongo.words.MeaningJudge
+import io.github.ares_wjd.nihongo.words.PartOfSpeech
+import io.github.ares_wjd.nihongo.words.PartOfSpeech.NOUN
+import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_GODAN
+import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_ICHIDAN
+import io.github.ares_wjd.nihongo.words.Word
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class QuizMakerTest {
+    private fun word(id: Int, word: String, kana: String, pos: PartOfSpeech, vararg meanings: String, topic: String = "생활") =
+        Word(id, id, word, kana, meanings.toList(), pos = pos, topic = topic, importance = 3, example = Example(word, "뜻", 0, word.length))
+
+    private val words = listOf(
+        word(1, "箸", "はし", NOUN, "젓가락"),
+        word(2, "橋", "はし", NOUN, "다리"),
+        word(3, "水", "みず", NOUN, "물"),
+        word(4, "犬", "いぬ", NOUN, "개"),
+        word(5, "猫", "ねこ", NOUN, "고양이"),
+        word(6, "母", "はは", NOUN, "어머니(내 어머니)", "어머니"),
+        word(7, "お母さん", "おかあさん", NOUN, "어머니(부를 때)", "어머니"),
+        word(8, "父", "ちち", NOUN, "아버지"),
+        word(9, "食べる", "たべる", VERB_ICHIDAN, "먹다"),
+        word(10, "飲む", "のむ", VERB_GODAN, "마시다"),
+        word(11, "読む", "よむ", VERB_GODAN, "읽다"),
+        word(12, "住む", "すむ", VERB_GODAN, "살다"),
+        word(13, "休む", "やすむ", VERB_GODAN, "쉬다"),
+        word(14, "シャツ", "シャツ", NOUN, "셔츠"),
+        word(15, "右", "みぎ", NOUN, "오른쪽"),
+        word(16, "左", "ひだり", NOUN, "왼쪽"),
+        word(17, "手", "て", NOUN, "손"),
+    )
+    private val groups = listOf(ConfusableGroup(40, listOf(10, 11, 12, 13)), ConfusableGroup(40, listOf(6, 7, 8)))
+    private val maker = QuizMaker(words, groups, MeaningJudge(words, emptyList()))
+
+    private fun choices(id: Int, type: QuestionType, stage: Stage, learned: Set<Int> = emptySet()): List<ChoiceQuiz> =
+        (0 until 200).map { maker.make(Question(id, type, stage), learned::contains, Random(it)) as ChoiceQuiz }
+
+    private fun ChoiceQuiz.wrong() = options.map { it.id } - word.id
+
+    @Test
+    fun `보기는 정답을 넣어 서로 다른 4개이고 자리는 섞인다`() {
+        val quizzes = choices(3, QuestionType.MEANING_CHOICE, Stage.FIRST_DAY)
+        quizzes.forEach { assertEquals(4, it.options.toSet().size); assertTrue(it.word in it.options) }
+        assertEquals(setOf(0, 1, 2, 3), quizzes.map { it.options.indexOf(it.word) }.toSet())
+    }
+
+    @Test
+    fun `뜻이 겹치는 단어는 보기에 없다`() {
+        for (type in listOf(QuestionType.MEANING_CHOICE, QuestionType.WORD_CHOICE, QuestionType.LISTENING_CHOICE)) {
+            for (stage in Stage.entries) choices(6, type, stage).forEach { assertFalse(7 in it.wrong()) }
+        }
+    }
+
+    @Test
+    fun `듣고 고르기에는 소리가 같은 다른 단어가 없다`() {
+        for (stage in Stage.entries) choices(1, QuestionType.LISTENING_CHOICE, stage).forEach { assertFalse(2 in it.wrong()) }
+        // 글자가 보이는 문제에는 나와도 된다.
+        assertTrue(choices(1, QuestionType.MEANING_CHOICE, Stage.FIRST_DAY).any { 2 in it.wrong() })
+    }
+
+    @Test
+    fun `첫날과 첫 복습은 품사가 같고 헷갈리는 묶음이 아닌 단어`() {
+        for (stage in listOf(Stage.FIRST_DAY, Stage.REVIEW_1)) {
+            choices(3, QuestionType.MEANING_CHOICE, stage).forEach { quiz -> assertTrue(quiz.options.all { it.pos == NOUN }) }
+            choices(8, QuestionType.MEANING_CHOICE, stage).forEach { assertTrue(it.wrong().none { id -> id in listOf(6, 7) }) }
+            // 묶음이 아닌 동사는 하나뿐이다. 그것을 먼저 쓰고, 모자라면 묶음 안의 동사를 쓴다.
+            choices(10, QuestionType.MEANING_CHOICE, stage).forEach { quiz -> assertTrue(9 in quiz.wrong() && quiz.wrong().all { it in 9..13 }) }
+        }
+    }
+
+    @Test
+    fun `두 번째 복습부터 틀린 보기 셋 중 둘은 비슷한 단어`() {
+        for (stage in Stage.entries.drop(2)) {
+            choices(10, QuestionType.MEANING_CHOICE, stage).forEach { quiz -> assertTrue(quiz.wrong().count { it in 11..13 } >= 2) }
+        }
+    }
+
+    @Test
+    fun `틀린 보기는 배운 단어가 먼저`() {
+        val learned = setOf(4, 5, 15)
+        choices(3, QuestionType.WORD_CHOICE, Stage.FIRST_DAY, learned).forEach { assertEquals(learned, it.wrong().toSet()) }
+        choices(10, QuestionType.WORD_CHOICE, Stage.REVIEW_3, setOf(12, 13)).forEach { assertTrue(it.wrong().containsAll(listOf(12, 13))) }
+    }
+
+    @Test
+    fun `단어가 적어도 멈추지 않는다`() {
+        val few = words.take(2)
+        val quiz = QuizMaker(few, emptyList(), MeaningJudge(few, emptyList())).make(Question(1, QuestionType.WORD_CHOICE, Stage.REVIEW_3), { false }, Random(1))
+        assertEquals(2, (quiz as ChoiceQuiz).options.size)
+    }
+
+    private fun tiles(id: Int, stage: Stage, seed: Int = 1) =
+        (maker.make(Question(id, QuestionType.KANA_BUILD, stage), { false }, Random(seed)) as BuildQuiz).tiles
+
+    @Test
+    fun `타일은 글자 수의 1,5배, 세 번째 복습부터 2배`() {
+        for (stage in Stage.entries) {
+            val times = if (stage >= Stage.REVIEW_3) 2.0 else 1.5
+            for (word in words) assertEquals(Math.ceil(word.kana.length * times).toInt(), tiles(word.id, stage).size)
+        }
+    }
+
+    @Test
+    fun `타일로 정답을 만들 수 있고 틀린 타일은 정답 글자가 아니다`() {
+        for (word in words) for (seed in 0..20) {
+            val left = tiles(word.id, Stage.REVIEW_4, seed).toMutableList()
+            word.kana.forEach { assertTrue(left.remove(it)) }
+            assertTrue(left.none { it in word.kana })
+            assertEquals(left.size, left.toSet().size)
+        }
+    }
+
+    @Test
+    fun `틀린 타일은 헷갈리는 글자부터, 같은 종류의 글자로`() {
+        for (seed in 0..20) {
+            val extra = tiles(14, Stage.FIRST_DAY, seed) - "シャツ".toList()
+            assertTrue("$extra", extra.all { it in "ヤジッヅ" || it in 'ァ'..'ヶ' })
+            assertTrue("$extra", extra.any { it in "ヤジッヅシツャ" })
+            assertTrue(tiles(4, Stage.REVIEW_4, seed).all { it in 'ぁ'..'ゖ' })
+        }
+        assertTrue((0..50).any { 'め' in tiles(4, Stage.REVIEW_4, it) }) // ぬ의 짝
+    }
+
+    @Test
+    fun `뜻 쓰기는 단어만 준다`() {
+        assertEquals(TypingQuiz(words[2]), maker.make(Question(3, QuestionType.MEANING_TYPING, Stage.REVIEW_1), { true }, Random(1)))
+    }
+}

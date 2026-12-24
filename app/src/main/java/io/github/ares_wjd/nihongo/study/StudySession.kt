@@ -58,6 +58,8 @@ class StudySession internal constructor(
     reviews: List<WordState>,
     newWords: List<Int>,
     unfinished: List<Pending>,
+    /** 오늘 이 묶음을 열기 전에 푼 문제 수. 다시 열어도 진행 막대가 이어진다. */
+    private var answered: Int,
 ) {
     private val reviews = ArrayDeque(reviews)
     private val newWords = ArrayDeque(newWords)
@@ -74,6 +76,25 @@ class StudySession internal constructor(
     private var current: StudyItem? = null
     private var active: Pending? = null
     private var knownCardMillis = 0L
+
+    /** 남은 문제 수. 새 단어의 뒤 문제까지 센다. */
+    val remaining: Int
+        get() = reviews.size + newWords.size * config.firstDayGaps.size + pending.sumOf(::questionsLeft) + when (current) {
+            null -> 0
+            is Card -> config.firstDayGaps.size
+            is Question -> active?.let(::questionsLeft) ?: config.firstDayGaps.size
+        }
+
+    /** 진행 정도(0~1). 틀려서 문제가 늘어도 뒤로 가지 않는다. */
+    var progress: Float = 0f
+        private set
+        get() {
+            val total = answered + remaining
+            field = maxOf(field, if (total == 0) 1f else answered.toFloat() / total)
+            return field
+        }
+
+    private fun questionsLeft(word: Pending) = if (word.stage == Stage.FIRST_DAY) config.firstDayGaps.size - word.step else 1
 
     /** 지금 풀 것. 넘기기 전에는 같은 것을 돌려준다. 끝났으면 null. */
     fun next(): StudyItem? {
@@ -103,6 +124,14 @@ class StudySession internal constructor(
         current = Question(card.wordId, KNOWN_CHECKS.first(), Stage.FIRST_DAY, AnswerSource.KNOWN_CHECK)
     }
 
+    /** 듣고 고르기에서 "지금은 못 들어요"를 눌렀다. 지금 문제를 뜻 문제로 바꾸고, 이 묶음에는 듣기를 더 내지 않는다. */
+    fun stopListening() {
+        val question = current as? Question
+        require(question?.type == QuestionType.LISTENING_CHOICE) { "듣고 고르기가 아님: $current" }
+        picker.capabilities = picker.capabilities.copy(listening = false)
+        current = question!!.copy(type = picker.insteadOfListening(question.stage))
+    }
+
     /** 고르기와 조립의 답. */
     fun answer(correct: Boolean, durationMillis: Long, at: Instant): AnswerResult = answer(Rating.of(correct), durationMillis, at)
 
@@ -114,6 +143,7 @@ class StudySession internal constructor(
 
         val word = checkNotNull(active)
         engine.record(question, rating, durationMillis, word.cardMillis, day, at)
+        answered++
         finishItem(question)
 
         if (rating.isCorrect) {

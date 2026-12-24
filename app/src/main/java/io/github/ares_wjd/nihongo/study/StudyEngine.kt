@@ -68,7 +68,8 @@ class StudyEngine(
     /** 오늘 공부를 시작하거나 이어서 한다. 04:00을 넘겨도 이 묶음의 답은 [day]에 기록된다. */
     fun startSession(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession {
         val plan = plan(day)
-        return session(day, plan.reviews, plan.newWords, random, capabilities)
+        val answered = store.answers(day..day, AnswerSource.STUDY).size
+        return session(day, plan.reviews, plan.newWords, random, capabilities, answered)
     }
 
     /** "이어서 복습". 오늘 완료 뒤 밀린 복습을 하루 몫과 같은 수만큼 더 낸다. 아직이거나 남은 복습이 없으면 null. */
@@ -172,8 +173,8 @@ class StudyEngine(
         return first
     }
 
-    private fun session(day: Long, reviews: List<WordState>, newWords: List<Int>, random: Random, capabilities: Capabilities) =
-        StudySession(day, this, config, catalog, QuestionPicker(config, capabilities, random), reviews, newWords, unfinished(day))
+    private fun session(day: Long, reviews: List<WordState>, newWords: List<Int>, random: Random, capabilities: Capabilities, answered: Int = 0) =
+        StudySession(day, this, config, catalog, QuestionPicker(config, capabilities, random), reviews, newWords, unfinished(day), answered)
 
     /** 오늘 답을 시작했지만 끝내지 못한 단어. 앱을 껐다 켜도 이어지도록 기록에서 되살린다. */
     private fun unfinished(day: Long): List<Pending> =
