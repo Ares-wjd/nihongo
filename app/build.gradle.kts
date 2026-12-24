@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
 
 // 버전: CI에서 -PversionName=1.2.3 -PversionCode=42 로 주입. 미지정 시 기본값.
@@ -62,6 +64,15 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Robolectric(Room 테스트)이 리소스를 읽을 수 있게 함.
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// DB 구조를 파일로 남겨 이후 마이그레이션의 기준으로 씀.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
@@ -74,5 +85,9 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     debugImplementation(libs.androidx.ui.tooling)
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }
