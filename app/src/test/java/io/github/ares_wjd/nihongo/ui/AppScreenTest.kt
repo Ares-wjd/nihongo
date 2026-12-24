@@ -20,7 +20,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import io.github.ares_wjd.nihongo.data.AppUpdate
 import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
+import io.github.ares_wjd.nihongo.study.KanaCandidates
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
@@ -34,7 +36,10 @@ import io.github.ares_wjd.nihongo.ui.app.AppScreen
 import io.github.ares_wjd.nihongo.ui.app.Screen
 import io.github.ares_wjd.nihongo.ui.app.Tab
 import io.github.ares_wjd.nihongo.ui.app.duration
+import io.github.ares_wjd.nihongo.ui.study.StudyActions
+import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
+import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,12 +54,30 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 
+/** 문제 하나만 볼 때. 후보만 앱처럼 찾는다. */
+private class PreviewActions(private val app: TestApp) : StudyActions {
+    override fun cardSeen(from: StudyState) = Unit
+    override fun alreadyKnown(from: StudyState) = Unit
+    override fun choose(from: StudyState, option: Word) = Unit
+    override fun build(from: StudyState, kana: String) = Unit
+    override suspend fun kanaCandidates(word: Word, ink: Ink, before: String) = KanaCandidates.pick(app.recognizer.recognize(ink, before), false)
+    override fun cannotWrite(from: StudyState) = Unit
+    override fun type(from: StudyState, text: String) = Unit
+    override fun dontKnow(from: StudyState) = Unit
+    override fun listenLater(from: StudyState) = Unit
+    override fun skipListening(from: StudyState) = Unit
+    override fun next(from: StudyState) = Unit
+    override fun speak(word: Word) = Unit
+}
+
 /** 앱 전체를 띄우는 화면 시험의 공통 부분. 동시에 돌리려고 시험을 두 클래스로 나눈다. */
 abstract class AppScreens {
     @get:Rule
     val rule = createComposeRule()
     protected var app = TestApp()
     protected var model by mutableStateOf<AppModel?>(null)
+    /** 있으면 앱 대신 이 문제 하나만 보여 준다. */
+    protected var preview by mutableStateOf<StudyState?>(null)
     protected var dark by mutableStateOf(false)
     protected var fontScale by mutableStateOf(1f)
 
@@ -68,7 +91,10 @@ abstract class AppScreens {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, this.fontScale)) {
-                NihongoTheme(this.dark) { model?.let { key(it) { AppScreen(it) } } }
+                NihongoTheme(this.dark) {
+                    val step = preview
+                    if (step != null) StudyScreen(step, PreviewActions(app)) {} else model?.let { key(it) { AppScreen(it) } }
+                }
             }
         }
         rule.waitForIdle()
@@ -134,7 +160,7 @@ class AppScreenTest : AppScreens() {
         rule.onNodeWithText("오늘 완료").assertIsDisplayed()
         rule.onNodeWithText("15").assertExists() // 푼 단어: 복습 5, 새 단어 10
         rule.onNodeWithText("93%").assertExists()
-        rule.onNodeWithText("틀린 단어 1개").assertExists()
+        rule.onNodeWithText("한 번이라도 틀린 단어 1개").assertExists()
         rule.onNodeWithText("새 단어 5개 더 하기").assertExists()
         rule.onNodeWithText("이어서 복습", substring = true).assertDoesNotExist()
         rule.saveScreen("app_done")

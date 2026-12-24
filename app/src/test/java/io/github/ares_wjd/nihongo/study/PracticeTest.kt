@@ -61,6 +61,27 @@ class PracticeTest {
     }
 
     @Test
+    fun `인식 자료가 있으면 5글자 이하인 단어에 가나 쓰기도 나오고, 가나 조립으로 바꿀 수 있다`() {
+        learn(120)
+        val practice = engine.startPractice(DAY0, Random(1), Capabilities(kanaWriting = true))!!
+        val written = mutableListOf<Int>()
+        while (true) {
+            val q = practice.next() ?: break
+            if (q.type == QuestionType.KANA_WRITE) {
+                written += q.wordId
+                if (written.size == 1) {
+                    practice.buildInsteadOfWriting()
+                    assertEquals(q.copy(type = QuestionType.KANA_BUILD), practice.next())
+                }
+            }
+            practice.answer(Rating.GOOD, 1, noonOf(DAY0))
+        }
+        assertTrue("${written.size}", written.size > 8)
+        assertTrue(written.all { FakeCatalog(200).kanaLength(it) <= 5 })
+        assertEquals(120, practice.correct) // 바꿔도 벌점이 없다.
+    }
+
+    @Test
     fun `연습할 단어가 없으면 시작하지 않는다`() = assertNull(engine.startPractice(DAY0, Random(1)))
 
     @Test

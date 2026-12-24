@@ -8,11 +8,13 @@ import io.github.ares_wjd.nihongo.words.PartOfSpeech.NOUN
 import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_GODAN
 import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_ICHIDAN
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordJson
 import io.github.ares_wjd.nihongo.words.WordPack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.random.Random
 
 class QuizMakerTest {
@@ -133,5 +135,48 @@ class QuizMakerTest {
     @Test
     fun `뜻 쓰기는 단어만 준다`() {
         assertEquals(TypingQuiz(words[2]), maker.make(Question(3, QuestionType.MEANING_TYPING, Stage.REVIEW_1), { true }, Random(1)))
+    }
+
+    private val real = WordPack.of(WordJson.readWords(File("../words/data/words.json").readText()).words)
+    private val realMaker = QuizMaker(real, MeaningJudge(real))
+    private fun writing(word: String) = realMaker.make(Question(real.words.single { it.word == word }.id, QuestionType.KANA_WRITE, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
+
+    @Test
+    fun `다른 읽기는 틀린 답이 아니다`() {
+        for ((word, reading) in listOf("家" to "うち", "七" to "しち", "四" to "し", "九" to "く", "何" to "なん")) {
+            assertEquals("${reading}도 맞아요. 이번에는 다른 읽기로 써 보세요", writing(word).alternativeOf(reading)!!.notice)
+            assertEquals(null, writing(word).alternativeOf(real.words.single { it.word == word }.kana))
+        }
+        assertEquals(null, writing("家").alternativeOf("いす"))
+        // 가나 조립도 같다.
+        val build = realMaker.make(Question(90, QuestionType.KANA_BUILD, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
+        assertEquals(writing("家").alternatives, build.alternatives)
+    }
+
+    @Test
+    fun `같은 뜻의 다른 단어도 틀린 답이 아니고 말만 같은 단어는 아니다`() {
+        val mother = maker.make(Question(6, QuestionType.KANA_WRITE, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
+        assertEquals("お母さん(おかあさん)도 같은 뜻이에요. 이번에는 다른 단어로 써 보세요", mother.alternativeOf("おかあさん")!!.notice)
+        // はい의 "네"와 四의 "네"는 다른 말이다.
+        assertEquals(null, writing("はい").alternativeOf("よん"))
+        assertEquals(null, writing("四").alternativeOf("はい"))
+    }
+
+    @Test
+    fun `글자 수가 다른 답`() {
+        val mother = maker.make(Question(6, QuestionType.KANA_WRITE, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz // はは
+        val formal = maker.make(Question(7, QuestionType.KANA_WRITE, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz // おかあさん
+        // 긴 답은 칸이 찰 때까지만 쓸 수 있다.
+        assertEquals("おかあさん", mother.alternativeOf("おか")!!.kana)
+        assertEquals(null, mother.alternativeOf("おと"))
+        assertFalse(mother.endsEarly("お"))
+        // 짧은 답은 칸이 남아도 끝난 것으로 본다.
+        assertTrue(formal.endsEarly("はは"))
+        assertFalse(formal.endsEarly("は"))
+        assertTrue(writing("四").endsEarly("し"))
+        assertTrue(writing("九").endsEarly("く"))
+        // 정답의 앞부분이기도 하면 이어서 쓸 수 있다.
+        val word = words[2].copy(kana = "ななつ")
+        assertFalse(WriteQuiz(word, listOf(Alternative("なな", ""))).endsEarly("なな"))
     }
 }

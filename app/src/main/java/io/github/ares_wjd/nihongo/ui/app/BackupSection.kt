@@ -66,7 +66,7 @@ internal fun ColumnScope.BackupSection(state: BackupState, zone: ZoneId, actions
         } else {
             MainButton("드라이브 기록으로 이어서 할게요", { actions.restore(question.saved) }, enabled = working == null)
             if (question.phone.words > 0) SubButton("이 휴대폰의 기록을 쓸게요", actions::keepPhone, enabled = working == null)
-            Note("고르기 전에는 저장하지 않아요. 고르지 않은 기록도 바로 지워지지 않아요.")
+            Note("고르기 전에는 저장하지 않아요. 고르지 않은 기록도 남겨 두고, 드라이브에는 최근 3개까지 남아요.")
         }
     } else {
         Note(state.lastSaved?.let { "마지막 저장: ${timeText(it, zone)}" } ?: "아직 저장하지 않았어요.")
@@ -116,8 +116,8 @@ private fun ChoiceDialog(saved: List<SavedRecord>, phone: PhoneRecord, zone: Zon
 
 @Composable
 private fun Compare(saved: SavedRecord, phone: PhoneRecord, zone: ZoneId) {
-    Note("${if (saved.id == null) "남겨 둔 기록" else "드라이브"}: ${timeText(saved.savedAt, zone)}, 배운 단어 ${saved.words}개")
-    Note(if (phone.words == 0) "이 휴대폰: 아직 기록이 없어요" else "이 휴대폰: ${phone.lastStudied?.let { timeText(it, zone) } ?: "-"}, 배운 단어 ${phone.words}개")
+    Note("${if (saved.id == null) "남겨 둔 기록" else "드라이브"}: ${timeText(saved.savedAt, zone)}\n배운 단어 ${saved.words}개")
+    Note(if (phone.words == 0) "이 휴대폰: 아직 기록이 없어요" else "이 휴대폰: ${phone.lastStudied?.let { timeText(it, zone) } ?: "-"}\n배운 단어 ${phone.words}개")
 }
 
 private const val NEEDS_UPDATE = "더 새로운 앱에서 저장한 기록이에요. 앱을 업데이트하면 이어서 할 수 있어요."

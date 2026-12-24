@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.backup.SavedRecord
 import io.github.ares_wjd.nihongo.data.Release
+import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.VoiceNotice
@@ -149,6 +150,7 @@ private fun TopBar(title: String, model: AppModel) = Row(Modifier.fillMaxWidth()
 private fun Settings(model: AppModel, context: Context) {
     val graph = model.graph
     val voice by graph.speaker.status.collectAsState()
+    val theme by graph.settings.theme.collectAsState()
     val update by graph.update.state.collectAsState()
     val ink by graph.recognizer.data.collectAsState()
     val backup by graph.backup.state.collectAsState()
@@ -161,13 +163,14 @@ private fun Settings(model: AppModel, context: Context) {
     }
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, voice, ink, backup, update) {
+    val state = remember(changes, theme, voice, ink, backup, update) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), settings.slowVoice, voice, ink, backup, graph.zoneNow(), graph.update.installed, update)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), graph.update.installed, update)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
         override fun chooseVoice(slow: Boolean) { graph.settings.slowVoice = slow; graph.speaker.setSlow(slow); changes++ }
+        override fun chooseTheme(mode: ThemeMode) = graph.settings.chooseTheme(mode)
         override fun testVoice() = graph.speaker.speak("こんにちは")
         override fun installVoice() = context.installVoice()
         override fun downloadInk() = graph.recognizer.download()

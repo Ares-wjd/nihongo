@@ -133,7 +133,8 @@ fun DayDoneScreen(result: Screen.DayDone, today: Today, onStudy: (StudyKind) -> 
 ) {
     Title("오늘 완료")
     Results(result.summary.words, result.summary.firstTryCorrect, result.summary.millis)
-    WrongWords(result.wrong)
+    // 처음에는 맞았다가 뒤 문제에서 틀린 단어도 들어간다.
+    WrongWords("한 번이라도 틀린 단어", result.wrong)
 }
 
 @Composable
@@ -145,7 +146,7 @@ fun PracticeDoneScreen(result: Screen.PracticeDone, onPractice: () -> Unit, onCl
 ) {
     Title("자유 연습 끝")
     Results(result.words, result.correct, null)
-    WrongWords(result.wrong)
+    WrongWords("틀린 단어", result.wrong)
 }
 
 @Composable
@@ -166,9 +167,9 @@ fun percent(part: Int, whole: Int): String = if (whole == 0) "-" else "${Math.ro
 fun duration(millis: Long): String = if (millis < 60_000) "${millis / 1000}초" else "${Math.round(millis / 60_000.0)}분"
 
 @Composable
-private fun ColumnScope.WrongWords(words: List<Word>) {
+private fun ColumnScope.WrongWords(title: String, words: List<Word>) {
     if (words.isEmpty()) return
-    Text("틀린 단어 ${words.size}개", Modifier.align(Alignment.Start).padding(top = 18.dp, bottom = 8.dp), color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text("$title ${words.size}개", Modifier.align(Alignment.Start).padding(top = 18.dp, bottom = 8.dp), color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     Panel {
         for (word in words) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             JapaneseText(word.label(), Modifier.weight(1f), size = 17, color = colors.text, align = TextAlign.Start)

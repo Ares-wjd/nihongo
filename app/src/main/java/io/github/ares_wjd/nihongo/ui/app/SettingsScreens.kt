@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -28,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.backup.BackupState
 import io.github.ares_wjd.nihongo.data.Release
+import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
@@ -46,12 +50,13 @@ import java.time.ZoneId
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val version: String, val update: UpdateState,
+    val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val version: String, val update: UpdateState,
 )
 
 interface SettingsActions : BackupActions {
     fun chooseGoal(minutes: Int)
     fun chooseVoice(slow: Boolean)
+    fun chooseTheme(mode: ThemeMode)
     fun testVoice()
     fun installVoice()
     fun downloadInk()
@@ -68,6 +73,9 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
         Section("하루 목표 시간") {
             Choices(state.goals, state.goal, { "${it}분" }, actions::chooseGoal)
             Note(if (state.goalWaiting) "내일부터 ${state.goal}분으로 바뀌어요." else "바꾸면 다음 날부터 적용돼요.")
+        }
+        Section("화면 모드") {
+            Choices(ThemeMode.entries, state.theme, { when (it) { ThemeMode.LIGHT -> "라이트"; ThemeMode.DARK -> "다크"; ThemeMode.SYSTEM -> "휴대폰 설정" } }, actions::chooseTheme)
         }
         Section("소리 속도") {
             Choices(listOf(true, false), state.slowVoice, { if (it) "느리게" else "보통" }, actions::chooseVoice)
@@ -103,10 +111,27 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 internal fun Note(text: String) = Text(text, color = colors.subText, fontSize = 15.sp)
 
+/** 하나만 고르는 칸. 글자가 커서 한 줄에 들어가지 않으면 줄을 바꾸는 칩으로 바뀐다. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Choices(options: List<T>, chosen: T, name: (T) -> String, onChoose: (T) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    options.forEachIndexed { i, option ->
-        SegmentedButton(chosen == option, { onChoose(option) }, SegmentedButtonDefaults.itemShape(i, options.size), Modifier.heightIn(min = 48.dp)) { Text(name(option), fontSize = 16.sp) }
+private fun <T> Choices(options: List<T>, chosen: T, name: (T) -> String, onChoose: (T) -> Unit) {
+    if (LocalDensity.current.fontScale > 1.3f) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (option in options) TopicChip(name(option), chosen == option) { onChoose(option) }
+        }
+        return
+    }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, option ->
+            // 긴 이름이 낱말 중간에서 끊기지 않게 글자 수에 맞춰 너비를 나눈다.
+            SegmentedButton(
+                chosen == option, { onChoose(option) }, SegmentedButtonDefaults.itemShape(i, options.size),
+                Modifier.heightIn(min = 48.dp).weight(name(option).length + 2f), icon = {},
+            ) {
+                val selected = chosen == option
+                Text(name(option), color = colors.text, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else null, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -136,7 +161,7 @@ private fun Update(state: UpdateState, actions: SettingsActions) {
         UpdateState.UpToDate -> Note("최신이에요.")
         is UpdateState.Available -> SubButton("새 버전 받기 (${state.release.version})", { actions.download(state.release) })
         is UpdateState.Downloading -> Note(state.progress?.let { "내려받는 중 ${(it * 100).toInt()}%" } ?: "내려받는 중")
-        is UpdateState.Ready -> SubButton("${state.release.version} 설치하기", { actions.install(state.apk) })
+        is UpdateState.Ready -> SubButton("설치하기 (${state.version})", { actions.install(state.apk) })
         is UpdateState.Failed -> {
             Note(if (state.release == null) "확인하지 못했어요." else "내려받지 못했어요.")
             QuietButton("다시 시도", { state.release?.let(actions::download) ?: actions.checkUpdate() })

@@ -3,6 +3,8 @@ package io.github.ares_wjd.nihongo.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -199,5 +201,108 @@ class WriteScreenTest : AppScreens() {
         shows("받았어요.")
         tap("인식 자료 지우기")
         shows("손글씨 인식 자료 받기 (약 15MB)")
+    }
+
+    /** 이 단어로 가나 쓰기가 나올 때까지 연습한다. */
+    private fun practiceWriting(id: Int, type: QuestionType = QuestionType.KANA_WRITE) {
+        app.recognizer.data.value = InkData.Ready
+        save(id, today + 5)
+        open()
+        repeat(80) {
+            tap("자유 연습")
+            val topic = model!!.topics.value!!.single { it.words == 1 }
+            tap("${topic.topic} 1")
+            tap("연습 시작")
+            val quiz = (state as StudyState.QuizStep).quiz
+            if ((type == QuestionType.KANA_WRITE && quiz is WriteQuiz) || (type == QuestionType.KANA_BUILD && quiz is BuildQuiz)) return
+            model!!.back()
+            rule.waitForIdle()
+        }
+        error("나오지 않음")
+    }
+
+    private fun write(kana: String) = kana.forEach { candidates("$it"); draw(); pause(); pick(it) }
+
+    @Test
+    fun `자유 연습에서도 쓰고, 다른 읽기를 쓰면 벌점 없이 다시 쓴다`() {
+        practiceWriting(90) // 家(いえ)
+        write("うち")
+        tap("확인")
+        rule.onNodeWithText("うち도 맞아요. 이번에는 다른 읽기로 써 보세요").assertExists()
+        rule.saveScreen("write_other_reading")
+        rule.onNodeWithText("확인").assertIsNotEnabled() // 칸이 비워졌다.
+        assertTrue(app.graph.store.answers(today..today, AnswerSource.PRACTICE).isEmpty())
+        write("いえ")
+        tap("확인")
+        assertTrue((state as StudyState.AnswerStep).correct)
+        assertEquals(1, app.graph.store.answers(today..today, AnswerSource.PRACTICE).size)
+        assertEquals(today + 5, app.graph.store.state(90)!!.dueDay)
+    }
+
+    @Test
+    fun `짧은 다른 읽기는 칸이 남아도 바로 알린다`() {
+        practiceWriting(171) // 九(きゅう)
+        write("く")
+        rule.onNodeWithText("く도 맞아요. 이번에는 다른 읽기로 써 보세요").assertExists()
+        write("ぬぬぬ")
+        tap("확인")
+        assertFalse((state as StudyState.AnswerStep).correct)
+    }
+
+    @Test
+    fun `가나 조립도 다른 읽기를 받아 준다`() {
+        practiceWriting(90, QuestionType.KANA_BUILD)
+        model!!.study!!.build(state, "うち")
+        rule.waitForIdle()
+        rule.onNodeWithText("うち도 맞아요. 이번에는 다른 읽기로 써 보세요").assertExists()
+        model!!.study!!.build(state, "いえ")
+        rule.waitForIdle()
+        assertTrue((state as StudyState.AnswerStep).correct)
+    }
+
+    @Test
+    fun `자유 연습에서도 두 번 다시 써도 안 되면 가나 조립으로 푼다`() {
+        practiceWriting(90)
+        candidates("ぬ")
+        repeat(2) { draw(); pause(); tap("다시 쓸게요") }
+        draw(); pause()
+        tap("가나 조립으로 풀게요")
+        assertTrue((state as StudyState.QuizStep).quiz is BuildQuiz)
+        assertEquals(90, word.id)
+    }
+
+    /** 360x740dp에서 상태 표시줄(24dp)과 버튼 세 개짜리 내비게이션 바(48dp)를 뺀 높이. */
+    @Test
+    @Config(qualifiers = "w360dp-h668dp-xhdpi")
+    fun `그림이 있는 단어도 스크롤 없이 모두 보인다`() {
+        app.recognizer.data.value = InkData.Ready
+        val pictured = app.graph.book.words.filter { it.image != null && it.kana.length <= 5 }
+        assertTrue(pictured.size > 20)
+        open()
+        for (word in pictured) {
+            rule.runOnUiThread { preview = StudyState.QuizStep(word.id, io.github.ares_wjd.nihongo.ui.study.Header(0.3f, 20), WriteQuiz(word)) }
+            rule.waitForIdle()
+            candidates("か", "は", "さ")
+            rule.onNodeWithTag("ink").performTouchInput { swipe(Offset(width * 0.3f, height * 0.2f), Offset(width * 0.6f, height * 0.8f), 120) }
+            rule.waitForIdle()
+            pause()
+            rule.onNodeWithTag("picture").assertWholeOnScreen(word.word)
+            rule.onNodeWithText(word.meanings.first()).assertWholeOnScreen(word.word)
+            rule.onNodeWithTag("ink").assertWholeOnScreen(word.word)
+            for (text in listOf("확인", "모르겠어요", "다시 쓸게요", "지우기", "한 글자 되돌리기")) rule.onNodeWithText(text).assertWholeOnScreen("${word.word} $text")
+            rule.onAllNodes(hasText("か") and hasClickAction())[0].assertWholeOnScreen(word.word)
+            if (word.word == "家") rule.saveScreen("write_picture")
+
+            // 긴 안내가 나왔을 때
+            rule.runOnUiThread { preview = (preview as StudyState.QuizStep).copy(id = 1_000 + word.id, notice = "お母さん(おかあさん)도 같은 뜻이에요. 이번에는 다른 단어로 써 보세요") }
+            rule.waitForIdle()
+            for (text in listOf("확인", "모르겠어요")) rule.onNodeWithText(text).assertWholeOnScreen("${word.word} 안내 $text")
+        }
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertWholeOnScreen(name: String) {
+        val visible = getBoundsInRoot()
+        val whole = getUnclippedBoundsInRoot()
+        assertTrue("$name $visible $whole", (whole.bottom - visible.bottom).value in -1f..1f && (whole.top - visible.top).value in -1f..1f && whole.bottom.value <= 668f)
     }
 }

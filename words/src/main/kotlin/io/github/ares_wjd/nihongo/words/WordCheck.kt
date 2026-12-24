@@ -45,6 +45,7 @@ object WordCheck {
         if (accepted.any { it.isEmpty() }) add("비교할 글자가 없는 뜻이 있음")
         val meanings = word.meanings.map(MeaningText::normalize)
         word.synonyms.filter { MeaningText.normalize(it) in meanings }.forEach { add("비슷한말이 인정 뜻과 같음($it)") }
+        if (word.otherReadings.any { !KANA.matches(it) || it == word.kana } || word.otherReadings.toSet().size != word.otherReadings.size) add("다른 읽기가 잘못됨(${word.otherReadings})")
         word.polite?.let { if (!KANA.matches(it.kana) || it.ko.isEmpty()) add("존댓말 형태가 잘못됨") }
         if (word.corrections.map { it.number } != (1..word.corrections.size).toList()) add("정정 번호가 1부터 이어지지 않음")
         if (word.corrections.any { it.kinds.isEmpty() }) add("정정의 종류가 없음")

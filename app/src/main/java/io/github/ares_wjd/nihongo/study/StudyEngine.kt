@@ -196,10 +196,14 @@ class StudyEngine(
     fun practiceWords(day: Long, random: Random, include: (Int) -> Boolean = { true }): List<WordState> =
         store.allStates().filter { it.dueDay > day && it.wordId in catalog && include(it.wordId) }.shuffled(random)
 
+    /** 그날 소리가 저절로 나와도 되는지. 듣기를 미루거나 건너뛴 날에는 누를 때만 나온다. */
+    fun soundsByItself(day: Long): Boolean = store.listeningMode(day) == ListeningMode.NORMAL
+
     /** 자유 연습을 시작한다. 오늘 듣기를 미루거나 건너뛰었으면 연습에도 듣기를 내지 않는다. 낼 단어가 없으면 null. */
     fun startPractice(day: Long, random: Random, capabilities: Capabilities = Capabilities(), include: (Int) -> Boolean = { true }): PracticeSession? {
         val words = practiceWords(day, random, include).ifEmpty { return null }
-        return PracticeSession(day, this, words, capabilities.listening && store.listeningMode(day) == ListeningMode.NORMAL, random)
+        return PracticeSession(day, this, words, capabilities.listening && store.listeningMode(day) == ListeningMode.NORMAL,
+            canWrite = { capabilities.kanaWriting && catalog.kanaLength(it) <= config.kanaWriteMaxLength }, random)
     }
 
     /** 기록 화면에 보여 줄 것. [days]일치 기록은 오늘부터 거꾸로. */

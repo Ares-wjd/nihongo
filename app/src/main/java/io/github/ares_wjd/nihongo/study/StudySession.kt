@@ -69,11 +69,14 @@ class StudySession internal constructor(
     unfinished: List<Pending>,
     /** 오늘 이 묶음을 열기 전에 푼 문제 수. 다시 열어도 진행 막대가 이어진다. */
     private var answered: Int,
-    private var listening: ListeningMode,
+    listening: ListeningMode,
     /** 남겨 둔 듣기만 푸는 묶음인지. */
-    private val listeningOnly: Boolean,
+    val listeningOnly: Boolean,
     private val avoidListening: Set<Int>,
 ) : StudyFlow {
+    /** 오늘 듣기를 어떻게 하기로 했는지. */
+    var listeningMode = listening
+        private set
     private val reviews = ArrayDeque(reviews)
     private val newWords = ArrayDeque(newWords)
 
@@ -113,7 +116,7 @@ class StudySession internal constructor(
     override fun next(): StudyItem? {
         while (current == null) {
             val item = pick() ?: return null
-            if (item is Question && item.type == QuestionType.LISTENING_CHOICE && listening == ListeningMode.LATER && !listeningOnly) {
+            if (item is Question && item.type == QuestionType.LISTENING_CHOICE && listeningMode == ListeningMode.LATER && !listeningOnly) {
                 postpone(checkNotNull(active))
             } else {
                 current = item
@@ -163,8 +166,8 @@ class StudySession internal constructor(
     /** "지금은 못 들어요" → "나중에 할게요". 오늘 남은 듣기를 모두 남겨 두고 나머지를 이어서 낸다. */
     fun listenLater() {
         val word = activeListening()
-        listening = ListeningMode.LATER
-        engine.chooseListening(day, listening)
+        listeningMode = ListeningMode.LATER
+        engine.chooseListening(day, listeningMode)
         current = null
         if (listeningOnly) {
             // 이미 남겨 둔 것들이므로 저장된 그대로 두고 이 묶음에서만 뺀다.
@@ -178,14 +181,13 @@ class StudySession internal constructor(
     /** "지금은 못 들어요" → "오늘은 건너뛸게요". 지금 문제부터 오늘 남은 듣기를 모두 다른 문제로 바꾼다. */
     fun skipListening() {
         val word = activeListening()
-        listening = ListeningMode.SKIP
-        engine.chooseListening(day, listening)
+        listeningMode = ListeningMode.SKIP
+        engine.chooseListening(day, listeningMode)
         picker.capabilities = picker.capabilities.copy(listening = false)
         current = (current as Question).copy(type = insteadOfListening(word))
     }
 
-    /** 가나 쓰기에서 원하는 글자가 끝내 나오지 않으면 이 문제만 가나 조립으로 바꾼다. 벌점은 없다. */
-    fun buildInsteadOfWriting() {
+    override fun buildInsteadOfWriting() {
         val question = current as? Question
         check(question?.type == QuestionType.KANA_WRITE) { "가나 쓰기가 아님: $current" }
         current = question?.copy(type = QuestionType.KANA_BUILD)

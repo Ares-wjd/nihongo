@@ -7,13 +7,14 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,16 +40,21 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.ink.InkPoint
 import io.github.ares_wjd.nihongo.study.WriteQuiz
+import io.github.ares_wjd.nihongo.study.endsEarly
 import io.github.ares_wjd.nihongo.ui.common.MainButton
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.common.WordPicture
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import kotlinx.coroutines.delay
 
@@ -57,6 +63,14 @@ private const val PAUSE_MILLIS = 700L
 
 /** 한 글자를 다시 써 볼 수 있는 횟수. 그래도 안 되면 가나 조립으로 바꾼다. */
 private const val REWRITES = 2
+
+/** 쓰는 칸을 뺀 나머지의 높이(보통 글자 크기, 뜻 한 줄) */
+private val OTHERS_HEIGHT = 442.dp
+
+/** 다른 읽기나 단어의 안내가 두 줄이 될 때를 위한 자리 */
+private val NOTICE_LINE = 24.dp
+private val MIN_PAD = 146.dp
+private val MAX_PAD = 260.dp
 
 /** 가나 쓰기. 한 글자씩 쓰고 후보에서 고른다. 쓴 획은 화면에만 있고 어디에도 저장하지 않는다. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -82,47 +96,66 @@ internal fun WriteBody(state: StudyState.QuizStep, quiz: WriteQuiz, actions: Stu
         candidates = actions.kanaCandidates(quiz.word, Ink(strokes, size.width.toFloat(), size.height.toFloat()), written)
     }
 
-    ScreenBody(
-        bottom = {
-            Candidates(candidates, lastTry = rewrites >= REWRITES, onPick = { written += it; rewrites = 0; clear() }) {
-                if (rewrites >= REWRITES) actions.cannotWrite(state) else { rewrites++; clear() }
+    /** 고른 글자를 넣는다. 정답보다 짧은 다른 읽기를 다 썼으면 칸이 남았어도 바로 낸다. */
+    fun pick(kana: Char) {
+        written += kana
+        rewrites = 0
+        clear()
+        if (quiz.endsEarly(written)) actions.build(state, written)
+    }
+
+    BoxWithConstraints {
+        // 쓰는 칸은 남는 만큼 키운다. 작은 화면에서도 스크롤 없이 확인까지 보이게 하기 위해서다.
+        val others = if (state.notice == null) OTHERS_HEIGHT else OTHERS_HEIGHT + NOTICE_LINE
+        val padHeight = (maxHeight - others).coerceIn(MIN_PAD, MAX_PAD)
+        ScreenBody(
+            bottom = {
+                Candidates(candidates, ::pick)
+                InkPad(strokes, padHeight, enabled = !full, onSize = { size = it }, onDown = { writing = true }) {
+                    strokes = strokes + listOf(it)
+                    writing = false
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SubButton("지우기", ::clear, Modifier.weight(1f), enabled = strokes.isNotEmpty())
+                    SubButton("한 글자 되돌리기", { written = written.dropLast(1); rewrites = 0; clear() }, Modifier.weight(1.6f), enabled = written.isNotEmpty())
+                }
+                MainButton("확인", { actions.build(state, written) }, enabled = full)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 후보가 나온 뒤에만 보이지만, 나타날 때 옆 버튼이 밀리지 않게 자리를 둔다.
+                    Box(Modifier.weight(1f), Alignment.Center) {
+                        val lastTry = rewrites >= REWRITES
+                        if (candidates != null) QuietButton(if (lastTry) "가나 조립으로 풀게요" else "다시 쓸게요", { if (lastTry) actions.cannotWrite(state) else { rewrites++; clear() } })
+                    }
+                    Box(Modifier.weight(1f), Alignment.Center) { QuietButton("모르겠어요", { actions.dontKnow(state) }) }
+                }
+            },
+        ) {
+            KanaGuide(state.notice, "한 글자씩 쓰고 나온 글자를 누르세요")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WordPicture(quiz.word, Modifier.padding(end = 12.dp), size = 60)
+                Text(quiz.word.meanings.first(), color = colors.text, fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
-            InkPad(strokes, enabled = !full, onSize = { size = it }, onDown = { writing = true }) {
-                strokes = strokes + listOf(it)
-                writing = false
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SubButton("지우기", ::clear, Modifier.weight(1f), enabled = strokes.isNotEmpty())
-                SubButton("한 글자 되돌리기", { written = written.dropLast(1); rewrites = 0; clear() }, Modifier.weight(1.5f), enabled = written.isNotEmpty())
-            }
-            MainButton("확인", { actions.build(state, written) }, enabled = full)
-            DontKnow(state, actions)
-        },
-    ) {
-        Guide("가나를 한 글자씩 쓰세요")
-        MeaningPrompt(quiz.word, pictureSize = 96)
-        KanaSlots(written, quiz.word.kana.length)
+            KanaSlots(written, quiz.word.kana.length, space = 8.dp)
+        }
     }
 }
 
-/** 후보와 "다시 쓸게요". 후보가 나올 때 아래 칸이 밀리지 않도록 자리를 늘 비워 둔다. */
+/** 후보. 나올 때 아래 칸이 밀리지 않도록 자리를 늘 비워 둔다. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Candidates(candidates: List<Char>?, lastTry: Boolean, onPick: (Char) -> Unit, onRewrite: () -> Unit) =
-    Column(Modifier.fillMaxWidth().heightIn(min = 104.dp), Arrangement.Bottom, Alignment.CenterHorizontally) {
-        if (candidates == null) return@Column
-        if (candidates.isEmpty()) {
-            Text("알아보지 못했어요", color = colors.subText, fontSize = 16.sp)
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Candidates(candidates: List<Char>?, onPick: (Char) -> Unit) =
+    Box(Modifier.fillMaxWidth().heightIn(min = 54.dp), Alignment.Center) {
+        when {
+            candidates == null -> Unit
+            candidates.isEmpty() -> Text("알아보지 못했어요", color = colors.subText, fontSize = 16.sp)
+            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (kana in candidates) KanaTile(kana, enabled = true) { onPick(kana) }
             }
         }
-        QuietButton(if (lastTry) "가나 조립으로 풀게요" else "다시 쓸게요", onRewrite)
     }
 
 @Composable
-private fun InkPad(strokes: List<List<InkPoint>>, enabled: Boolean, onSize: (IntSize) -> Unit, onDown: () -> Unit, onStroke: (List<InkPoint>) -> Unit) {
+private fun InkPad(strokes: List<List<InkPoint>>, height: Dp, enabled: Boolean, onSize: (IntSize) -> Unit, onDown: () -> Unit, onStroke: (List<InkPoint>) -> Unit) {
     var current by remember { mutableStateOf(listOf<InkPoint>()) }
     val down by rememberUpdatedState(onDown)
     val done by rememberUpdatedState(onStroke)
@@ -130,7 +163,7 @@ private fun InkPad(strokes: List<List<InkPoint>>, enabled: Boolean, onSize: (Int
     val line = colors.line
     val shape = RoundedCornerShape(14.dp)
     Box(
-        Modifier.fillMaxWidth().height(200.dp).clip(shape).background(if (enabled) colors.panel else colors.background).border(1.dp, line, shape)
+        Modifier.fillMaxWidth().height(height).clip(shape).background(if (enabled) colors.panel else colors.background).border(1.dp, line, shape)
             .testTag("ink").semantics { contentDescription = "손가락으로 쓰는 칸" }.onSizeChanged(onSize)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput

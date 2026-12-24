@@ -74,6 +74,9 @@ class AllScreensTest : AppScreens() {
         app.recognizer.data.value = InkData.Ready
         repeat(24) { save(101 + it, today, if (it % 2 == 0) Stage.REVIEW_3 else Stage.REVIEW_5_PLUS, lapses = if (it < 3) 4 else 0) }
         (31..60).forEach { save(it, today + 2 + it % 6) }
+        // 가나 쓰기 사진은 그림이 있는 단어로 찍는다.
+        val pictured = app.graph.book.words.filter { it.image != null && it.kana.length in 2..5 && it.id in 61..100 }
+        pictured.forEach { save(it.id, today, Stage.REVIEW_5_PLUS) }
         app.graph.store.saveMemo(41, "헷갈리면 예문을 떠올리기")
         listOf(1 to "식사하다", 102 to "아무 말").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = app.now.toEpochMilli())) }
         app.graph.store.saveRelearn(RelearnWord(1, 1, meaning = true, reading = false, fromDay = today))
@@ -94,11 +97,19 @@ class AllScreensTest : AppScreens() {
             QuestionType.MEANING_TYPING to "뜻 쓰기", QuestionType.KANA_BUILD to "가나 조립", QuestionType.KANA_WRITE to "가나 쓰기",
         )
         while (left.isNotEmpty()) {
-            studyAll { typeOf(it) in left }
+            studyAll { typeOf(it) in left && (typeOf(it) != QuestionType.KANA_WRITE || (it as StudyState.QuizStep).word.let { w -> w.image != null && w.kana.length > 1 }) }
             val type = checkNotNull(typeOf(state)) { "나오지 않은 유형: $left" }
             left -= type
             if (type == QuestionType.KANA_WRITE) writeOne()
             shown(names.getValue(type), false)
+            if (type == QuestionType.KANA_WRITE) {
+                val house = app.graph.book[90]!!
+                preview = (state as StudyState.QuizStep).copy(id = -1, quiz = WriteQuiz(house), notice = "うち도 맞아요. 이번에는 다른 읽기로 써 보세요")
+                rule.waitForIdle()
+                shown("가나 쓰기(다른 읽기를 썼을 때)", false)
+                preview = null
+                rule.waitForIdle()
+            }
             val now = state as StudyState.QuizStep
             when (type) {
                 QuestionType.MEANING_CHOICE -> {
@@ -152,6 +163,9 @@ class AllScreensTest : AppScreens() {
         rule.onNodeWithText("내가 쓴 답").performClick()
         rule.waitForIdle()
         shown("내가 쓴 답", false)
+        app.graph.store.unlistedAnswers().forEach { model!!.removeTyped(it, "") }
+        rule.waitForIdle()
+        shown("내가 쓴 답(비었을 때)", false)
         model!!.openWord(41)
         rule.waitForIdle()
         shown("단어와 메모", false)
@@ -219,7 +233,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(27, shots.size)
+        assertEquals(29, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 
