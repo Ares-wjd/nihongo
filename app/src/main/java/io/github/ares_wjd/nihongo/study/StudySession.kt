@@ -184,6 +184,13 @@ class StudySession internal constructor(
         current = (current as Question).copy(type = insteadOfListening(word))
     }
 
+    /** 가나 쓰기에서 원하는 글자가 끝내 나오지 않으면 이 문제만 가나 조립으로 바꾼다. 벌점은 없다. */
+    fun buildInsteadOfWriting() {
+        val question = current as? Question
+        check(question?.type == QuestionType.KANA_WRITE) { "가나 쓰기가 아님: $current" }
+        current = question?.copy(type = QuestionType.KANA_BUILD)
+    }
+
     private fun activeListening(): Pending {
         check((current as? Question)?.type == QuestionType.LISTENING_CHOICE) { "듣고 고르기가 아님: $current" }
         return checkNotNull(active)

@@ -145,17 +145,20 @@ private fun Settings(model: AppModel, context: Context) {
     val graph = model.graph
     val voice by graph.speaker.status.collectAsState()
     val update by graph.update.state.collectAsState()
+    val ink by graph.recognizer.data.collectAsState()
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, voice, update) {
+    val state = remember(changes, voice, ink, update) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), settings.slowVoice, voice, graph.update.installed, update)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), settings.slowVoice, voice, ink, graph.update.installed, update)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
         override fun chooseVoice(slow: Boolean) { graph.settings.slowVoice = slow; graph.speaker.setSlow(slow); changes++ }
         override fun testVoice() = graph.speaker.speak("こんにちは")
         override fun installVoice() = context.installVoice()
+        override fun downloadInk() = graph.recognizer.download()
+        override fun deleteInk() = graph.recognizer.delete()
         override fun openCredits() = model.openCredits()
         override fun checkUpdate() = model.checkUpdate()
         override fun download(release: Release) = model.download(release)

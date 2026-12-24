@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -23,14 +24,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.DpRect
+import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.RelearnWord
+import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
+import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.ui.app.Screen
 import io.github.ares_wjd.nihongo.ui.app.Tab
 import io.github.ares_wjd.nihongo.ui.study.StudyState
@@ -56,12 +62,14 @@ class AllScreensTest : AppScreens() {
         is ChoiceQuiz -> quiz.type
         is TypingQuiz -> QuestionType.MEANING_TYPING
         is BuildQuiz -> QuestionType.KANA_BUILD
+        is WriteQuiz -> QuestionType.KANA_WRITE
         null -> null
     }
 
     /** [shown]은 화면이 준비될 때마다 이름과 함께 부른다. 창이 떠 있으면 dialog가 true. */
     private fun visit(shown: (name: String, dialog: Boolean) -> Unit) {
-        repeat(24) { save(101 + it, today, lapses = if (it < 3) 4 else 0) }
+        app.recognizer.data.value = InkData.Ready
+        repeat(24) { save(101 + it, today, if (it % 2 == 0) Stage.REVIEW_3 else Stage.REVIEW_5_PLUS, lapses = if (it < 3) 4 else 0) }
         (31..60).forEach { save(it, today + 2 + it % 6) }
         app.graph.store.saveMemo(41, "헷갈리면 예문을 떠올리기")
         listOf(1 to "식사하다", 102 to "아무 말").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = app.now.toEpochMilli())) }
@@ -77,15 +85,16 @@ class AllScreensTest : AppScreens() {
         studyAll { it is StudyState.CardStep && it.word.id != 1 && it.word.image != null }
         shown("카드", false)
 
-        val left = mutableSetOf(QuestionType.MEANING_CHOICE, QuestionType.WORD_CHOICE, QuestionType.LISTENING_CHOICE, QuestionType.MEANING_TYPING, QuestionType.KANA_BUILD)
+        val left = mutableSetOf(QuestionType.MEANING_CHOICE, QuestionType.WORD_CHOICE, QuestionType.LISTENING_CHOICE, QuestionType.MEANING_TYPING, QuestionType.KANA_BUILD, QuestionType.KANA_WRITE)
         val names = mapOf(
             QuestionType.MEANING_CHOICE to "뜻 고르기", QuestionType.WORD_CHOICE to "일본어 고르기", QuestionType.LISTENING_CHOICE to "듣고 고르기",
-            QuestionType.MEANING_TYPING to "뜻 쓰기", QuestionType.KANA_BUILD to "가나 조립",
+            QuestionType.MEANING_TYPING to "뜻 쓰기", QuestionType.KANA_BUILD to "가나 조립", QuestionType.KANA_WRITE to "가나 쓰기",
         )
         while (left.isNotEmpty()) {
             studyAll { typeOf(it) in left }
             val type = checkNotNull(typeOf(state)) { "나오지 않은 유형: $left" }
             left -= type
+            if (type == QuestionType.KANA_WRITE) writeOne()
             shown(names.getValue(type), false)
             val now = state as StudyState.QuizStep
             when (type) {
@@ -156,6 +165,28 @@ class AllScreensTest : AppScreens() {
         shown("일본어 음성 안내", true)
     }
 
+    /** 첫 글자를 고르고 둘째 글자의 후보가 나온 모습. */
+    private fun writeOne() {
+        fun draw(vararg strokes: Pair<Offset, Offset>) {
+            for ((from, to) in strokes) rule.onNodeWithTag("ink").performScrollTo().performTouchInput {
+                swipe(Offset(width * from.x, height * from.y), Offset(width * to.x, height * to.y), 200)
+            }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.waitForIdle()
+        }
+        val kana = (state as StudyState.QuizStep).word.kana
+        if (kana.length > 1) {
+            app.recognizer.results = listOf(kana.take(1))
+            draw(Offset(0.4f, 0.2f) to Offset(0.6f, 0.8f))
+            rule.onAllNodes(hasText(kana.take(1)) and hasClickAction())[0].performClick()
+            rule.waitForIdle()
+        }
+        app.recognizer.results = listOf("い", "り", "こ")
+        draw(Offset(0.38f, 0.25f) to Offset(0.42f, 0.75f), Offset(0.6f, 0.3f) to Offset(0.64f, 0.6f))
+        rule.onNodeWithText("다시 쓸게요").assertExists()
+    }
+
     @Test
     fun `모든 화면을 밝음과 어두움으로 찍어 한 장으로 모은다`() {
         open()
@@ -173,7 +204,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(24, shots.size)
+        assertEquals(25, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 
@@ -284,7 +315,7 @@ class AllScreensTest : AppScreens() {
 
     private fun studyOnce(now: StudyState.QuizStep, correct: Boolean) = when (val quiz = now.quiz) {
         is ChoiceQuiz -> if (correct) study.choose(now, now.word) else study.dontKnow(now)
-        is BuildQuiz -> study.build(now, quiz.word.kana)
+        is BuildQuiz, is WriteQuiz -> study.build(now, quiz.word.kana)
         is TypingQuiz -> error("위에서 처리")
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
 import io.github.ares_wjd.nihongo.ui.common.Panel
@@ -42,7 +43,7 @@ import java.io.File
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val slowVoice: Boolean, val voice: VoiceStatus, val version: String, val update: UpdateState,
+    val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val version: String, val update: UpdateState,
 )
 
 interface SettingsActions {
@@ -50,6 +51,8 @@ interface SettingsActions {
     fun chooseVoice(slow: Boolean)
     fun testVoice()
     fun installVoice()
+    fun downloadInk()
+    fun deleteInk()
     fun openCredits()
     fun checkUpdate()
     fun download(release: Release)
@@ -74,6 +77,11 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
                 }
             }
         }
+        Section("가나 쓰기") {
+            Note("인식 자료를 받으면 손가락으로 가나를 쓰는 문제가 나와요. 받은 뒤에는 인터넷이 없어도 돼요.")
+            InkButton(state.ink, actions)
+            Note("쓴 글씨는 저장하거나 보내지 않아요. 인식에 쓰는 구글 ML Kit는 기기 정보와 사용 통계를 구글에 보내요.")
+        }
         Section("앱 업데이트") {
             Note("지금 버전 ${state.version}")
             Update(state.update, actions)
@@ -95,6 +103,21 @@ private fun Note(text: String) = Text(text, color = colors.subText, fontSize = 1
 private fun <T> Choices(options: List<T>, chosen: T, name: (T) -> String, onChoose: (T) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
     options.forEachIndexed { i, option ->
         SegmentedButton(chosen == option, { onChoose(option) }, SegmentedButtonDefaults.itemShape(i, options.size), Modifier.heightIn(min = 48.dp)) { Text(name(option), fontSize = 16.sp) }
+    }
+}
+
+@Composable
+private fun InkButton(state: InkData, actions: SettingsActions) = when (state) {
+    InkData.Checking -> Note("확인하는 중이에요.")
+    InkData.Missing -> SubButton("손글씨 인식 자료 받기 (약 15MB)", actions::downloadInk)
+    InkData.Downloading -> Note("받는 중이에요. 다른 화면으로 가도 계속 받아요.")
+    InkData.Ready -> {
+        Note("받았어요.")
+        SubButton("인식 자료 지우기", actions::deleteInk)
+    }
+    is InkData.Failed -> {
+        Note(if (state.offline) "인터넷에 연결되어 있지 않아요." else "받지 못했어요.")
+        SubButton("다시 받기 (약 15MB)", actions::downloadInk)
     }
 }
 

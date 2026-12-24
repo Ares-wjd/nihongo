@@ -28,6 +28,7 @@ import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WordState
+import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.ui.app.AppModel
 import io.github.ares_wjd.nihongo.ui.app.AppScreen
 import io.github.ares_wjd.nihongo.ui.app.Screen
@@ -104,7 +105,7 @@ abstract class AppScreens {
                 is StudyState.QuizStep -> if (now.word.id in wrong && missed.add(now.word.id)) study.dontKnow(now) else when (val quiz = now.quiz) {
                     is ChoiceQuiz -> study.choose(now, quiz.word)
                     is TypingQuiz -> study.type(now, quiz.word.meanings.first())
-                    is BuildQuiz -> study.build(now, quiz.word.kana)
+                    is BuildQuiz, is WriteQuiz -> study.build(now, quiz.word.kana)
                 }
                 else -> rule.waitForIdle()
             }

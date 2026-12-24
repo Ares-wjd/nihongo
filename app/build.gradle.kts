@@ -28,6 +28,9 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
 
+        // 휴대폰용만 넣는다. 손글씨 인식 라이브러리가 커서 에뮬레이터용(x86)까지 넣으면 두 배가 된다.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -116,6 +119,7 @@ tasks.withType<Test>().configureEach {
 dependencies {
     implementation(project(":words"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.mlkit.digital.ink)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
