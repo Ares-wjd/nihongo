@@ -4,7 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 WORDS=words/data/words.json
-git fetch --quiet --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+# CI처럼 얕게 받은 저장소에서만 얕게 받는다. 온전한 저장소에서 --depth를 쓰면 기록이 잘려 푸시가 막힌다.
+DEPTH=()
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then DEPTH=(--depth=1); fi
+git fetch --quiet "${DEPTH[@]}" origin '+refs/tags/v*:refs/tags/v*'
 # 태그 푸시로 배포할 때는 지금 커밋의 태그를 뺀다.
 TAG=$(git tag --list 'v*' --sort=-v:refname --no-contains HEAD | head -n 1)
 
