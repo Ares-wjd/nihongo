@@ -51,7 +51,7 @@ private fun Section(title: String, content: @Composable () -> Unit) = Column(Mod
 /** 이름, 막대, 값. 값을 늘 글로 적어 막대만으로 읽지 않게 한다. */
 @Composable
 private fun Bar(name: String, value: Int, most: Int, label: String) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(name, Modifier.widthIn(min = 76.dp), color = colors.subText, fontSize = 14.sp)
+    Text(name, Modifier.widthIn(min = 92.dp), color = colors.subText, fontSize = 14.sp)
     Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
         if (value > 0) Box(Modifier.fillMaxWidth(value.toFloat() / most).height(12.dp).background(colors.main, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
     }
@@ -64,8 +64,8 @@ fun shortDate(day: Long): String = LocalDate.ofEpochDay(day).let { "${it.monthVa
 private fun stageName(stage: Stage) = when (stage) {
     Stage.FIRST_DAY -> "첫날"
     Stage.REVIEW_1 -> "첫 복습"
-    Stage.REVIEW_2 -> "두 번째"
-    Stage.REVIEW_3 -> "세 번째"
-    Stage.REVIEW_4 -> "네 번째"
-    Stage.REVIEW_5_PLUS -> "다섯 번째~"
+    Stage.REVIEW_2 -> "두 번째 복습"
+    Stage.REVIEW_3 -> "세 번째 복습"
+    Stage.REVIEW_4 -> "네 번째 복습"
+    Stage.REVIEW_5_PLUS -> "다섯 번째부터"
 }
