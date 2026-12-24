@@ -26,6 +26,12 @@ interface StudyStore {
     fun addAnswer(answer: AnswerLog)
     fun hasAnswer(wordId: Int, day: Long, source: AnswerSource): Boolean
 
+    fun day(day: Long): DayRecord?
+    fun saveDay(record: DayRecord)
+
+    /** [day]보다 앞서 공부한 날. 가까운 날부터 [count]개까지. */
+    fun daysBefore(day: Long, count: Int): List<DayRecord>
+
     /** 기록한 순서대로. */
     fun answers(days: LongRange, source: AnswerSource): List<AnswerLog>
 }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "73547fee46da8b7cc49744ecf19d6a79",
+    "identityHash": "8c8396bff3624d85a3688c58fa85bc7a",
     "entities": [
       {
         "tableName": "word_state",
@@ -176,6 +176,36 @@
         ]
       },
       {
+        "tableName": "study_day",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` INTEGER NOT NULL, `scheduledReviews` INTEGER NOT NULL, `reviewLimit` INTEGER NOT NULL, PRIMARY KEY(`day`))",
+        "fields": [
+          {
+            "fieldPath": "day",
+            "columnName": "day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduledReviews",
+            "columnName": "scheduledReviews",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reviewLimit",
+            "columnName": "reviewLimit",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "day"
+          ]
+        }
+      },
+      {
         "tableName": "record_info",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`edition` TEXT NOT NULL, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -202,7 +232,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '73547fee46da8b7cc49744ecf19d6a79')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8c8396bff3624d85a3688c58fa85bc7a')"
     ]
   }
 }

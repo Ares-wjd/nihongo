@@ -10,13 +10,14 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import io.github.ares_wjd.nihongo.study.AnswerLog
 import io.github.ares_wjd.nihongo.study.AnswerSource
+import io.github.ares_wjd.nihongo.study.DayRecord
 import io.github.ares_wjd.nihongo.study.RecordInfo
 import io.github.ares_wjd.nihongo.study.StudyStore
 import io.github.ares_wjd.nihongo.study.WordState
 import io.github.ares_wjd.nihongo.words.Edition
 
 /** 학습 기록 DB. 구조를 바꿀 때는 버전을 올리고 마이그레이션을 쓴다. 기록을 지우는 방식은 쓰지 않는다. */
-@Database(entities = [WordState::class, AnswerLog::class, RecordInfo::class], version = 1)
+@Database(entities = [WordState::class, AnswerLog::class, DayRecord::class, RecordInfo::class], version = 1)
 abstract class StudyDatabase : RoomDatabase() {
     abstract fun dao(): StudyDao
 
@@ -58,6 +59,15 @@ interface StudyDao {
     @Query("SELECT * FROM answer_log WHERE studyDay BETWEEN :from AND :to AND source = :source ORDER BY id")
     fun answers(from: Long, to: Long, source: AnswerSource): List<AnswerLog>
 
+    @Query("SELECT * FROM study_day WHERE day = :day")
+    fun day(day: Long): DayRecord?
+
+    @Insert
+    fun saveDay(record: DayRecord)
+
+    @Query("SELECT * FROM study_day WHERE day < :day ORDER BY day DESC LIMIT :count")
+    fun daysBefore(day: Long, count: Int): List<DayRecord>
+
     @Query("SELECT edition FROM record_info WHERE id = 1")
     fun edition(): Edition?
 
@@ -70,6 +80,9 @@ interface StudyDao {
 
     @Query("DELETE FROM answer_log WHERE (SELECT edition FROM record_info WHERE id = 1) = 'TRIAL'")
     fun deleteTrialAnswers()
+
+    @Query("DELETE FROM study_day WHERE (SELECT edition FROM record_info WHERE id = 1) = 'TRIAL'")
+    fun deleteTrialDays()
 }
 
 class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
@@ -82,6 +95,7 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
         if (recorded == Edition.TRIAL && edition == Edition.RELEASE) {
             dao.deleteTrialStates()
             dao.deleteTrialAnswers()
+            dao.deleteTrialDays()
         }
         if (recorded != Edition.RELEASE) dao.saveInfo(RecordInfo(edition))
     }
@@ -94,5 +108,8 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
     override fun dueCounts(days: LongRange) = dao.dueCounts(days.first, days.last).associate { it.day to it.count }
     override fun addAnswer(answer: AnswerLog) = dao.addAnswer(answer)
     override fun hasAnswer(wordId: Int, day: Long, source: AnswerSource) = dao.hasAnswer(wordId, day, source)
+    override fun day(day: Long) = dao.day(day)
+    override fun saveDay(record: DayRecord) = dao.saveDay(record)
+    override fun daysBefore(day: Long, count: Int) = dao.daysBefore(day, count)
     override fun answers(days: LongRange, source: AnswerSource) = dao.answers(days.first, days.last, source)
 }

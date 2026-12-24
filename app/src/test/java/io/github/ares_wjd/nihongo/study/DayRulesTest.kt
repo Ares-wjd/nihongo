@@ -30,6 +30,17 @@ class DayRulesTest {
     }
 
     @Test
+    fun `복습이 하루 몫을 넘는 날이 7일 이어지면 그날부터 최소 1개`() {
+        val rules = DayRules(config, 10)
+        fun days(vararg scheduled: Int) = scheduled.mapIndexed { i, n -> DayRecord(DAY0 - i, n, 60) }
+        assertEquals(1, rules.minNewWords(days(61).first(), days(61, 70, 80, 90, 61, 99)))
+        assertEquals(3, rules.minNewWords(days(61).first(), days(61, 70, 80, 90, 61)))     // 아직 6일째
+        assertEquals(3, rules.minNewWords(days(60).first(), days(61, 70, 80, 90, 61, 99))) // 오늘 넘지 않음
+        assertEquals(3, rules.minNewWords(days(61).first(), days(61, 70, 60, 90, 61, 99))) // 사이에 넘지 않은 날
+        assertEquals(1, rules.newWordQuota(60, start, 1))
+    }
+
+    @Test
     fun `평균 시간은 표본이 모이기 전에는 시작값, 이후 실제 평균`() {
         fun log(stage: Stage, first: Boolean, ms: Long, card: Long = 0) = AnswerLog(
             answeredAtMillis = 0, studyDay = DAY0, wordId = 1, type = QuestionType.MEANING_CHOICE, stage = stage,
