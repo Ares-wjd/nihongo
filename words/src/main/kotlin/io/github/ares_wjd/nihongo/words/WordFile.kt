@@ -38,11 +38,17 @@ data class Word(
     val kana: String,
     /** 인정 뜻. 첫째가 화면에 보일 뜻. */
     val meanings: List<String>,
+    /** 뜻 쓰기에서 함께 정답으로 치는 비슷한말. 일본어로 옮겨도 이 단어가 되는 말만. */
+    val synonyms: List<String> = emptyList(),
     val pos: PartOfSpeech,
     val topic: String,
     /** 0~6. 클수록 먼저 배운다. */
     val importance: Int,
     val example: Example? = null,
+    /** 카드에 보여 줄 다른 읽기 한 줄 */
+    val readingNote: String? = null,
+    /** 인사말처럼 활용하지 않는 단어의 존댓말(ありがとうございます). 동사와 형용사는 코드로 만든다. */
+    val polite: WordForm? = null,
     /** 뜻까지 같은 한국어 한자어 */
     val cognate: String? = null,
     /** 그림 파일 이름 */
@@ -50,6 +56,9 @@ data class Word(
     /** 뺀 단어. 번호는 남기고 다시 내지 않는다. */
     val hidden: Boolean = false,
 ) {
+    /** 뜻 쓰기에서 정답인 말. */
+    val accepted: List<String> get() = meanings + synonyms
+
     /** 새 단어로 낼 수 있는지. */
     val isReady: Boolean get() = !hidden && order != null && meanings.isNotEmpty() && example != null
 }
@@ -86,6 +95,11 @@ object WordJson {
 
     fun readWords(text: String): WordFile = json.decodeFromString(text)
     fun readGroups(text: String): List<ConfusableGroup> = json.decodeFromString<GroupFile>(text).groups
+
+    fun readForms(text: String): List<WordForms> = json.decodeFromString<FormFile>(text).forms
+
+    fun write(forms: List<WordForms>): String =
+        forms.joinToString(separator = ",\n", prefix = "{\"forms\":[\n", postfix = "\n]}\n") { json.encodeToString(it) }
 
     /** 고친 단어만 변경 내역에 보이도록 한 줄에 단어 하나씩 쓴다. */
     fun write(file: WordFile): String = file.words.joinToString(

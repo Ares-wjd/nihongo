@@ -13,11 +13,12 @@ import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.DayRecord
 import io.github.ares_wjd.nihongo.study.RecordInfo
 import io.github.ares_wjd.nihongo.study.StudyStore
+import io.github.ares_wjd.nihongo.study.UnlistedAnswer
 import io.github.ares_wjd.nihongo.study.WordState
 import io.github.ares_wjd.nihongo.words.Edition
 
 /** 학습 기록 DB. 구조를 바꿀 때는 버전을 올리고 마이그레이션을 쓴다. 기록을 지우는 방식은 쓰지 않는다. */
-@Database(entities = [WordState::class, AnswerLog::class, DayRecord::class, RecordInfo::class], version = 1)
+@Database(entities = [WordState::class, AnswerLog::class, DayRecord::class, UnlistedAnswer::class, RecordInfo::class], version = 1)
 abstract class StudyDatabase : RoomDatabase() {
     abstract fun dao(): StudyDao
 
@@ -68,6 +69,12 @@ interface StudyDao {
     @Query("SELECT * FROM study_day WHERE day < :day ORDER BY day DESC LIMIT :count")
     fun daysBefore(day: Long, count: Int): List<DayRecord>
 
+    @Insert
+    fun addUnlisted(answer: UnlistedAnswer)
+
+    @Query("SELECT * FROM unlisted_answer ORDER BY id DESC")
+    fun unlistedAnswers(): List<UnlistedAnswer>
+
     @Query("SELECT edition FROM record_info WHERE id = 1")
     fun edition(): Edition?
 
@@ -83,6 +90,9 @@ interface StudyDao {
 
     @Query("DELETE FROM study_day WHERE (SELECT edition FROM record_info WHERE id = 1) = 'TRIAL'")
     fun deleteTrialDays()
+
+    @Query("DELETE FROM unlisted_answer WHERE (SELECT edition FROM record_info WHERE id = 1) = 'TRIAL'")
+    fun deleteTrialUnlisted()
 }
 
 class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
@@ -96,6 +106,7 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
             dao.deleteTrialStates()
             dao.deleteTrialAnswers()
             dao.deleteTrialDays()
+            dao.deleteTrialUnlisted()
         }
         if (recorded != Edition.RELEASE) dao.saveInfo(RecordInfo(edition))
     }
@@ -111,5 +122,7 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
     override fun day(day: Long) = dao.day(day)
     override fun saveDay(record: DayRecord) = dao.saveDay(record)
     override fun daysBefore(day: Long, count: Int) = dao.daysBefore(day, count)
+    override fun addUnlisted(answer: UnlistedAnswer) = dao.addUnlisted(answer)
+    override fun unlistedAnswers() = dao.unlistedAnswers()
     override fun answers(days: LongRange, source: AnswerSource) = dao.answers(days.first, days.last, source)
 }

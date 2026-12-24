@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "8c8396bff3624d85a3688c58fa85bc7a",
+    "identityHash": "be9a467903cadc17c733c9a7ccb5983f",
     "entities": [
       {
         "tableName": "word_state",
@@ -77,7 +77,7 @@
       },
       {
         "tableName": "answer_log",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `answeredAtMillis` INTEGER NOT NULL, `studyDay` INTEGER NOT NULL, `wordId` INTEGER NOT NULL, `type` TEXT NOT NULL, `stage` TEXT NOT NULL, `correct` INTEGER NOT NULL, `durationMillis` INTEGER NOT NULL, `cardMillis` INTEGER NOT NULL, `source` TEXT NOT NULL, `firstOfDay` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `answeredAtMillis` INTEGER NOT NULL, `studyDay` INTEGER NOT NULL, `wordId` INTEGER NOT NULL, `type` TEXT NOT NULL, `stage` TEXT NOT NULL, `rating` TEXT NOT NULL, `durationMillis` INTEGER NOT NULL, `cardMillis` INTEGER NOT NULL, `source` TEXT NOT NULL, `firstOfDay` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -116,9 +116,9 @@
             "notNull": true
           },
           {
-            "fieldPath": "correct",
-            "columnName": "correct",
-            "affinity": "INTEGER",
+            "fieldPath": "rating",
+            "columnName": "rating",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -206,6 +206,42 @@
         }
       },
       {
+        "tableName": "unlisted_answer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `wordId` INTEGER NOT NULL, `text` TEXT NOT NULL, `answeredAtMillis` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordId",
+            "columnName": "wordId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "answeredAtMillis",
+            "columnName": "answeredAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
         "tableName": "record_info",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`edition` TEXT NOT NULL, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -232,7 +268,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8c8396bff3624d85a3688c58fa85bc7a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'be9a467903cadc17c733c9a7ccb5983f')"
     ]
   }
 }

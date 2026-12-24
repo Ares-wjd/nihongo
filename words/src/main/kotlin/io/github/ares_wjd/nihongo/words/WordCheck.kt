@@ -30,10 +30,20 @@ object WordCheck {
         if (previous?.edition == Edition.RELEASE) addAll(changesFrom(previous, file))
     }
 
+    /** 저장된 다른 형태가 지금 단어 파일로 만든 것과 같은지. */
+    fun checkForms(file: WordFile, forms: List<WordForms>): List<String> =
+        if (forms == FormBuilder.build(file.words)) emptyList()
+        else listOf("다른 형태 자료가 단어 파일과 맞지 않음. ./gradlew :words:buildForms 를 실행할 것")
+
     private fun problemsOf(word: Word): List<String> = buildList {
         if (word.word.isBlank()) add("표기가 없음")
         if (word.kana.isBlank()) add("가나가 없음") else if (!KANA.matches(word.kana)) add("가나 칸에 다른 글자가 있음(${word.kana})")
         if (word.meanings.isEmpty() || word.meanings.any { it.isBlank() }) add("뜻이 없음")
+        val accepted = word.accepted.map(MeaningText::normalize)
+        if (accepted.any { it.isEmpty() }) add("비교할 글자가 없는 뜻이 있음")
+        val meanings = word.meanings.map(MeaningText::normalize)
+        word.synonyms.filter { MeaningText.normalize(it) in meanings }.forEach { add("비슷한말이 인정 뜻과 같음($it)") }
+        word.polite?.let { if (!KANA.matches(it.kana) || it.ko.isEmpty()) add("존댓말 형태가 잘못됨") }
         if (word.topic !in TOPICS) add("모르는 주제(${word.topic})")
         if (word.importance !in IMPORTANCE) add("중요도가 0~6이 아님(${word.importance})")
 

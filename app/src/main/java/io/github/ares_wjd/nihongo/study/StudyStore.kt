@@ -32,6 +32,11 @@ interface StudyStore {
     /** [day]보다 앞서 공부한 날. 가까운 날부터 [count]개까지. */
     fun daysBefore(day: Long, count: Int): List<DayRecord>
 
+    fun addUnlisted(answer: UnlistedAnswer)
+
+    /** 최근 것부터. */
+    fun unlistedAnswers(): List<UnlistedAnswer>
+
     /** 기록한 순서대로. */
     fun answers(days: LongRange, source: AnswerSource): List<AnswerLog>
 }

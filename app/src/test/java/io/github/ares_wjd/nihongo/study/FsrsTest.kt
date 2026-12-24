@@ -32,6 +32,26 @@ class FsrsTest {
     }
 
     @Test
+    fun `어려움도 py-fsrs와 같다`() {
+        var m = fsrs.first(Rating.GOOD)
+        val steps = listOf(
+            Step(1, Rating.HARD, 5.3188, 4.7529, 5),
+            Step(4, Rating.HARD, 11.9232, 6.5019, 12),
+            Step(8, Rating.GOOD, 26.1166, 6.4907, 26),
+            Step(26, Rating.HARD, 48.2039, 7.6556, 48),
+            Step(40, Rating.AGAIN, 2.7004, 9.2146, 3),
+            Step(1, Rating.HARD, 3.3047, 9.4639, 3),
+            Step(2, Rating.GOOD, 4.8390, 9.4496, 5),
+        )
+        for (s in steps) {
+            m = fsrs.next(m, s.elapsed, s.rating)
+            check(m, s.stability, s.difficulty)
+            assertEquals(s.interval, fsrs.intervalDays(m.stability))
+        }
+        check(fsrs.first(Rating.HARD), 1.2931, 5.1122)
+    }
+
+    @Test
     fun `이미 알아요는 Easy 값`() {
         val m = fsrs.first(Rating.EASY)
         check(m, 8.2956, 1.0)

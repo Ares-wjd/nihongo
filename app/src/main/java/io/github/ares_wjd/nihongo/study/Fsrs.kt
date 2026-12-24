@@ -5,7 +5,22 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-enum class Rating(val value: Int) { AGAIN(1), GOOD(3), EASY(4) }
+enum class Rating(val value: Int) {
+    AGAIN(1),
+
+    /** 뜻 쓰기를 말투나 오타가 아닌 이유로 두 번째에 맞힘. 맞힌 것으로 센다. */
+    HARD(2),
+    GOOD(3),
+
+    /** "이미 알아요"를 통과함 */
+    EASY(4);
+
+    val isCorrect: Boolean get() = this != AGAIN
+
+    companion object {
+        fun of(correct: Boolean) = if (correct) GOOD else AGAIN
+    }
+}
 
 data class Memory(val stability: Double, val difficulty: Double)
 
@@ -51,9 +66,10 @@ class Fsrs(
     }
 
     private fun recallStability(m: Memory, r: Double, rating: Rating): Double {
+        val hardPenalty = if (rating == Rating.HARD) w[15] else 1.0
         val easyBonus = if (rating == Rating.EASY) w[16] else 1.0
         return m.stability * (1 + exp(w[8]) * (11 - m.difficulty) * m.stability.pow(-w[9]) *
-            (exp((1 - r) * w[10]) - 1) * easyBonus)
+            (exp((1 - r) * w[10]) - 1) * hardPenalty * easyBonus)
     }
 
     private fun forgetStability(m: Memory, r: Double): Double = min(

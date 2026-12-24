@@ -37,6 +37,9 @@ enum class AnswerResult {
     /** 정답을 보여 준다. 나중에 다시 나온다. */
     WRONG_RETRY,
 
+    /** "이미 알아요" 확인에서 틀리거나 어렵게 맞혔다. 틀렸으면 정답을 보여 주고, 보통 새 단어로 배운다. */
+    LEARN_AS_NEW,
+
     /** 오늘 너무 많이 틀렸다. 카드만 보여 주고 오늘은 끝낸다. */
     WRONG_FINISHED,
 }
@@ -100,15 +103,20 @@ class StudySession internal constructor(
         current = Question(card.wordId, KNOWN_CHECKS.first(), Stage.FIRST_DAY, AnswerSource.KNOWN_CHECK)
     }
 
-    fun answer(correct: Boolean, durationMillis: Long, at: Instant): AnswerResult {
+    /** 고르기와 조립의 답. */
+    fun answer(correct: Boolean, durationMillis: Long, at: Instant): AnswerResult = answer(Rating.of(correct), durationMillis, at)
+
+    /** 뜻 쓰기는 [MeaningTyping]이 준 점수로 답한다. */
+    fun answer(rating: Rating, durationMillis: Long, at: Instant): AnswerResult {
+        require(rating != Rating.EASY) { "EASY는 이미 알아요에서만 쓴다" }
         val question = current as? Question ?: error("문제가 아님: $current")
-        if (question.source == AnswerSource.KNOWN_CHECK) return answerKnownCheck(question, correct, durationMillis, at)
+        if (question.source == AnswerSource.KNOWN_CHECK) return answerKnownCheck(question, rating, durationMillis, at)
 
         val word = checkNotNull(active)
-        engine.record(question, correct, durationMillis, word.cardMillis, day, at)
+        engine.record(question, rating, durationMillis, word.cardMillis, day, at)
         finishItem(question)
 
-        if (correct) {
+        if (rating.isCorrect) {
             val step = word.step + 1
             if (word.stage == Stage.FIRST_DAY && step < config.firstDayGaps.size) {
                 pending += word.copy(step = step, readyAt = position + config.firstDayGaps[step], retryAfter = null, cardMillis = 0)
@@ -121,14 +129,14 @@ class StudySession internal constructor(
         return AnswerResult.WRONG_RETRY
     }
 
-    private fun answerKnownCheck(question: Question, correct: Boolean, durationMillis: Long, at: Instant): AnswerResult {
-        engine.record(question, correct, durationMillis, knownCardMillis, day, at)
+    private fun answerKnownCheck(question: Question, rating: Rating, durationMillis: Long, at: Instant): AnswerResult {
+        engine.record(question, rating, durationMillis, knownCardMillis, day, at)
         knownCardMillis = 0
-        if (!correct) {
-            // 정답을 보여 준 것이 카드를 대신하고, 이후는 보통 새 단어와 같다.
+        if (rating != Rating.GOOD) {
+            // 앞서 본 카드(틀렸으면 정답까지)가 새 단어의 카드를 대신하고, 이후는 보통 새 단어와 같다.
             finishItem(question)
             pending += Pending(question.wordId, Stage.FIRST_DAY, 0, 0, position + config.firstDayGaps[0])
-            return AnswerResult.WRONG_RETRY
+            return AnswerResult.LEARN_AS_NEW
         }
         val nextCheck = KNOWN_CHECKS.getOrNull(KNOWN_CHECKS.indexOf(question.type) + 1)
         if (nextCheck != null) {

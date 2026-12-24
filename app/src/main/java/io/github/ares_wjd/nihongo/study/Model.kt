@@ -57,11 +57,22 @@ data class AnswerLog(
     val wordId: Int,
     val type: QuestionType,
     val stage: Stage,
-    val correct: Boolean,
+    val rating: Rating,
     val durationMillis: Long,
     /** 이 답 바로 앞에 단어 카드를 본 시간. 새 단어 하나에 드는 시간을 재는 데 쓴다. */
     val cardMillis: Long,
     val source: AnswerSource,
     /** 그날 그 단어의 첫 답인지(source별로 따로 셈). */
     val firstOfDay: Boolean,
+) {
+    val correct: Boolean get() = rating.isCorrect
+}
+
+/** 뜻 쓰기에서 목록에 없던 답. 단어장에서 모아 보고, 비슷한말을 더할 때 참고한다. */
+@Entity(tableName = "unlisted_answer")
+data class UnlistedAnswer(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val wordId: Int,
+    val text: String,
+    val answeredAtMillis: Long,
 )

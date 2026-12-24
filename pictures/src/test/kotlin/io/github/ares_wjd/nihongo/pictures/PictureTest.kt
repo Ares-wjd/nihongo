@@ -99,7 +99,7 @@ class PictureTest {
     @Test
     fun `단어와 그림의 짝`() {
         fun word(id: Int, kana: String, image: String?) = Word(
-            id, id, "語$id", kana, listOf("뜻$id"), PartOfSpeech.NOUN, "생활", 3, Example("語", "뜻", 0, 1, ExampleSource.Own), image = image,
+            id, id, "語$id", kana, listOf("뜻$id"), pos = PartOfSpeech.NOUN, topic = "생활", importance = 3, example = Example("語", "뜻", 0, 1, ExampleSource.Own), image = image,
         )
         val words = listOf(word(1, "はし", "pic_hashi"), word(2, "はし", "pic_hashi_2"), word(3, "いぬ", null))
         val names = listOf("pic_hashi", "pic_hashi_2")

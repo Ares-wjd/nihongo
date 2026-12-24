@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.study
 
+import io.github.ares_wjd.nihongo.words.MeaningJudge
 import java.time.Instant
 import kotlin.random.Random
 
@@ -107,27 +108,35 @@ class StudyEngine(
     fun answerPractice(wordId: Int, type: QuestionType, correct: Boolean, durationMillis: Long, day: Long, at: Instant) =
         store.transaction {
             val state = checkNotNull(store.state(wordId)) { "배우지 않은 단어: $wordId" }
-            log(Question(wordId, type, state.stage, AnswerSource.PRACTICE), correct, durationMillis, 0, day, at)
+            log(Question(wordId, type, state.stage, AnswerSource.PRACTICE), Rating.of(correct), durationMillis, 0, day, at)
             if (!correct) store.saveState(scheduler.pullToTomorrow(state, day))
         }
 
+    /** 뜻 쓰기 문제를 시작한다. 목록에 없던 답은 쓸 때마다 저장된다. */
+    fun meaningTyping(judge: MeaningJudge, wordId: Int, clock: () -> Instant): MeaningTyping {
+        val learned = store.startedWordIds().toSet()
+        return MeaningTyping(judge, wordId, learned::contains) { text ->
+            store.addUnlisted(UnlistedAnswer(wordId = wordId, text = text, answeredAtMillis = clock().toEpochMilli()))
+        }
+    }
+
     /** 답을 기록하고, 그날 첫 답이면 다음 복습일을 정한다. */
-    internal fun record(q: Question, correct: Boolean, durationMillis: Long, cardMillis: Long, day: Long, at: Instant) =
+    internal fun record(q: Question, rating: Rating, durationMillis: Long, cardMillis: Long, day: Long, at: Instant) =
         store.transaction {
             if (q.source == AnswerSource.STUDY && store.day(day) == null) {
                 // 아직 오늘 복습을 하나도 하지 않았으므로 지금 예정된 수가 하루 시작 때의 수다.
                 val scheduled = store.dueUntil(day).count { it.wordId in catalog }
                 store.saveDay(DayRecord(day, scheduled, rules.reviewBatch))
             }
-            val first = log(q, correct, durationMillis, cardMillis, day, at)
+            val first = log(q, rating, durationMillis, cardMillis, day, at)
             if (first && q.source == AnswerSource.STUDY) {
                 val state = store.state(q.wordId)
                 store.saveState(
                     if (state == null) {
-                        scheduler.start(q.wordId, correct, day)
+                        scheduler.start(q.wordId, rating, day)
                     } else {
                         val counts by lazy { store.dueCounts(day + 1..day + config.maxIntervalDays) }
-                        scheduler.review(state, correct, day) { counts[it] ?: 0 }
+                        scheduler.review(state, rating, day) { counts[it] ?: 0 }
                     },
                 )
             }
@@ -144,7 +153,7 @@ class StudyEngine(
 
     private fun isDone(plan: DayPlan) = plan.reviews.isEmpty() && plan.newWords.isEmpty() && unfinished(plan.day).isEmpty()
 
-    private fun log(q: Question, correct: Boolean, durationMillis: Long, cardMillis: Long, day: Long, at: Instant): Boolean {
+    private fun log(q: Question, rating: Rating, durationMillis: Long, cardMillis: Long, day: Long, at: Instant): Boolean {
         val first = !store.hasAnswer(q.wordId, day, q.source)
         store.addAnswer(
             AnswerLog(
@@ -153,7 +162,7 @@ class StudyEngine(
                 wordId = q.wordId,
                 type = q.type,
                 stage = q.stage,
-                correct = correct,
+                rating = rating,
                 durationMillis = durationMillis,
                 cardMillis = cardMillis,
                 source = q.source,
