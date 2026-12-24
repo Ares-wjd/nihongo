@@ -169,6 +169,9 @@ class AllScreensTest : AppScreens() {
             dark = false
             rule.waitForIdle()
             shots += Triple(name, light, night)
+            val number = "%02d".format(shots.size)
+            light.save(File("build/screens/all/$number-light.png"))
+            night.save(File("build/screens/all/$number-dark.png"))
         }
         assertEquals(24, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))

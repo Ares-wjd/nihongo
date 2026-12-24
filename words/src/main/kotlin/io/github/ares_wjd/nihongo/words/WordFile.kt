@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** 시험판은 임시 번호, 정식판(v0.3.0부터)은 바뀌지 않는 번호를 쓴다. */
+/** 시험판은 임시 번호, 정식판(v1.0.0부터)은 바뀌지 않는 번호를 쓴다. */
 @Serializable
 enum class Edition {
     @SerialName("trial") TRIAL,

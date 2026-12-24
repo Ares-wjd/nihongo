@@ -81,7 +81,8 @@ fun WordsScreen(list: WordList?, model: AppModel) {
             else -> LazyColumn(
                 Modifier.fillMaxSize(), rememberSaveable(list.tab, list.topic, list.query, saver = LazyListState.Saver) { LazyListState() }, contentPadding = PaddingValues(bottom = 16.dp),
             ) {
-                if (list.rows.isEmpty()) item { Empty(if (tab == WordTab.WRONG && query.isEmpty()) "여러 번 틀린 단어가 여기에 모여요" else "찾는 단어가 없어요") }
+                if (tab == WordTab.WRONG && list.rows.isNotEmpty()) item { WrongNoteGuide() }
+                if (list.rows.isEmpty()) item { Empty(if (tab == WordTab.WRONG && query.isEmpty()) "복습에서 네 번 틀린 단어가 여기에 모여요" else "찾는 단어가 없어요") }
                 items(list.rows, key = { it.id }) { row -> Row(row) { model.openWord(row.id) } }
             }
         }
@@ -90,6 +91,10 @@ fun WordsScreen(list: WordList?, model: AppModel) {
 
 @Composable
 private fun Empty(text: String) = Text(text, Modifier.fillMaxWidth().padding(32.dp), color = colors.subText, fontSize = 16.sp, textAlign = TextAlign.Center)
+
+@Composable
+private fun WrongNoteGuide() =
+    Text("복습에서 네 번 이상 틀린 단어예요. 누르면 메모를 적을 수 있어요.", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = colors.subText, fontSize = 15.sp)
 
 @Composable
 private fun Topics(chosen: String?, onChoose: (String?) -> Unit) = Row(

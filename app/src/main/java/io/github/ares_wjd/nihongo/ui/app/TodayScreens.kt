@@ -46,7 +46,6 @@ fun TodayScreen(data: TodayData, onStudy: (StudyKind) -> Unit, onPractice: () ->
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Panel {
             if (data.today.done) DoneToday(data.today, onStudy) else LeftToday(data.today, onStudy)
-            ListeningLeft(data.today, onStudy)
         }
         Week(data.week)
         SubButton("자유 연습", onPractice)
@@ -62,6 +61,7 @@ private fun LeftToday(today: Today, onStudy: (StudyKind) -> Unit) {
         Count("예상 시간", "${today.minutes}분", Modifier.weight(1f).alignByBaseline())
     }
     MainButton(if (today.inProgress) "이어서 하기" else "시작", { onStudy(StudyKind.TODAY) })
+    ListeningLeft(today, onStudy)
 }
 
 @Composable
@@ -73,6 +73,7 @@ private fun Count(name: String, value: String, modifier: Modifier = Modifier) = 
 @Composable
 private fun DoneToday(today: Today, onStudy: (StudyKind) -> Unit) {
     Text("오늘 완료", Modifier.padding(vertical = 4.dp), color = colors.right, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    ListeningLeft(today, onStudy)
     MoreToday(today, onStudy)
 }
 

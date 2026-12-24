@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
@@ -19,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.data.Release
@@ -60,7 +63,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
             Choices(state.goals, state.goal, { "${it}분" }, actions::chooseGoal)
             Note(if (state.goalWaiting) "내일부터 ${state.goal}분으로 바뀌어요." else "바꾸면 다음 날부터 적용돼요.")
         }
-        Section("소리") {
+        Section("소리 속도") {
             Choices(listOf(true, false), state.slowVoice, { if (it) "느리게" else "보통" }, actions::chooseVoice)
             when (state.voice) {
                 VoiceStatus.READY -> SubButton("소리 확인", actions::testVoice)
@@ -125,8 +128,8 @@ fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
         item {
             Section("예문") {
                 Note("일본어 예문 ${borrowed.size}개는 Tatoeba에서 가져와 고치지 않고 썼어요. 라이선스는 CC BY 2.0 FR이에요.")
-                QuietButton("Tatoeba 열기", { onOpen("https://tatoeba.org") })
-                QuietButton("CC BY 2.0 FR 라이선스 열기", { onOpen("https://creativecommons.org/licenses/by/2.0/fr/") })
+                Link("Tatoeba 열기", { onOpen("https://tatoeba.org") })
+                Link("CC BY 2.0 FR 라이선스 열기", { onOpen("https://creativecommons.org/licenses/by/2.0/fr/") })
                 Note("한국어 번역과 직접 쓴 예문 ${own.size}개는 이 앱이 만든 것이에요.")
             }
         }
@@ -142,6 +145,12 @@ fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
         item { Text(notices, color = colors.subText, fontSize = 13.sp, lineHeight = 19.sp) }
     }
 }
+
+@Composable
+private fun Link(text: String, onClick: () -> Unit) = Text(
+    text, Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).wrapContentHeight(),
+    color = colors.main, fontSize = 16.sp, textDecoration = TextDecoration.Underline,
+)
 
 @Composable
 private fun Heading(text: String) = Text(text, Modifier.padding(top = 14.dp), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
