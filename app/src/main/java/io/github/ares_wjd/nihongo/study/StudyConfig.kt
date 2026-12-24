@@ -1,0 +1,70 @@
+package io.github.ares_wjd.nihongo.study
+
+import io.github.ares_wjd.nihongo.study.QuestionType.KANA_BUILD
+import io.github.ares_wjd.nihongo.study.QuestionType.KANA_WRITE
+import io.github.ares_wjd.nihongo.study.QuestionType.LISTENING_CHOICE
+import io.github.ares_wjd.nihongo.study.QuestionType.MEANING_CHOICE
+import io.github.ares_wjd.nihongo.study.QuestionType.MEANING_TYPING
+import io.github.ares_wjd.nihongo.study.QuestionType.WORD_CHOICE
+
+/**
+ * 학습 규칙의 숫자를 모두 모아 둔 곳. 전부 시작값이며 여기서만 바꾼다.
+ * 규칙 설명은 docs/plan.md "학습 기능".
+ */
+data class StudyConfig(
+    // 하루
+    val dayStartHour: Int = 4,
+    val defaultGoalMinutes: Int = 10,
+    val goalMinuteOptions: List<Int> = listOf(10, 15, 20),
+
+    // 새 단어 수
+    val initialReviewSeconds: Double = 10.0,
+    val initialNewWordSeconds: Double = 45.0,
+    val minNewWords: Int = 3,
+    val maxNewWordsPerGoalMinute: Int = 1,
+
+    // 실제 평균 시간: 최근 N일 기록을 쓰고, 표본이 모자라면 시작값을 쓴다.
+    val timingWindowDays: Int = 30,
+    val minReviewSamples: Int = 30,
+    val minNewWordSamples: Int = 10,
+    /** 화면을 켜 둔 채 자리를 비운 답이 평균을 망치지 않도록 한 답을 이 시간까지만 센다. */
+    val maxCountedMillisPerAnswer: Long = 60_000,
+
+    // 더 하기
+    val extraBatchSize: Int = 5,
+    val extraMaxPerGoalMinute: Int = 2,
+    val extraLookaheadDays: Int = 7,
+    val extraLockReviewsPerGoalMinute: Int = 6,
+
+    // 간격
+    val desiredRetention: Double = 0.9,
+    val maxIntervalDays: Int = 180,
+    val knownIntervalDays: Int = 8,
+    /** 이 간격부터 복습이 적은 날로 옮긴다. */
+    val minSpreadIntervalDays: Int = 3,
+
+    // 첫날: 단계 사이에 끼울 다른 문제 수와 유형 확률
+    val firstDayGaps: List<Int> = listOf(3, 8, 15),
+    val firstDaySecondStepListening: Double = 0.5,
+    val firstDayThirdStepBuild: Double = 0.6,
+
+    // 오답
+    val retryGap: Int = 5,
+    val maxWrongPerDay: Int = 3,
+    val wrongNoteLapses: Int = 4,
+
+    // 가나 쓰기는 이 글자 수까지만
+    val kanaWriteMaxLength: Int = 5,
+
+    /** 복습 시기별 문제 비율(%). 첫날은 순서가 정해져 있어 여기에 없다. */
+    val reviewRatios: Map<Stage, Map<QuestionType, Int>> = run {
+        val thirdToFourth = mapOf(LISTENING_CHOICE to 20, MEANING_TYPING to 30, KANA_BUILD to 35, KANA_WRITE to 15)
+        mapOf(
+            Stage.REVIEW_1 to mapOf(MEANING_CHOICE to 10, LISTENING_CHOICE to 20, MEANING_TYPING to 60, KANA_BUILD to 10),
+            Stage.REVIEW_2 to mapOf(WORD_CHOICE to 10, LISTENING_CHOICE to 20, MEANING_TYPING to 20, KANA_BUILD to 50),
+            Stage.REVIEW_3 to thirdToFourth,
+            Stage.REVIEW_4 to thirdToFourth,
+            Stage.REVIEW_5_PLUS to mapOf(LISTENING_CHOICE to 20, MEANING_TYPING to 25, KANA_BUILD to 30, KANA_WRITE to 25),
+        )
+    },
+)
