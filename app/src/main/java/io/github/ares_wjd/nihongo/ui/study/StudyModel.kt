@@ -1,6 +1,8 @@
 package io.github.ares_wjd.nihongo.ui.study
 
 import io.github.ares_wjd.nihongo.AppGraph
+import io.github.ares_wjd.nihongo.ink.Ink
+import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.AnswerResult
 import io.github.ares_wjd.nihongo.study.AnswerSource
@@ -8,6 +10,7 @@ import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.Capabilities
 import io.github.ares_wjd.nihongo.study.Card
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
+import io.github.ares_wjd.nihongo.study.KanaCandidates
 import io.github.ares_wjd.nihongo.study.MeaningTyping
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Question
@@ -19,6 +22,7 @@ import io.github.ares_wjd.nihongo.study.StudyFlow
 import io.github.ares_wjd.nihongo.study.StudySession
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
+import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.study.TypingStep
 import io.github.ares_wjd.nihongo.words.Word
 import kotlinx.coroutines.CoroutineScope
@@ -109,7 +113,8 @@ class StudyModel(
             graph.settings.voiceNoticeShown = true
             mutableVoiceNotice.value = true
         }
-        val opened = graph.open(day, Capabilities(listening = voice == VoiceStatus.READY))
+        val ink = withTimeoutOrNull(INK_WAIT_MILLIS) { graph.recognizer.data.first { it != InkData.Checking } }
+        val opened = graph.open(day, Capabilities(listening = voice == VoiceStatus.READY, kanaWriting = ink == InkData.Ready))
         if (opened == null) {
             mutableState.value = StudyState.Finished
         } else {
@@ -166,6 +171,14 @@ class StudyModel(
         showNext()
     }
 
+    override suspend fun kanaCandidates(word: Word, ink: Ink, before: String): List<Char> =
+        KanaCandidates.pick(graph.recognizer.recognize(ink, before), KanaCandidates.isKatakanaWord(word.kana))
+
+    override fun cannotWrite(from: StudyState) = act<StudyState.QuizStep>(from) {
+        (flow as StudySession).buildInsteadOfWriting()
+        showNext()
+    }
+
     override fun next(from: StudyState) = act<StudyState.AnswerStep>(from) { showNext() }
 
     override fun speak(word: Word) = graph.speaker.speak(word.kana)
@@ -206,7 +219,7 @@ class StudyModel(
                 typing = if (quiz is TypingQuiz) graph.engine().meaningTyping(graph.book.judge, item.wordId, learned::contains, graph::now) else null
                 mutableState.value = StudyState.QuizStep(++lastId, header, quiz, practice = item.source == AnswerSource.PRACTICE)
                 // 한국어를 보고 일본어를 떠올리는 문제는 소리가 답이므로 답한 뒤에만 들려준다.
-                if (item.type != QuestionType.WORD_CHOICE && quiz !is BuildQuiz) speak(quiz.word)
+                if (item.type != QuestionType.WORD_CHOICE && quiz !is BuildQuiz && quiz !is WriteQuiz) speak(quiz.word)
             }
         }
     }
@@ -251,6 +264,7 @@ class StudyModel(
 
     private companion object {
         const val VOICE_WAIT_MILLIS = 3_000L
+        const val INK_WAIT_MILLIS = 1_000L
     }
 }
 

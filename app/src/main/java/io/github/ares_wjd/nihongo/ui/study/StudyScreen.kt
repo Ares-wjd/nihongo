@@ -66,11 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.github.ares_wjd.nihongo.R
+import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
+import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
 import io.github.ares_wjd.nihongo.ui.common.Japanese
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
@@ -91,6 +93,12 @@ interface StudyActions {
     fun alreadyKnown(from: StudyState)
     fun choose(from: StudyState, option: Word)
     fun build(from: StudyState, kana: String)
+
+    /** 가나 쓰기의 후보. [before]는 앞에 쓴 글자. */
+    suspend fun kanaCandidates(word: Word, ink: Ink, before: String): List<Char>
+
+    /** 여러 번 써도 후보에 없어 이 문제만 가나 조립으로 바꾼다. */
+    fun cannotWrite(from: StudyState)
     fun type(from: StudyState, text: String)
     fun dontKnow(from: StudyState)
     fun listenLater(from: StudyState)
@@ -138,6 +146,7 @@ private fun Step(state: StudyState.Step, actions: StudyActions) {
             is ChoiceQuiz -> ChoiceBody(state, quiz, actions)
             is TypingQuiz -> TypingBody(state, actions)
             is BuildQuiz -> BuildBody(state, quiz, actions)
+            is WriteQuiz -> WriteBody(state, quiz, actions)
         }
     }
 }
@@ -176,17 +185,17 @@ fun ColumnScope.WordDetails(word: Word, onSpeak: () -> Unit) {
 }
 
 @Composable
-private fun Guide(text: String) = Text(text, Modifier.padding(bottom = 16.dp), color = colors.subText, fontSize = 16.sp, textAlign = TextAlign.Center)
+internal fun Guide(text: String) = Text(text, Modifier.padding(bottom = 16.dp), color = colors.subText, fontSize = 16.sp, textAlign = TextAlign.Center)
 
 /** 한국어 뜻과 그림. 그림은 늘 뜻과 함께 보인다. */
 @Composable
-private fun MeaningPrompt(word: Word) {
-    WordPicture(word, Modifier.padding(bottom = 12.dp), size = 124)
+internal fun MeaningPrompt(word: Word, pictureSize: Int = 124) {
+    WordPicture(word, Modifier.padding(bottom = 12.dp), size = pictureSize)
     Text(word.meanings.first(), color = colors.text, fontSize = 28.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
 }
 
 @Composable
-private fun ColumnScope.DontKnow(state: StudyState, actions: StudyActions) =
+internal fun ColumnScope.DontKnow(state: StudyState, actions: StudyActions) =
     QuietButton("모르겠어요", { actions.dontKnow(state) }, Modifier.align(Alignment.CenterHorizontally))
 
 @Composable
@@ -309,10 +318,7 @@ private fun BuildBody(state: StudyState.QuizStep, quiz: BuildQuiz, actions: Stud
             ) {
                 quiz.tiles.forEachIndexed { i, kana ->
                     val used = i in picked
-                    Surface(
-                        onClick = { if (!full) picked = picked + i }, enabled = !used, modifier = Modifier.alpha(if (used) 0.25f else 1f),
-                        shape = RoundedCornerShape(12.dp), color = colors.panel, border = BorderStroke(1.dp, colors.line),
-                    ) { KanaCell(kana.toString()) }
+                    KanaTile(kana, enabled = !used) { if (!full) picked = picked + i }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -324,15 +330,24 @@ private fun BuildBody(state: StudyState.QuizStep, quiz: BuildQuiz, actions: Stud
     ) {
         Guide("가나를 순서대로 누르세요")
         MeaningPrompt(quiz.word)
-        FlowRow(
-            Modifier.padding(top = 18.dp).semantics(mergeDescendants = true) {},
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            repeat(length) { i ->
-                Box(Modifier.background(colors.line, RoundedCornerShape(10.dp))) { KanaCell(picked.getOrNull(i)?.let { quiz.tiles[it].toString() } ?: "") }
-            }
-        }
+        KanaSlots(picked.joinToString("") { quiz.tiles[it].toString() }, length)
     }
+}
+
+/** 누르는 가나 한 글자. 조립의 타일과 쓰기의 후보에 쓴다. */
+@Composable
+internal fun KanaTile(kana: Char, enabled: Boolean, onClick: () -> Unit) = Surface(
+    onClick, Modifier.alpha(if (enabled) 1f else 0.25f), enabled, shape = RoundedCornerShape(12.dp), color = colors.panel, border = BorderStroke(1.dp, colors.line),
+) { KanaCell(kana.toString()) }
+
+/** 답이 들어가는 칸. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun KanaSlots(answer: String, length: Int) = FlowRow(
+    Modifier.padding(top = 18.dp).semantics(mergeDescendants = true) {},
+    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    repeat(length) { i -> Box(Modifier.background(colors.line, RoundedCornerShape(10.dp))) { KanaCell(answer.getOrNull(i)?.toString() ?: "") } }
 }
 
 @Composable

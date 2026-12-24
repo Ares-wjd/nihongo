@@ -20,6 +20,9 @@ data class TypingQuiz(override val word: Word) : Quiz
 /** [tiles]는 정답 글자와 틀린 글자를 섞은 가나. */
 data class BuildQuiz(override val word: Word, val tiles: List<Char>) : Quiz
 
+/** 손가락으로 가나를 쓴다. */
+data class WriteQuiz(override val word: Word) : Quiz
+
 /** 문제의 보기와 타일을 만든다. */
 class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, private val config: StudyConfig = StudyConfig()) {
     fun make(question: Question, learned: (Int) -> Boolean, random: Random): Quiz {
@@ -29,7 +32,7 @@ class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, pri
                 ChoiceQuiz(word, question.type, (wrongOptions(word, question, learned, random) + word).shuffled(random))
             QuestionType.MEANING_TYPING -> TypingQuiz(word)
             QuestionType.KANA_BUILD -> BuildQuiz(word, tiles(word.kana, question.stage, random))
-            QuestionType.KANA_WRITE -> error("가나 쓰기 화면은 아직 없음")
+            QuestionType.KANA_WRITE -> WriteQuiz(word)
         }
     }
 

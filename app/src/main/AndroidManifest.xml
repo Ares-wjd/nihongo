@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 인터넷은 설정에서 새 버전을 확인하고 받을 때만 쓴다. -->
+    <!-- 앱은 설정에서 새 버전이나 손글씨 인식 자료를 받을 때만 인터넷을 쓴다. 자료를 받은 뒤에는 ML Kit가 사용 통계를 보낸다. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11부터는 적어 둬야 기기의 음성 엔진을 찾을 수 있다. -->
@@ -37,6 +39,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- 앱을 열 때 ML Kit가 저절로 켜지지 않게 한다. 자료 받기를 누른 뒤에만 MlKitRecognizer가 켠다. -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
     </application>
 
 </manifest>

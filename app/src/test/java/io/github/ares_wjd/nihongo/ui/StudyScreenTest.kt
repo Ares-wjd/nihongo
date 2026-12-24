@@ -32,6 +32,7 @@ import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WordState
+import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.ui.study.Header
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
@@ -97,7 +98,7 @@ class StudyScreenTest {
             is StudyState.QuizStep -> if (!correct) vm.dontKnow(now) else when (val quiz = now.quiz) {
                 is ChoiceQuiz -> vm.choose(now, quiz.word)
                 is TypingQuiz -> vm.type(now, quiz.word.meanings.first())
-                is BuildQuiz -> vm.build(now, quiz.word.kana)
+                is BuildQuiz, is WriteQuiz -> vm.build(now, quiz.word.kana)
             }
             else -> error("$now")
         }
@@ -115,6 +116,7 @@ class StudyScreenTest {
             is ChoiceQuiz -> q.type == type
             is TypingQuiz -> type == QuestionType.MEANING_TYPING
             is BuildQuiz -> type == QuestionType.KANA_BUILD
+            is WriteQuiz -> type == QuestionType.KANA_WRITE
         }
     }
 

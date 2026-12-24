@@ -8,6 +8,8 @@ import io.github.ares_wjd.nihongo.data.RoomStudyStore
 import io.github.ares_wjd.nihongo.data.Settings
 import io.github.ares_wjd.nihongo.data.StudyDatabase
 import io.github.ares_wjd.nihongo.data.WordBook
+import io.github.ares_wjd.nihongo.ink.KanaRecognizer
+import io.github.ares_wjd.nihongo.ink.MlKitRecognizer
 import io.github.ares_wjd.nihongo.sound.AndroidSpeaker
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.study.QuizMaker
@@ -39,9 +41,11 @@ class AppGraph(
     val random: Random = Random.Default,
     openStore: (Context) -> StudyStore = { RoomStudyStore(StudyDatabase.open(it)) },
     createSpeaker: (Context) -> Speaker = ::AndroidSpeaker,
+    createRecognizer: (Context) -> KanaRecognizer = ::MlKitRecognizer,
 ) {
     val settings = Settings(context)
     val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
+    val recognizer: KanaRecognizer by lazy { createRecognizer(context) }
     val update = AppUpdate(context)
     val book: WordBook by lazy { WordBook.load(context) }
     val store: StudyStore by lazy { openStore(context).also {
