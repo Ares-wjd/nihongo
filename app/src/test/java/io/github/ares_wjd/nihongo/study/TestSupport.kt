@@ -14,6 +14,10 @@ class FakeCatalog(size: Int) : WordCatalog {
 
 class MemoryStore : StudyStore {
     val states = HashMap<Int, WordState>()
+    private val modes = HashMap<Long, ListeningMode>()
+    private val held = ArrayList<PostponedListening>()
+    private var lastHeld = 0L
+    private val memos = HashMap<Int, String>()
     private val unlisted = ArrayList<UnlistedAnswer>()
     private val dayRecords = TreeMap<Long, DayRecord>()
     private val byDue = TreeMap<Long, TreeSet<Int>>()
@@ -41,8 +45,16 @@ class MemoryStore : StudyStore {
     override fun day(day: Long) = dayRecords[day]
     override fun saveDay(record: DayRecord) { check(dayRecords.put(record.day, record) == null) }
     override fun daysBefore(day: Long, count: Int) = dayRecords.headMap(day, false).descendingMap().values.take(count)
+    override fun listeningMode(day: Long) = modes[day] ?: ListeningMode.NORMAL
+    override fun saveListeningMode(day: Long, mode: ListeningMode) { modes[day] = mode }
+    override fun postponed(): List<PostponedListening> = held.toList()
+    override fun addPostponed(item: PostponedListening) { held += item.copy(id = ++lastHeld) }
+    override fun removePostponed(ids: List<Long>) { held.removeAll { it.id in ids } }
     override fun addUnlisted(answer: UnlistedAnswer) { unlisted += answer.copy(id = unlisted.size + 1L) }
     override fun unlistedAnswers() = unlisted.reversed()
+    override fun removeUnlisted(id: Long) { unlisted.removeAll { it.id == id } }
+    override fun memo(wordId: Int) = memos[wordId].orEmpty()
+    override fun saveMemo(wordId: Int, text: String) { memos[wordId] = text }
     override fun answers(days: LongRange, source: AnswerSource) =
         days.flatMap { logByDay[it].orEmpty() }.filter { it.source == source }
 }

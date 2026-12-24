@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo
 import android.app.Application
 import android.content.Context
 import android.os.SystemClock
+import io.github.ares_wjd.nihongo.data.AppUpdate
 import io.github.ares_wjd.nihongo.data.RoomStudyStore
 import io.github.ares_wjd.nihongo.data.Settings
 import io.github.ares_wjd.nihongo.data.StudyDatabase
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.random.Random
 
@@ -38,14 +40,16 @@ class AppGraph(
     createSpeaker: (Context) -> Speaker = ::AndroidSpeaker,
 ) {
     val settings = Settings(context)
-    val speaker: Speaker by lazy { createSpeaker(context) }
+    val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
+    val update = AppUpdate(context)
     val book: WordBook by lazy { WordBook.load(context) }
     val store: StudyStore by lazy { openStore(context).also { it.prepareFor(book.edition) } }
     val quizMaker: QuizMaker by lazy { QuizMaker(book.words, book.groups, book.judge) }
 
     /** 목표 시간을 바꾸면 달라지므로 쓸 때마다 만든다. */
-    fun engine() = StudyEngine(store, book, settings.goalMinutes)
+    fun engine() = StudyEngine(store, book, settings.goalMinutes(today()))
 
     fun now(): Instant = clock()
     fun today(): Long = studyDayOf(now(), zone())
+    fun dateOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone()).toLocalDate()
 }

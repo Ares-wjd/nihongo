@@ -16,6 +16,7 @@ interface Speaker {
     /** 읽던 것을 멈추고 [kana]를 읽는다. */
     fun speak(kana: String)
     fun stop()
+    fun setSlow(slow: Boolean)
 
     /** 음성을 설치하고 돌아왔을 때 다시 확인한다. */
     fun recheck()

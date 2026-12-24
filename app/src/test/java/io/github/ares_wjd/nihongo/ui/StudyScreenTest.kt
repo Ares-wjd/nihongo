@@ -35,7 +35,7 @@ import io.github.ares_wjd.nihongo.study.WordState
 import io.github.ares_wjd.nihongo.ui.study.Header
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
-import io.github.ares_wjd.nihongo.ui.study.StudyViewModel
+import io.github.ares_wjd.nihongo.ui.study.StudyModel
 import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
 import io.github.ares_wjd.nihongo.words.Word
 import org.junit.After
@@ -57,15 +57,15 @@ class StudyScreenTest {
     @get:Rule
     val rule = createComposeRule()
     private var app = TestApp()
-    private lateinit var vm: StudyViewModel
+    private lateinit var vm: StudyModel
     private var closed = false
 
     @After
     fun close() = app.close()
 
-    private fun open(app: TestApp = this.app, dark: Boolean = false, fontScale: Float = 1f): StudyViewModel {
+    private fun open(app: TestApp = this.app, dark: Boolean = false, fontScale: Float = 1f): StudyModel {
         this.app = app
-        vm = StudyViewModel(app.graph) { day, capabilities: Capabilities -> engine().startSession(day, random, capabilities) }
+        vm = StudyModel(app.graph, app.scope) { day, capabilities: Capabilities -> engine().startSession(day, random, capabilities) }
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -137,7 +137,7 @@ class StudyScreenTest {
         rule.onNodeWithContentDescription("닫기").performClick()
         assertTrue(closed)
 
-        val again = StudyViewModel(app.graph) { day, c -> engine().startSession(day, random, c) }
+        val again = StudyModel(app.graph, app.scope) { day, c -> engine().startSession(day, random, c) }
         rule.waitForIdle()
         val next = again.state.value as StudyState.Step
         assertEquals(29, next.header.remaining)
@@ -201,7 +201,7 @@ class StudyScreenTest {
         addReviews(listOf(13), Stage.REVIEW_1) // 行く
         // 첫 복습에서 뜻 쓰기가 나오는 난수를 찾는다.
         val seed = (1..50).first { s -> app.close(); app = TestApp(seed = s); addReviews(listOf(13), Stage.REVIEW_1)
-            val probe = StudyViewModel(app.graph) { day, c -> engine().startSession(day, random, c) }
+            val probe = StudyModel(app.graph, app.scope) { day, c -> engine().startSession(day, random, c) }
             var found = false
             repeat(3) { val v = probe.state.value; if (v is StudyState.CardStep) probe.cardSeen(v) else if (v is StudyState.QuizStep && v.word.id == 13) found = v.quiz is TypingQuiz }
             found
@@ -223,7 +223,7 @@ class StudyScreenTest {
     }
 
     @Test
-    fun `지금은 못 들어요를 누르면 뜻 문제로 바뀌고 듣기가 더 나오지 않는다`() {
+    fun `지금은 못 들어요는 두 가지 중에 고르고 틀린 것으로 세지 않는다`() {
         open()
         until(wanted = quiz(QuestionType.LISTENING_CHOICE))
         val target = word
@@ -232,10 +232,30 @@ class StudyScreenTest {
         val before = app.speaker.spoken.size
         rule.onNodeWithContentDescription("다시 듣기").performClick().performClick()
         assertEquals(before + 2, app.speaker.spoken.size)
+
         rule.onNodeWithText("지금은 못 들어요").assertHeightIsAtLeast(48.dp).performScrollTo().performClick()
+        rule.onNodeWithText("어느 쪽이든 틀린 것으로 세지 않아요").assertExists()
+        rule.onNodeWithText("오늘 화면에 남겨 둘게요.", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("오늘은 듣기 대신 다른 문제가 나와요.", useUnmergedTree = true).assertExists()
+        rule.onNode(hasText("나중에 할게요") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        assertTrue(target.id in app.graph.store.postponed().map { it.wordId })
+        while (state != StudyState.Finished) { assertFalse(quiz(QuestionType.LISTENING_CHOICE)(state)); pass() }
+        assertTrue(app.graph.store.answers(app.graph.today()..app.graph.today(), AnswerSource.STUDY).all { it.correct })
+    }
+
+    @Test
+    fun `오늘은 건너뛸게요를 고르면 같은 단어가 다른 문제로 나온다`() {
+        open()
+        until(wanted = quiz(QuestionType.LISTENING_CHOICE))
+        val target = word
+        rule.onNodeWithText("지금은 못 들어요").performScrollTo().performClick()
+        rule.onNode(hasText("오늘은 건너뛸게요") and hasClickAction()).performClick()
+        rule.waitForIdle()
         assertEquals(target, word)
         assertEquals(QuestionType.MEANING_CHOICE, ((state as StudyState.QuizStep).quiz as ChoiceQuiz).type)
         while (state != StudyState.Finished) { assertFalse(quiz(QuestionType.LISTENING_CHOICE)(state)); pass() }
+        assertTrue(app.graph.store.postponed().isEmpty())
     }
 
     @Test
@@ -245,7 +265,7 @@ class StudyScreenTest {
         open(quiet)
         assertTrue(vm.voiceNotice.value)
         while (state != StudyState.Finished) { assertFalse(quiz(QuestionType.LISTENING_CHOICE)(state)); pass() }
-        assertFalse(StudyViewModel(quiet.graph) { day, c -> engine().startSession(day, random, c) }.also { rule.waitForIdle() }.voiceNotice.value)
+        assertFalse(StudyModel(quiet.graph, quiet.scope) { day, c -> engine().startSession(day, random, c) }.also { rule.waitForIdle() }.voiceNotice.value)
     }
 
     @Test

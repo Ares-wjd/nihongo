@@ -2,6 +2,7 @@ package io.github.ares_wjd.nihongo.study
 
 import io.github.ares_wjd.nihongo.words.MeaningJudge
 import java.time.Instant
+import kotlin.math.ceil
 import kotlin.random.Random
 
 /** 오늘 할 일. */
@@ -20,6 +21,46 @@ data class DayPlan(
     /** 오늘 몫에서 아직 시작하지 않은 새 단어. */
     val newWords: List<Int>,
     val timing: Timing,
+)
+
+/** 오늘 화면에 보여 줄 것. */
+data class Today(
+    /** 하루 몫에서 남은 복습 */
+    val reviews: Int,
+    /** 하루 몫에서 남은 새 단어(하던 것 포함) */
+    val newWords: Int,
+    /** 남은 예상 시간(분). 올림 */
+    val minutes: Int,
+    /** 하던 중인지 */
+    val inProgress: Boolean,
+    val done: Boolean,
+    /** 나중에 하려고 남겨 둔 듣기 문제 */
+    val listeningLeft: Int,
+    /** 하루 몫을 넘어 밀린 복습 */
+    val reviewsLeftOver: Int,
+    val extra: Extra,
+)
+
+/** 하루에 푼 단어 수와 처음에 맞힌 수 */
+data class DayResult(val day: Long, val words: Int, val firstTryCorrect: Int)
+
+data class Records(
+    val days: List<DayResult>,
+    /** 다음에 풀 시기별 단어 수 */
+    val stages: Map<Stage, Int>,
+    val notStarted: Int,
+    /** 앞으로의 날짜와 예정된 복습 수. 오늘 밀린 것은 넣지 않는다. */
+    val upcoming: List<Pair<Long, Int>>,
+)
+
+/** 하루 동안 공부한 결과. */
+data class DaySummary(
+    val words: Int,
+    /** 그날 처음에 맞힌 단어 수 */
+    val firstTryCorrect: Int,
+    val millis: Long,
+    /** 한 번이라도 틀린 단어 */
+    val wrongWords: List<Int>,
 )
 
 /** 더 하기를 누를 수 있는지. */
@@ -46,27 +87,63 @@ class StudyEngine(
 
     fun plan(day: Long): DayPlan {
         // 다음 날 꼭 나와야 하는 첫 복습과 틀린 뒤의 복습이 먼저. 정렬은 오래 밀린 순서를 지킨다.
-        val due = store.dueUntil(day).filter { it.wordId in catalog }.sortedBy { it.stage != Stage.REVIEW_1 }
+        // 듣기로 나왔다가 답 없이 지나간 복습도 함께 먼저 낸다.
+        val missed = missedListening(day)
+        val due = store.dueUntil(day).filter { it.wordId in catalog }.sortedBy { it.stage != Stage.REVIEW_1 && it.wordId !in missed }
+        // 오늘 나중으로 남겨 둔 복습. 하루 몫에는 들어가지만 여기서는 내지 않는다.
+        val held = postponed(day).filter { it.isUnansweredReview }.map { it.wordId }.toSet()
         val (startedToday, reviewedToday) = store.answers(day..day, AnswerSource.STUDY)
             .filter { it.firstOfDay }.partition { it.stage == Stage.FIRST_DAY }
         // 복습을 하나 하면 due가 줄고 done이 늘어 합이 같으므로, 이어서 복습해도 하루 몫은 변하지 않는다.
         val done = reviewedToday.size
         val share = minOf(rules.reviewBatch, due.size + done)
-        val shareLeft = maxOf(0, share - done)
+        val shareLeft = maxOf(0, share - done - held.size)
+        val open = due.filter { it.wordId !in held }
         // 오늘 답 때문에 하루 중에 새 단어 수가 흔들리지 않도록 어제까지의 기록만 쓴다.
         val timing = rules.timing(store.answers(day - config.timingWindowDays until day, AnswerSource.STUDY))
         val today = DayRecord(day, scheduledReviews = due.size + done, reviewLimit = rules.reviewBatch)
         val minimum = rules.minNewWords(today, store.daysBefore(day, config.busyDays - 1))
         val quota = rules.newWordQuota(share, timing, minimum)
         val started = startedToday.size
-        return DayPlan(day, due.take(shareLeft), due.drop(shareLeft), done, quota, started, newWords(quota - started), timing)
+        return DayPlan(day, open.take(shareLeft), open.drop(shareLeft), done, quota, started, newWords(quota - started), timing)
     }
 
     /** "오늘 완료"인지. 하루 몫의 복습과 새 단어를 다시 풀 것까지 모두 마친 상태. */
     fun isTodayDone(day: Long): Boolean = isDone(plan(day))
 
+    fun today(day: Long): Today {
+        val plan = plan(day)
+        val (started, retries) = unfinished(day).partition { it.stage == Stage.FIRST_DAY }
+        val steps = config.firstDayGaps.size
+        val partlyDone = started.sumOf { if (it.single) 1.0 / steps else (steps - it.step).toDouble() / steps }
+        val reviews = plan.reviews.size + retries.size
+        val seconds = reviews * plan.timing.reviewSeconds + (plan.newWords.size + partlyDone) * plan.timing.newWordSeconds
+        val done = isDone(plan)
+        return Today(
+            reviews = reviews,
+            newWords = plan.newWords.size + started.map { it.wordId }.distinct().size,
+            minutes = ceil(seconds / 60).toInt(),
+            inProgress = !done && store.day(day) != null,
+            done = done,
+            listeningLeft = if (store.listeningMode(day) == ListeningMode.SKIP) 0 else postponed(day).size,
+            reviewsLeftOver = plan.reviewsLeftOver.size,
+            extra = extra(day),
+        )
+    }
+
+    fun summary(day: Long): DaySummary {
+        val answers = store.answers(day..day, AnswerSource.STUDY)
+        return DaySummary(
+            words = answers.count { it.firstOfDay },
+            firstTryCorrect = answers.count { it.firstOfDay && it.correct },
+            millis = answers.sumOf { rules.counted(it.durationMillis) + rules.counted(it.cardMillis) },
+            wrongWords = answers.filter { !it.correct }.map { it.wordId }.distinct(),
+        )
+    }
+
     /** 오늘 공부를 시작하거나 이어서 한다. 04:00을 넘겨도 이 묶음의 답은 [day]에 기록된다. */
     fun startSession(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession {
+        removeExpiredListening(day)
         val plan = plan(day)
         val answered = store.answers(day..day, AnswerSource.STUDY).size
         return session(day, plan.reviews, plan.newWords, random, capabilities, answered)
@@ -102,15 +179,48 @@ class StudyEngine(
     fun startExtra(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession? =
         (extra(day) as? Extra.Available)?.let { session(day, emptyList(), it.words, random, capabilities) }
 
+    /** 남겨 둔 듣기만 낸다. 없으면 null. */
+    fun startListening(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession? {
+        if (store.listeningMode(day) == ListeningMode.SKIP) return null
+        val items = heldAsPending(day).ifEmpty { return null }
+        return StudySession(
+            day, this, config, catalog, QuestionPicker(config, capabilities, random), emptyList(), emptyList(), items,
+            answered = 0, listening = ListeningMode.LATER, listeningOnly = true, avoidListening = emptySet(),
+        )
+    }
+
     /** 자유 연습에 낼 단어. 배운 단어 중 오늘 복습이 남지 않은 것. 주제는 [include]로 고른다. */
     fun practiceWords(day: Long, random: Random, include: (Int) -> Boolean = { true }): List<WordState> =
         store.allStates().filter { it.dueDay > day && it.wordId in catalog && include(it.wordId) }.shuffled(random)
 
-    fun answerPractice(wordId: Int, type: QuestionType, correct: Boolean, durationMillis: Long, day: Long, at: Instant) =
+    /** 자유 연습을 시작한다. 오늘 듣기를 미루거나 건너뛰었으면 연습에도 듣기를 내지 않는다. 낼 단어가 없으면 null. */
+    fun startPractice(day: Long, random: Random, capabilities: Capabilities = Capabilities(), include: (Int) -> Boolean = { true }): PracticeSession? {
+        val words = practiceWords(day, random, include).ifEmpty { return null }
+        return PracticeSession(day, this, words, capabilities.listening && store.listeningMode(day) == ListeningMode.NORMAL, random)
+    }
+
+    /** 기록 화면에 보여 줄 것. [days]일치 기록은 오늘부터 거꾸로. */
+    fun records(day: Long, days: Int = 30, ahead: Int = 7): Records {
+        val byDay = store.answers(day - days + 1..day, AnswerSource.STUDY).filter { it.firstOfDay }.groupBy { it.studyDay }
+        val states = store.allStates().filter { it.wordId in catalog }
+        val counts = states.groupingBy { it.dueDay }.eachCount()
+        return Records(
+            days = (0 until days).map { day - it }.map { d -> byDay[d].orEmpty().let { DayResult(d, it.size, it.count { a -> a.correct }) } },
+            stages = Stage.entries.drop(1).associateWith { s -> states.count { it.stage == s } },
+            notStarted = catalog.orderedIds.size - states.size,
+            upcoming = (1..ahead).map { day + it to (counts[day + it] ?: 0) },
+        )
+    }
+
+    /** [days] 가운데 공부한 날. */
+    fun studiedDays(days: LongRange): Set<Long> =
+        store.daysBefore(days.last + 1, (days.last - days.first + 1).toInt()).map { it.day }.filter { it in days }.toSet()
+
+    fun answerPractice(wordId: Int, type: QuestionType, rating: Rating, durationMillis: Long, day: Long, at: Instant) =
         store.transaction {
             val state = checkNotNull(store.state(wordId)) { "배우지 않은 단어: $wordId" }
-            log(Question(wordId, type, state.stage, AnswerSource.PRACTICE), Rating.of(correct), durationMillis, 0, day, at)
-            if (!correct) store.saveState(scheduler.pullToTomorrow(state, day))
+            log(Question(wordId, type, state.stage, AnswerSource.PRACTICE), rating, durationMillis, 0, day, at)
+            if (!rating.isCorrect) store.saveState(scheduler.pullToTomorrow(state, day))
         }
 
     /** 뜻 쓰기 문제를 시작한다. 목록에 없던 답은 쓸 때마다 저장된다. */
@@ -122,12 +232,12 @@ class StudyEngine(
     }
 
     /** 답을 기록하고, 그날 첫 답이면 다음 복습일을 정한다. */
-    internal fun record(q: Question, rating: Rating, durationMillis: Long, cardMillis: Long, day: Long, at: Instant) =
+    internal fun record(q: Question, rating: Rating, durationMillis: Long, cardMillis: Long, day: Long, at: Instant, postponedId: Long? = null) =
         store.transaction {
-            if (q.source == AnswerSource.STUDY && store.day(day) == null) {
-                // 아직 오늘 복습을 하나도 하지 않았으므로 지금 예정된 수가 하루 시작 때의 수다.
-                val scheduled = store.dueUntil(day).count { it.wordId in catalog }
-                store.saveDay(DayRecord(day, scheduled, rules.reviewBatch))
+            if (q.source == AnswerSource.STUDY) {
+                markStudied(day)
+                // 답했으므로 남겨 둔 듣기와, 지난번에 답 없이 지나갔다는 표시를 지운다.
+                store.removePostponed(store.postponed().filter { it.id == postponedId || (it.wordId == q.wordId && it.day < day) }.map { it.id })
             }
             val first = log(q, rating, durationMillis, cardMillis, day, at)
             if (first && q.source == AnswerSource.STUDY) {
@@ -142,6 +252,44 @@ class StudyEngine(
                 )
             }
         }
+
+    internal fun chooseListening(day: Long, mode: ListeningMode) = store.saveListeningMode(day, mode)
+
+    internal fun postpone(word: Pending, day: Long) = store.transaction {
+        markStudied(day)
+        val answers = store.answers(day..day, AnswerSource.STUDY).count { it.wordId == word.wordId }
+        store.addPostponed(PostponedListening(day = day, wordId = word.wordId, stage = word.stage, step = word.step, retry = word.retryAfter != null, answersBefore = answers))
+    }
+
+    internal fun dropPostponed(wordId: Int, day: Long) =
+        store.removePostponed(postponed(day).filter { it.wordId == wordId }.map { it.id })
+
+    /** 공부한 날로 남긴다. 아직 오늘 복습을 하나도 하지 않았으므로 지금 예정된 수가 하루 시작 때의 수다. */
+    private fun markStudied(day: Long) {
+        if (store.day(day) != null) return
+        store.saveDay(DayRecord(day, scheduledReviews = store.dueUntil(day).count { it.wordId in catalog }, reviewLimit = rules.reviewBatch))
+    }
+
+    /** 오늘 남겨 둔 듣기. */
+    private fun postponed(day: Long) = store.postponed().filter { it.day == day && it.wordId in catalog }
+
+    /** 지난날 듣기로 나왔다가 답 없이 지나간 복습 단어. */
+    private fun missedListening(day: Long): Set<Int> =
+        store.postponed().filter { it.day < day && it.isUnansweredReview }.map { it.wordId }.toSet()
+
+    /** 날이 지난 듣기를 오답 없이 지운다. 답이 없던 복습은 답할 때까지 표시로 남겨 둔다. */
+    private fun removeExpiredListening(day: Long) =
+        store.removePostponed(store.postponed().filter { it.day < day && !it.isUnansweredReview }.map { it.id })
+
+    private fun heldAsPending(day: Long): List<Pending> {
+        val wrong = store.answers(day..day, AnswerSource.STUDY).filter { !it.correct }.groupingBy { it.wordId }.eachCount()
+        return postponed(day).map {
+            Pending(
+                it.wordId, it.stage, it.step, wrong[it.wordId] ?: 0, readyAt = 0,
+                retryAfter = if (it.retry) QuestionType.MEANING_TYPING else null, postponedId = it.id, single = true,
+            )
+        }
+    }
 
     internal fun recordKnown(wordId: Int, day: Long) =
         store.transaction {
@@ -173,22 +321,35 @@ class StudyEngine(
         return first
     }
 
-    private fun session(day: Long, reviews: List<WordState>, newWords: List<Int>, random: Random, capabilities: Capabilities, answered: Int = 0) =
-        StudySession(day, this, config, catalog, QuestionPicker(config, capabilities, random), reviews, newWords, unfinished(day), answered)
+    private fun session(day: Long, reviews: List<WordState>, newWords: List<Int>, random: Random, capabilities: Capabilities, answered: Int = 0): StudySession {
+        val mode = store.listeningMode(day)
+        val able = if (mode == ListeningMode.SKIP) capabilities.copy(listening = false) else capabilities
+        return StudySession(
+            day, this, config, catalog, QuestionPicker(config, able, random), reviews, newWords, unfinished(day),
+            answered, mode, listeningOnly = false, avoidListening = missedListening(day),
+        )
+    }
 
     /** 오늘 답을 시작했지만 끝내지 못한 단어. 앱을 껐다 켜도 이어지도록 기록에서 되살린다. */
-    private fun unfinished(day: Long): List<Pending> =
-        store.answers(day..day, AnswerSource.STUDY).groupBy { it.wordId }.mapNotNull { (wordId, logs) ->
+    private fun unfinished(day: Long): List<Pending> {
+        val held = postponed(day).groupBy { it.wordId }
+        val fromAnswers = store.answers(day..day, AnswerSource.STUDY).groupBy { it.wordId }.mapNotNull { (wordId, logs) ->
             val last = logs.last()
             val wrong = logs.count { !it.correct }
-            val step = logs.count { it.correct }
+            val postponed = held[wordId].orEmpty()
+            // 남겨 둔 듣기도 지나간 단계다.
+            val step = logs.count { it.correct } + postponed.size
+            val retryPostponed = postponed.any { it.retry && it.answersBefore == logs.size }
             when {
                 wordId !in catalog || wrong >= config.maxWrongPerDay -> null
-                !last.correct -> Pending(wordId, last.stage, step, wrong, readyAt = 0, retryAfter = last.type)
+                !last.correct && !retryPostponed -> Pending(wordId, last.stage, step, wrong, readyAt = 0, retryAfter = last.type)
                 last.stage == Stage.FIRST_DAY && step < config.firstDayGaps.size -> Pending(wordId, last.stage, step, wrong, readyAt = 0)
                 else -> null
             }
         }
+        // 건너뛰기로 했으면 남겨 둔 것도 오늘 할 문제다.
+        return if (store.listeningMode(day) == ListeningMode.SKIP) fromAnswers + heldAsPending(day) else fromAnswers
+    }
 
     private fun newWords(count: Int, except: Set<Int> = emptySet()): List<Int> {
         if (count <= 0) return emptyList()

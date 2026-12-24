@@ -4,16 +4,21 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ares_wjd.nihongo.AppGraph
 import io.github.ares_wjd.nihongo.data.RoomStudyStore
 import io.github.ares_wjd.nihongo.data.StudyDatabase
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.time.Instant
@@ -26,6 +31,8 @@ class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY) : Speaker {
     val spoken = mutableListOf<String>()
     override fun speak(kana: String) { if (status.value == VoiceStatus.READY) spoken += kana }
     override fun stop() = Unit
+    var slowNow = false
+    override fun setSlow(slow: Boolean) { slowNow = slow }
     override fun recheck() = Unit
 }
 
@@ -40,14 +47,21 @@ class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1) {
         context, worker = Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
         openStore = { RoomStudyStore(db) }, createSpeaker = { speaker },
     )
-    fun close() = db.close()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    fun close() {
+        scope.cancel()
+        db.close()
+    }
 }
 
 /** 화면을 build/screens에 그림으로 남긴다. 눈으로 확인할 때 쓴다. */
-fun ComposeContentTestRule.saveScreen(name: String) {
+fun ComposeContentTestRule.saveScreen(name: String) = onRoot().saveScreen(name)
+
+/** 창이 떠 있으면 그 창에 있는 것으로 부른다. */
+fun SemanticsNodeInteraction.saveScreen(name: String) {
     val folder = File("build/screens").apply { mkdirs() }
-    val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
+    val view = (fetchSemanticsNode().root as ViewRootForTest).view
     val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-    runOnUiThread { view.draw(Canvas(bitmap)) }
+    InstrumentationRegistry.getInstrumentation().runOnMainSync { view.draw(Canvas(bitmap)) }
     folder.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

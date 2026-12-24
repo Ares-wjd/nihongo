@@ -12,6 +12,7 @@ class AndroidSpeaker(context: Context) : Speaker {
     private val mutableStatus = MutableStateFlow(VoiceStatus.LOADING)
     override val status = mutableStatus.asStateFlow()
     private var tts: TextToSpeech = connect()
+    private var slow = false
 
     private fun connect(): TextToSpeech = TextToSpeech(context) { result ->
         mutableStatus.value = if (result == TextToSpeech.SUCCESS && useJapanese()) VoiceStatus.READY else VoiceStatus.MISSING
@@ -30,7 +31,15 @@ class AndroidSpeaker(context: Context) : Speaker {
     }.getOrDefault(false)
 
     override fun speak(kana: String) {
-        if (status.value == VoiceStatus.READY) runCatching { tts.speak(kana, TextToSpeech.QUEUE_FLUSH, null, "word") }
+        if (status.value != VoiceStatus.READY) return
+        runCatching {
+            tts.setSpeechRate(if (slow) SLOW_RATE else 1f)
+            tts.speak(kana, TextToSpeech.QUEUE_FLUSH, null, "word")
+        }
+    }
+
+    override fun setSlow(slow: Boolean) {
+        this.slow = slow
     }
 
     override fun stop() {
@@ -42,5 +51,9 @@ class AndroidSpeaker(context: Context) : Speaker {
         mutableStatus.value = VoiceStatus.LOADING
         runCatching { tts.shutdown() }
         tts = connect()
+    }
+
+    private companion object {
+        const val SLOW_RATE = 0.7f
     }
 }

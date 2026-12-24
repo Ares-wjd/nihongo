@@ -32,10 +32,23 @@ interface StudyStore {
     /** [day]보다 앞서 공부한 날. 가까운 날부터 [count]개까지. */
     fun daysBefore(day: Long, count: Int): List<DayRecord>
 
+    /** 고르지 않은 날은 NORMAL. */
+    fun listeningMode(day: Long): ListeningMode
+    fun saveListeningMode(day: Long, mode: ListeningMode)
+
+    /** 남겨 둔 듣기 전부. 남겨 둔 순서대로. */
+    fun postponed(): List<PostponedListening>
+    fun addPostponed(item: PostponedListening)
+    fun removePostponed(ids: List<Long>)
+
     fun addUnlisted(answer: UnlistedAnswer)
 
     /** 최근 것부터. */
     fun unlistedAnswers(): List<UnlistedAnswer>
+    fun removeUnlisted(id: Long)
+
+    fun memo(wordId: Int): String
+    fun saveMemo(wordId: Int, text: String)
 
     /** 기록한 순서대로. */
     fun answers(days: LongRange, source: AnswerSource): List<AnswerLog>

@@ -6,7 +6,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.Card
+import io.github.ares_wjd.nihongo.study.PostponedListening
 import io.github.ares_wjd.nihongo.study.Rating
+import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingStep
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
@@ -151,6 +153,8 @@ class WordBookTest {
         store.prepareFor(Edition.TRIAL)
         learn(20)
         store.addUnlisted(UnlistedAnswer(wordId = 1, text = "식사", answeredAtMillis = 0))
+        store.saveMemo(1, "메모")
+        store.addPostponed(PostponedListening(day = DAY0, wordId = 1, stage = Stage.REVIEW_1, step = 0, retry = false, answersBefore = 0))
         val trial = store.allStates()
         store.prepareFor(Edition.TRIAL) // 시험판끼리 업데이트
         assertEquals(trial, store.allStates())
@@ -158,7 +162,7 @@ class WordBookTest {
         store.prepareFor(Edition.RELEASE)
         assertTrue(store.allStates().isEmpty())
         assertTrue(store.daysBefore(DAY0 + 100, 100).isEmpty())
-        assertTrue(store.unlistedAnswers().isEmpty())
+        assertTrue(store.unlistedAnswers().isEmpty() && store.postponed().isEmpty() && store.memo(1).isEmpty())
         AnswerSource.entries.forEach { assertTrue(store.answers(allDays, it).isEmpty()) }
 
         learn(20)

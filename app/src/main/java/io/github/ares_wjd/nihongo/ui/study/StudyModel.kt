@@ -1,7 +1,5 @@
 package io.github.ares_wjd.nihongo.ui.study
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import io.github.ares_wjd.nihongo.AppGraph
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.AnswerResult
@@ -11,15 +9,18 @@ import io.github.ares_wjd.nihongo.study.Capabilities
 import io.github.ares_wjd.nihongo.study.Card
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.MeaningTyping
+import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Question
 import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.Quiz
 import io.github.ares_wjd.nihongo.study.Rating
+import io.github.ares_wjd.nihongo.study.StudyFlow
 import io.github.ares_wjd.nihongo.study.StudySession
 import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.TypingStep
 import io.github.ares_wjd.nihongo.words.Word
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -44,7 +45,10 @@ sealed interface StudyState {
     data class CardStep(override val id: Int, override val header: Header, override val word: Word) : Step
 
     /** [hint]는 뜻 쓰기의 첫 번째가 정답이 아닐 때의 안내. */
-    data class QuizStep(override val id: Int, override val header: Header, val quiz: Quiz, val hint: TypingHint? = null) : Step {
+    /** [practice]면 듣기를 나중으로 미룰 수 없다. */
+    data class QuizStep(
+        override val id: Int, override val header: Header, val quiz: Quiz, val hint: TypingHint? = null, val practice: Boolean = false,
+    ) : Step {
         override val word get() = quiz.word
     }
 
@@ -62,7 +66,11 @@ sealed interface StudyState {
 }
 
 /** 공부 화면. 순서와 채점은 StudySession, QuizMaker, MeaningTyping이 하고 여기서는 화면에 옮기기만 한다. */
-class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Long, Capabilities) -> StudySession?) : ViewModel(), StudyActions {
+class StudyModel(
+    private val graph: AppGraph,
+    private val scope: CoroutineScope,
+    private val open: AppGraph.(Long, Capabilities) -> StudyFlow?,
+) : StudyActions {
     private val mutableState = MutableStateFlow<StudyState>(StudyState.Loading)
     val state = mutableState.asStateFlow()
 
@@ -71,7 +79,13 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
     /** 일본어 음성 설치 안내를 띄울지. */
     val voiceNotice = mutableVoiceNotice.asStateFlow()
 
-    private lateinit var session: StudySession
+    /** 이 공부가 시작한 날. 04:00을 넘겨도 이 날에 기록된다. */
+    val day: Long = graph.today()
+
+    /** 시작하기 전에는 null. */
+    var session: StudyFlow? = null
+        private set
+    private val flow get() = checkNotNull(session)
     private lateinit var question: Question
     private var typing: MeaningTyping? = null
     private var lastId = 0
@@ -91,7 +105,7 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
             graph.settings.voiceNoticeShown = true
             mutableVoiceNotice.value = true
         }
-        val opened = graph.open(graph.today(), Capabilities(listening = voice == VoiceStatus.READY))
+        val opened = graph.open(day, Capabilities(listening = voice == VoiceStatus.READY))
         if (opened == null) {
             mutableState.value = StudyState.Finished
         } else {
@@ -101,12 +115,12 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
     }
 
     override fun cardSeen(from: StudyState) = act<StudyState.CardStep>(from) {
-        session.cardSeen(spent())
+        (flow as StudySession).cardSeen(spent())
         showNext()
     }
 
     override fun alreadyKnown(from: StudyState) = act<StudyState.CardStep>(from) {
-        session.alreadyKnown(spent())
+        (flow as StudySession).alreadyKnown(spent())
         showNext()
     }
 
@@ -135,9 +149,16 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
 
     override fun dontKnow(from: StudyState) = act<StudyState.QuizStep>(from) { finish(Rating.AGAIN, null, picked = false) { null } }
 
-    /** "지금은 못 들어요" */
-    override fun cannotListen(from: StudyState) = act<StudyState.QuizStep>(from) {
-        session.stopListening()
+    override fun listenLater(from: StudyState) = act<StudyState.QuizStep>(from) {
+        (flow as StudySession).listenLater()
+        showNext()
+    }
+
+    override fun skipListening(from: StudyState) = act<StudyState.QuizStep>(from) {
+        when (val now = flow) {
+            is StudySession -> now.skipListening()
+            is PracticeSession -> now.skipListening()
+        }
         showNext()
     }
 
@@ -164,11 +185,9 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
         graph.speaker.stop()
     }
 
-    override fun onCleared() = graph.speaker.stop()
-
     private fun showNext() {
-        val item = session.next()
-        val header = Header(session.progress, session.remaining)
+        val item = flow.next()
+        val header = Header(flow.progress, flow.remaining)
         shownAt = graph.elapsed()
         when (item) {
             null -> mutableState.value = StudyState.Finished
@@ -181,7 +200,7 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
                 question = item
                 val quiz = graph.quizMaker.make(item, learned(), graph.random)
                 typing = if (quiz is TypingQuiz) graph.engine().meaningTyping(graph.book.judge, item.wordId, graph::now) else null
-                mutableState.value = StudyState.QuizStep(++lastId, header, quiz)
+                mutableState.value = StudyState.QuizStep(++lastId, header, quiz, practice = item.source == AnswerSource.PRACTICE)
                 // 한국어를 보고 일본어를 떠올리는 문제는 소리가 답이므로 답한 뒤에만 들려준다.
                 if (item.type != QuestionType.WORD_CHOICE && quiz !is BuildQuiz) speak(quiz.word)
             }
@@ -192,12 +211,12 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
         val word = graph.book[question.wordId]!!
         // 답을 기록하면 이 단어도 배운 단어가 되므로 설명을 먼저 만든다.
         val line = if (rating.isCorrect) null else explanation()
-        val result = session.answer(rating, spent(), graph.now())
+        val result = flow.answer(rating, spent(), graph.now())
         // 이미 알아요의 가나 조립이 남았으면 답을 보여 주지 않고 바로 낸다.
         if (question.source == AnswerSource.KNOWN_CHECK && result == AnswerResult.CORRECT && question.type == QuestionType.MEANING_TYPING) return showNext()
         mutableState.value = StudyState.AnswerStep(
             id = ++lastId,
-            header = Header(session.progress, session.remaining),
+            header = Header(flow.progress, flow.remaining),
             word = word,
             correct = rating.isCorrect,
             mine = mine.takeIf { !rating.isCorrect },
@@ -207,6 +226,7 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
                 AnswerResult.CORRECT -> null
                 AnswerResult.WRONG_RETRY -> "조금 뒤에 다시 나와요."
                 AnswerResult.WRONG_FINISHED -> "오늘은 그만 나오고 내일 다시 나와요."
+                AnswerResult.PRACTICE_WRONG -> "내일 복습에 다시 나와요."
                 AnswerResult.LEARN_AS_NEW -> "새 단어로 배울게요. 조금 뒤에 다시 나와요."
             },
         )
@@ -223,7 +243,7 @@ class StudyViewModel(private val graph: AppGraph, private val open: AppGraph.(Lo
     }
 
     private fun work(block: suspend () -> Unit) {
-        viewModelScope.launch(graph.worker) { block() }
+        scope.launch(graph.worker) { block() }
     }
 
     private companion object {

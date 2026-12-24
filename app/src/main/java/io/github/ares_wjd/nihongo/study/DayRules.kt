@@ -37,5 +37,6 @@ class DayRules(private val config: StudyConfig, private val goalMinutes: Int) {
         )
     }
 
-    private fun counted(millis: Long) = millis.coerceIn(0, config.maxCountedMillisPerAnswer)
+    /** 자리를 비운 시간이 섞이지 않게 줄인 시간. */
+    fun counted(millis: Long) = millis.coerceIn(0, config.maxCountedMillisPerAnswer)
 }

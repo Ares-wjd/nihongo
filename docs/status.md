@@ -27,13 +27,16 @@
 - **단어 그림 첫 묶음 30장 완료**(뺀 단어 없음) → `docs/pictures.md`, 모음 `docs/pictures.png`. 도구는 `pictures/` 모듈. 화면에는 아직 연결하지 않음
 - **뜻 쓰기 채점·오답 설명**(화면 없음): `MeaningJudge`(판정과 설명), `MeaningTyping`(기회 두 번), Rating에 HARD, 목록에 없던 답 저장. 비슷한말 92개, 다른 형태 62단어 → `docs/plan.md`, `docs/words.md`
 - **문제 화면(화면 1/3)**: 카드, 문제 5종, 답 화면, 소리, 밝음/어두움
-  - `QuizMaker`(보기와 타일), `ui/study/`(`StudyViewModel`이 순서와 채점을 화면에 옮김), `sound/AndroidSpeaker`, `AppGraph`(함께 쓰는 것)
+  - `QuizMaker`(보기와 타일), `ui/study/`(`StudyModel`이 순서와 채점을 화면에 옮김), `sound/AndroidSpeaker`, `AppGraph`(함께 쓰는 것)
   - 화면 시험은 Robolectric으로 하고, 그린 화면을 `app/build/screens`에 남김. 실기기에서는 아직 확인하지 않음
-  - 앱을 열면 바로 공부 화면이 나오고, 다 하면 닫힘(홈은 다음 통)
+- **하루 흐름과 나머지 화면(화면 2/3)**: 메뉴 3개, 오늘, 오늘 완료, 못 들어요, 자유 연습, 단어장, 기록, 설정, 출처, 업데이트
+  - `ui/app/`(`AppModel`이 화면 이동과 값 읽기), `study/PracticeSession`, `data/AppUpdate`(인터넷을 쓰는 유일한 곳)
+  - `StudyViewModel`은 `StudyModel`로 바꿈(공부 한 번에 하나). 남긴 듣기는 `postponed_listening`, 고른 방식은 `listening_day`, 메모는 `word_memo` 표
+  - DB는 아직 배포 전이라 버전 1 그대로 구조를 바꿈. v0.2.0을 낸 뒤에는 버전을 올리고 옮기는 코드가 필요
+  - 실기기에서 확인할 것: 소리와 속도, 한국어 자판, 글꼴, 업데이트 받기와 설치 화면
 
 ## 다음 할 일
-- 화면 2/3, 3/3 지시(홈, 공부 끝, 단어장, 통계, 설정, 정보 화면 등)
-- "지금은 못 들어요"는 임시로 이 묶음에서만 듣기를 뜻 문제로 바꿈. 정확한 규칙은 2/3에서
+- 화면 3/3 지시 → v0.2.0
 
 ## 미결정
 - v0.3.0에 넣을 나머지 단어(전체 약 18,000개)

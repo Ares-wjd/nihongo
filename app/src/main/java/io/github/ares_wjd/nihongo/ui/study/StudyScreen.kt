@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
@@ -90,7 +93,8 @@ interface StudyActions {
     fun build(from: StudyState, kana: String)
     fun type(from: StudyState, text: String)
     fun dontKnow(from: StudyState)
-    fun cannotListen(from: StudyState)
+    fun listenLater(from: StudyState)
+    fun skipListening(from: StudyState)
     fun next(from: StudyState)
     fun speak(word: Word)
 }
@@ -144,13 +148,13 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
         SubButton("이미 알아요", { actions.alreadyKnown(state) })
         MainButton("다음", { actions.cardSeen(state) })
     },
-) { WordDetails(state.word, actions) }
+) { WordDetails(state.word) { actions.speak(state.word) } }
 
-/** 그림, 표기, 가나, 뜻, 다른 읽기, 예문. 카드와 답 화면이 같이 쓴다. */
+/** 그림, 표기, 가나, 뜻, 다른 읽기, 예문. 카드, 답 화면, 단어장이 같이 쓴다. */
 @Composable
-private fun ColumnScope.WordDetails(word: Word, actions: StudyActions) {
+fun ColumnScope.WordDetails(word: Word, onSpeak: () -> Unit) {
     WordPicture(word, Modifier.padding(bottom = 12.dp))
-    WordTitle(word, { actions.speak(word) })
+    WordTitle(word, onSpeak)
     Text(word.meanings.first(), color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 30.sp)
     val others = word.meanings.drop(1)
     if (others.isNotEmpty()) Text(others.joinToString(", "), Modifier.padding(top = 2.dp), color = colors.subText, fontSize = 16.sp, textAlign = TextAlign.Center)
@@ -182,9 +186,36 @@ private fun MeaningPrompt(word: Word) {
 private fun ColumnScope.DontKnow(state: StudyState, actions: StudyActions) =
     QuietButton("모르겠어요", { actions.dontKnow(state) }, Modifier.align(Alignment.CenterHorizontally))
 
+@Composable
+private fun ChoiceBody(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions: StudyActions) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) CannotListenDialog({ actions.listenLater(state) }, { actions.skipListening(state) }) { asking = false }
+    ChoiceContent(state, quiz, actions) { if (state.practice) actions.skipListening(state) else asking = true }
+}
+
+/** "지금은 못 들어요"를 눌렀을 때. */
+@Composable
+private fun CannotListenDialog(onLater: () -> Unit, onSkip: () -> Unit, onClose: () -> Unit) = Dialog(onClose) {
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.background) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("어느 쪽이든 틀린 것으로 세지 않아요", Modifier.padding(bottom = 6.dp), color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Choice("나중에 할게요", "오늘 화면에 남겨 둘게요.", onLater)
+            Choice("오늘은 건너뛸게요", "오늘은 듣기 대신 다른 문제가 나와요.", onSkip)
+        }
+    }
+}
+
+@Composable
+private fun Choice(text: String, detail: String, onClick: () -> Unit) = PanelButton(onClick) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, fontSize = 17.sp, textAlign = TextAlign.Center)
+        Text(detail, color = colors.subText, fontSize = 14.sp, textAlign = TextAlign.Center)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChoiceBody(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions: StudyActions) = ScreenBody(
+private fun ChoiceContent(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions: StudyActions, onCannotListen: () -> Unit) = ScreenBody(
     bottom = {
         for (option in quiz.options) PanelButton({ actions.choose(state, option) }) {
             if (quiz.type == QuestionType.WORD_CHOICE) {
@@ -198,7 +229,7 @@ private fun ChoiceBody(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions: St
         }
         if (quiz.type == QuestionType.LISTENING_CHOICE) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                QuietButton("지금은 못 들어요", { actions.cannotListen(state) })
+                QuietButton("지금은 못 들어요", onCannotListen)
                 QuietButton("모르겠어요", { actions.dontKnow(state) })
             }
         } else {
@@ -317,7 +348,7 @@ private fun AnswerBody(state: StudyState.AnswerStep, actions: StudyActions) = Sc
         }
         MainButton("다음", { actions.next(state) })
     },
-) { WordDetails(state.word, actions) }
+) { WordDetails(state.word) { actions.speak(state.word) } }
 
 /** 일본어 음성이 없을 때 한 번만 보여 주는 안내. */
 @Composable

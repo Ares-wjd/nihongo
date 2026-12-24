@@ -80,6 +80,15 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// 출처 화면이 THIRD_PARTY_NOTICES.md를 그대로 보여 준다. 같은 내용을 두 곳에 적지 않는다.
+val copyNotices by tasks.registering(Copy::class) {
+    from(rootProject.file("THIRD_PARTY_NOTICES.md"))
+    into(layout.buildDirectory.dir("generated/notices"))
+    rename { "notices.md" }
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/notices"))
+tasks.named("preBuild") { dependsOn(copyNotices) }
+
 // Robolectric은 테스트 중에 Android 이미지를 직접 내려받아 네트워크가 흔들리면 실패한다.
 // Gradle이 미리 받아(캐시됨) 폴더에 두고, 테스트는 오프라인으로 돌린다.
 val robolectricSdk: Configuration by configurations.creating { isTransitive = false }
@@ -88,7 +97,7 @@ val prepareRobolectricSdk by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("robolectric-sdk"))
 }
 tasks.withType<Test>().configureEach {
-    maxParallelForks = 2
+    maxParallelForks = 3
     dependsOn(prepareRobolectricSdk)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.path)
