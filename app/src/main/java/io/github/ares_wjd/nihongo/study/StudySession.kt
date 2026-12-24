@@ -1,0 +1,159 @@
+package io.github.ares_wjd.nihongo.study
+
+import java.time.Instant
+
+sealed interface StudyItem {
+    val wordId: String
+}
+
+/** 새 단어를 처음 보여 주는 카드. */
+data class Card(override val wordId: String) : StudyItem
+
+data class Question(
+    override val wordId: String,
+    val type: QuestionType,
+    val stage: Stage,
+    val source: AnswerSource = AnswerSource.STUDY,
+) : StudyItem
+
+/** 오늘 다시 나올 단어. */
+internal data class Pending(
+    val wordId: String,
+    val stage: Stage,
+    /** 첫날 단계(0부터). 복습에서는 쓰지 않는다. */
+    val step: Int,
+    val wrongToday: Int,
+    /** 이 순번부터 낼 수 있다. */
+    val readyAt: Int,
+    /** 틀려서 다시 내는 경우 직전에 틀린 유형. */
+    val retryAfter: QuestionType? = null,
+    val cardMillis: Long = 0,
+)
+
+/** 답한 뒤 화면이 할 일. */
+enum class AnswerResult {
+    CORRECT,
+
+    /** 정답을 보여 준다. 나중에 다시 나온다. */
+    WRONG_RETRY,
+
+    /** 오늘 너무 많이 틀렸다. 카드만 보여 주고 오늘은 끝낸다. */
+    WRONG_FINISHED,
+}
+
+/**
+ * 하루 공부의 순서를 정한다. [next]로 문제를 받고 [cardSeen], [alreadyKnown], [answer] 중 하나로 넘긴다.
+ *
+ * 순서: 낼 때가 된 단어 → 새 카드와 복습을 번갈아 → 둘 다 없으면 아직 때가 안 된 단어를 앞당김.
+ */
+class StudySession internal constructor(
+    val day: Long,
+    private val engine: StudyEngine,
+    private val config: StudyConfig,
+    private val catalog: WordCatalog,
+    private val picker: QuestionPicker,
+    reviews: List<WordState>,
+    newWords: List<String>,
+    unfinished: List<Pending>,
+) {
+    private val reviews = ArrayDeque(reviews)
+    private val newWords = ArrayDeque(newWords)
+    private val pending = unfinished.toMutableList()
+
+    /** 지금까지 끝낸 카드와 문제 수. */
+    private var position = 0
+    private var lastWasCard = false
+    private var lastWordId: String? = null
+
+    private var current: StudyItem? = null
+    private var active: Pending? = null
+
+    /** 지금 풀 것. 넘기기 전에는 같은 것을 돌려준다. 끝났으면 null. */
+    fun next(): StudyItem? {
+        current?.let { return it }
+        val ready = pending.filter { it.readyAt <= position && it.wordId != lastWordId }.minByOrNull { it.readyAt }
+        val item = when {
+            ready != null -> ask(ready)
+            newWords.isNotEmpty() && (reviews.isEmpty() || !lastWasCard) -> Card(newWords.removeFirst())
+            reviews.isNotEmpty() -> reviews.removeFirst().let { ask(Pending(it.wordId, it.stage, 0, 0, position)) }
+            else -> pending.minWithOrNull(compareBy({ it.wordId == lastWordId }, { it.readyAt }))?.let(::ask)
+        }
+        current = item
+        return item
+    }
+
+    /** 카드를 다 봤다. [viewMillis]는 카드를 본 시간. */
+    fun cardSeen(viewMillis: Long) {
+        val card = current as? Card ?: error("카드가 아님: $current")
+        finishItem(card)
+        pending += Pending(card.wordId, Stage.FIRST_DAY, 0, 0, position + config.firstDayGaps[0], cardMillis = viewMillis)
+    }
+
+    /** 카드에서 "이미 알아요"를 눌렀다. 바로 뜻 쓰기, 가나 조립을 낸다. */
+    fun alreadyKnown() {
+        val card = current as? Card ?: error("카드가 아님: $current")
+        current = Question(card.wordId, KNOWN_CHECKS.first(), Stage.FIRST_DAY, AnswerSource.KNOWN_CHECK)
+    }
+
+    fun answer(correct: Boolean, durationMillis: Long, at: Instant): AnswerResult {
+        val question = current as? Question ?: error("문제가 아님: $current")
+        if (question.source == AnswerSource.KNOWN_CHECK) return answerKnownCheck(question, correct, durationMillis, at)
+
+        val word = checkNotNull(active)
+        engine.record(question, correct, durationMillis, word.cardMillis, day, at)
+        finishItem(question)
+
+        if (correct) {
+            val step = word.step + 1
+            if (word.stage == Stage.FIRST_DAY && step < config.firstDayGaps.size) {
+                pending += word.copy(step = step, readyAt = position + config.firstDayGaps[step], retryAfter = null, cardMillis = 0)
+            }
+            return AnswerResult.CORRECT
+        }
+        val wrong = word.wrongToday + 1
+        if (wrong >= config.maxWrongPerDay) return AnswerResult.WRONG_FINISHED
+        pending += word.copy(wrongToday = wrong, readyAt = position + config.retryGap, retryAfter = question.type, cardMillis = 0)
+        return AnswerResult.WRONG_RETRY
+    }
+
+    private fun answerKnownCheck(question: Question, correct: Boolean, durationMillis: Long, at: Instant): AnswerResult {
+        engine.record(question, correct, durationMillis, 0, day, at)
+        if (!correct) {
+            // 정답을 보여 준 것이 카드를 대신하고, 이후는 보통 새 단어와 같다.
+            finishItem(question)
+            pending += Pending(question.wordId, Stage.FIRST_DAY, 0, 0, position + config.firstDayGaps[0])
+            return AnswerResult.WRONG_RETRY
+        }
+        val nextCheck = KNOWN_CHECKS.getOrNull(KNOWN_CHECKS.indexOf(question.type) + 1)
+        if (nextCheck != null) {
+            current = question.copy(type = nextCheck)
+        } else {
+            engine.recordKnown(question.wordId, day)
+            finishItem(question)
+        }
+        return AnswerResult.CORRECT
+    }
+
+    private fun ask(word: Pending): Question {
+        pending.remove(word)
+        active = word
+        val type = when {
+            word.retryAfter != null -> picker.easierThan(word.retryAfter)
+            word.stage == Stage.FIRST_DAY -> picker.forFirstDay(word.step)
+            else -> picker.forReview(word.stage, catalog.kanaLength(word.wordId))
+        }
+        return Question(word.wordId, type, word.stage)
+    }
+
+    private fun finishItem(item: StudyItem) {
+        position++
+        lastWasCard = item is Card
+        lastWordId = item.wordId
+        current = null
+        active = null
+    }
+
+    private companion object {
+        val KNOWN_CHECKS = listOf(QuestionType.MEANING_TYPING, QuestionType.KANA_BUILD)
+    }
+}
