@@ -42,7 +42,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** 예문의 소리, 가나, 누르면 나오는 뜻. 1번 단어의 예문은 何が食べたいですか。 */
+/** 예문의 소리, 가나, 누르면 나오는 뜻. 9번 단어(食べる)의 예문은 何が食べたいですか。 */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w360dp-h740dp-xhdpi")
@@ -50,7 +50,7 @@ class ExampleTest : AppScreens() {
     private val hint = "문장에서 모르는 곳을 눌러 보세요"
     private val sentence = "何が食べたいですか。"
 
-    private fun openWord(id: Int = 1) {
+    private fun openWord(id: Int = 9) {
         model!!.openWord(id)
         rule.waitForIdle()
     }
@@ -114,7 +114,7 @@ class ExampleTest : AppScreens() {
     @Config(qualifiers = "w320dp-h568dp-xhdpi")
     fun `작은 화면에 가장 큰 글자여서 줄이 바뀌어도 누른 곳이 맞다`() {
         open(fontScale = 2f)
-        for (id in listOf(1, 75, 106, 116, 200)) {
+        for (id in listOf(9, 101, 146, 161, 164, 200, 234, 268, 283, 293)) {
             openWord(id)
             val example = app.graph.book[id]!!.example!!
             for (parts in example.chunks) {
@@ -154,9 +154,9 @@ class ExampleTest : AppScreens() {
     @Test
     fun `한자가 없는 예문에는 가나 줄이 없다`() {
         val book = app.graph.book
-        assertNull(book[34]!!.example!!.reading) // もっとありますか？
-        assertEquals("だいじょうぶ うん だいじょうぶ", book[50]!!.example!!.reading)
-        assertEquals("もう にさんにち まって ください", book[22]!!.example!!.reading)
+        assertNull(book[40]!!.example!!.reading) // もっとありますか？
+        assertEquals("だいじょうぶ うん だいじょうぶ", book[56]!!.example!!.reading)
+        assertEquals("もう にさんにち まって ください", book[64]!!.example!!.reading)
         for (word in book.words) word.example!!.run { assertEquals(word.word, ja.any { it in '一'..'鿿' }, reading != null) }
     }
 
@@ -253,7 +253,7 @@ class ExampleTest : AppScreens() {
 
     @Test
     fun `화면을 돌려도 펼친 뜻이 남고 안내를 또 세지 않는다`() {
-        val word = app.graph.book[1]!!
+        val word = app.graph.book[9]!!
         var asked = 0
         val actions = object : ExampleActions {
             override fun speakExample(example: Example) = Unit

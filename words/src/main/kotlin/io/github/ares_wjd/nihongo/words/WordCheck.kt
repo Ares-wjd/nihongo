@@ -11,11 +11,9 @@ object WordCheck {
         val shown = words.filter { !it.hidden }
 
         if (words.map { it.id }.sorted() != (1..words.size).toList()) add("고유 번호가 1부터 빈칸과 중복 없이 이어지지 않음")
-        if (shown.mapNotNull { it.order }.sorted() != (1..shown.size).toList()) add("순서 번호가 1부터 빈칸과 중복 없이 이어지지 않음")
+        // 고유 번호가 1부터 이어지므로 순서 번호도 이어진다. 단어를 뒤에 붙이거나 숨겨도 다른 단어의 순서는 움직이지 않는다.
+        shown.filter { it.order != it.id }.forEach { add("${it.label}: 순서 번호(${it.order})가 고유 번호와 다름") }
         words.filter { it.hidden && it.order != null }.forEach { add("${it.label}: 숨긴 단어에 순서 번호가 있음") }
-        if (shown.sortedBy { it.order ?: Int.MAX_VALUE }.map { it.id } != WordOrder(groups).arrange(words)) {
-            add("저장된 순서가 스크립트 결과와 다름. ./gradlew :words:orderWords 를 실행할 것")
-        }
 
         if (file.dataVersion < 0 || runCatching { java.time.LocalDate.parse(file.date) }.isFailure) add("단어 자료 번호나 날짜가 이상함(${file.dataVersion}, ${file.date})")
         if (previous != null) addAll(numberNotRaised(previous, file, previousArt?.let { samePictures(previous.pictures(it), file.pictures(art)) } ?: true))
@@ -29,6 +27,10 @@ object WordCheck {
         groups.forEachIndexed { i, group ->
             if (group.distance <= 0 || group.ids.size < 2 || group.ids.toSet().size != group.ids.size) add("묶음 ${i + 1}: 칸 수나 번호가 잘못됨")
             (group.ids - ids).forEach { add("묶음 ${i + 1}: 없는 고유 번호 $it") }
+            // 순서대로 세워 이웃끼리만 견주면 나머지는 그보다 멀다.
+            shown.filter { it.id in group.ids && it.order != null }.sortedBy { it.order }.zipWithNext { a, b ->
+                if (b.order!! - a.order!! < group.distance) add("묶음 ${i + 1}: ${a.label}와 ${b.label}이 ${group.distance}칸보다 가까움(${b.order - a.order}칸)")
+            }
         }
 
         if (previous?.edition == Edition.RELEASE) addAll(changesFrom(previous, file))

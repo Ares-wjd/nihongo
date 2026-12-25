@@ -217,9 +217,10 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
 
     override fun <T> transaction(block: () -> T): T = db.runInTransaction<T> { block() }
 
-    override fun prepareFor(edition: Edition) = transaction {
+    override fun prepareFor(edition: Edition): Boolean = transaction {
         val recorded = dao.edition()
-        if (recorded == Edition.TRIAL && edition == Edition.RELEASE) {
+        val empties = recorded == Edition.TRIAL && edition == Edition.RELEASE
+        if (empties) {
             dao.deleteTrialStates()
             dao.deleteTrialAnswers()
             dao.deleteTrialDays()
@@ -229,6 +230,7 @@ class RoomStudyStore(private val db: StudyDatabase) : StudyStore {
             dao.deleteTrialRelearn()
         }
         if (recorded != Edition.RELEASE) dao.saveInfo(RecordInfo(edition))
+        empties
     }
 
     fun lastAnsweredAt(): Long? = dao.lastAnsweredAt()

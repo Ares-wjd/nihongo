@@ -58,7 +58,9 @@ class FakeLogin(var answer: Login = Login.Allowed(TOKEN)) : DriveLogin {
 }
 
 /** 저장 공간이 따로인 휴대폰 한 대. */
-class Phone(base: Context, private val name: String, val drive: FakeDrive, val edition: Edition = Edition.TRIAL) {
+class Phone(base: Context, private val name: String, val drive: FakeDrive, edition: Edition = Edition.TRIAL) {
+    var edition = edition
+        private set
     private val root = File(base.cacheDir, "phones/$name").apply { mkdirs() }
     val context: Context = object : ContextWrapper(base) {
         override fun getApplicationContext() = this
@@ -87,6 +89,13 @@ class Phone(base: Context, private val name: String, val drive: FakeDrive, val e
     fun restart() {
         settings = Settings(context)
         backup = create()
+    }
+
+    /** 정식판으로 업데이트하고 다시 연다. */
+    fun update() {
+        edition = Edition.RELEASE
+        store = openStore()
+        restart()
     }
 
     val state get() = backup.state.value

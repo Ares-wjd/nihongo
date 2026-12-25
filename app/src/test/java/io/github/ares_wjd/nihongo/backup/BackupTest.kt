@@ -420,6 +420,47 @@ class BackupTest {
     }
 
     @Test
+    fun `드라이브에 저장하던 휴대폰을 정식판으로 업데이트하면 시험판의 기록이 돌아오지도, 섞여 올라가지도 않는다`() = test {
+        val phone = phone("a")
+        phone.study()
+        phone.backup.connect()
+        phone.study(DAY0 + 1)
+        phone.backup.saveQuietly()
+        phone.study(DAY0 + 2) // 올리지 못한 공부가 남은 채로 업데이트한다.
+        val trial = drive.files.toList()
+        assertEquals(2, trial.size)
+        val unsaved = phone.store.startedWordIds()
+
+        phone.update()
+        phone.backup.saveQuietly() // 앱을 열 때 하는 일
+        assertTrue(phone.state.connected)
+        assertNull(phone.state.question)
+        assertNull(phone.state.problem)
+        assertTrue(phone.store.startedWordIds().isEmpty())
+        assertEquals(trial, drive.files) // 빈 기록도 시험판의 기록도 올리지 않는다.
+        phone.backup.loadChoices()
+        assertTrue(phone.state.choices!!.first.all { it.status == Status.OTHER_EDITION })
+        for (saved in phone.state.choices!!.first) phone.backup.restore(saved)
+        assertTrue(phone.store.allStates().isEmpty())
+
+        phone.study(DAY0 + 3)
+        val learned = phone.store.startedWordIds()
+        assertTrue(learned.size < unsaved.size)
+        phone.backup.saveQuietly()
+        val release = drive.files.last()
+        assertEquals(listOf("RELEASE", "${learned.size}"), listOf(release.about["edition"], release.about["words"]))
+
+        // 새 휴대폰의 정식판에는 정식판의 기록만 들어간다.
+        val new = phone("b", Edition.RELEASE)
+        new.backup.connect()
+        assertEquals(release.id, new.state.question!!.saved.id)
+        new.backup.restore(new.state.question!!.saved)
+        assertEquals(phone.everything(), new.everything())
+        new.store.prepareFor(Edition.RELEASE)
+        assertEquals(phone.everything(), new.everything())
+    }
+
+    @Test
     fun `연결을 끊으면 드라이브의 기록은 남고 더 올리지 않는다`() = test {
         val phone = phone("a")
         phone.study()

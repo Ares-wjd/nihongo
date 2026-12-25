@@ -18,7 +18,7 @@ object LargeWords {
     private val source = File("../words/data")
     private val base by lazy { WordJson.readWords(source.resolve("words.json").readText()).words }
 
-    fun make(count: Int) = WordFile(Edition.TRIAL, (0 until count).map { i -> grow(base[i % base.size], i / base.size, i + 1) })
+    fun make(count: Int) = WordFile(Edition.RELEASE, (0 until count).map { i -> grow(base[i % base.size], i / base.size, i + 1) })
 
     /** [make]한 단어 앞에서부터 [pictures]개가 저마다 다른 그림을 갖게 한다. 실제 그림의 점을 조금씩 옮겨 만든다. */
     fun draw(file: WordFile, pictures: Int): Pair<WordFile, Map<String, ByteArray>> {

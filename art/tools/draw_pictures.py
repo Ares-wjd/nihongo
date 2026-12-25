@@ -7,7 +7,7 @@ from pathlib import Path
 from kit import *
 
 ART = Path(__file__).resolve().parent.parent
-WAITING = {"pic_yoku", "pic_ooi"}  # 아직 words.json에 없는 단어. art/waiting에 둔다.
+WAITING = set()  # 아직 words.json에 없는 단어의 그림 이름. art/waiting에 둔다.
 
 
 def pic_nani(p):

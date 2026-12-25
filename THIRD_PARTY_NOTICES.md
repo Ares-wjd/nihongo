@@ -29,6 +29,43 @@ SOFTWARE.
 
 ```
 
+## 단어 자료
+`words/data`의 단어 자료(고유 번호, 표기, 가나, 뜻, 순서)는 여러 자료를 합치고 고쳐서 만들었으며 CC BY-SA 4.0(https://creativecommons.org/licenses/by-sa/4.0/)으로 제공함. 자료마다의 출처와 라이선스는 `words/data/sources.txt`에 있고 앱의 출처 화면에도 그대로 나옴. 예문은 아래 Tatoeba 절.
+
+## TUBELEX
+단어의 빈도를 볼 때 씀(https://github.com/naist-nlp/tubelex). 원래 자료는 저장소와 앱에 없음.
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2022-4 Adam Nohejl
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ## Tatoeba
 `words/data/words.json`의 예문 중 출처가 `tatoeba`인 일본어 문장은 Tatoeba(https://tatoeba.org)에서 고른 것이며 고치지 않음.
 라이선스는 CC BY 2.0 FR(https://creativecommons.org/licenses/by/2.0/fr/). 문장마다 번호와 작성자를 파일에 함께 적음. 한국어 번역은 이 저장소에서 직접 씀.

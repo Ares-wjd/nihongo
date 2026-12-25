@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 class LongWordTest : AppScreens() {
     private fun check(fontScale: Float) {
         val real = app.graph.book.words
-        // 지금 단어 파일에는 없는 10글자. 앞의 것은 그림이 있고, 뒤의 것은 한자뿐이고 가나가 더 길다.
+        // 앞의 것은 지금 가장 긴 단어(10글자)에 그림을 붙인 것, 뒤의 것은 단어 파일에 없는 것으로 한자뿐이고 가나가 더 길다.
         val long = listOf(
             real[0].copy(word = "よろしくお願いします", kana = "よろしくおねがいします"),
             real[0].copy(word = "日本語能力試験勉強会", kana = "にほんごのうりょくしけんべんきょうかい", image = null),

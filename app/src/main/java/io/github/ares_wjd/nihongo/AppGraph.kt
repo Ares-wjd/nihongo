@@ -85,7 +85,8 @@ class AppGraph(
     }
 
     val store: RoomStudyStore by lazy { openStore(context).also {
-        it.prepareFor(book.edition)
+        // 문제 비율은 시험판의 기록에 맞춰 조정한 것이라 기록과 함께 버린다. 다른 설정은 남긴다.
+        if (it.prepareFor(book.edition)) settings.forgetRatios()
         applyCorrections(it, book, today())
     } }
     val backup = Backup(

@@ -126,11 +126,10 @@ class StudyScreenTest {
     @Test
     fun `카드에서 문제로 넘어가고 닫으면 이어진다`() {
         open()
-        rule.onNodeWithText("食べる").assertIsDisplayed()
-        rule.onNodeWithText("たべる").assertIsDisplayed()
-        rule.onNodeWithText("먹다").assertIsDisplayed()
-        rule.onNodeWithText("何が食べたいですか。").assertExists()
-        assertEquals(listOf("たべる"), app.speaker.spoken)
+        rule.onNodeWithText("する").assertIsDisplayed() // 가나뿐인 단어는 가나를 한 번만 보인다.
+        rule.onNodeWithText("하다").assertIsDisplayed()
+        rule.onNodeWithText("今から何をしたいですか。").assertExists()
+        assertEquals(listOf("する"), app.speaker.spoken)
         rule.onNodeWithContentDescription("남은 문제 30개").assertIsDisplayed()
         rule.onNodeWithText("이미 알아요").assertHeightIsAtLeast(54.dp)
         rule.onNodeWithText("다음").assertHeightIsAtLeast(54.dp).performClick()
@@ -145,6 +144,17 @@ class StudyScreenTest {
         val next = again.state.value as StudyState.Step
         assertEquals(29, next.header.remaining)
         assertEquals(header.progress, next.header.progress, 0.001f)
+    }
+
+    @Test
+    fun `한자가 있는 단어의 카드에는 가나도 나온다`() {
+        open()
+        until { it is StudyState.CardStep && it.word.word == "食べる" }
+        rule.onNodeWithText("食べる").assertIsDisplayed()
+        rule.onNodeWithText("たべる").assertIsDisplayed()
+        rule.onNodeWithText("먹다").assertIsDisplayed()
+        rule.onNodeWithText("何が食べたいですか。").assertExists()
+        assertEquals("たべる", app.speaker.spoken.last())
     }
 
     @Test
@@ -201,16 +211,16 @@ class StudyScreenTest {
 
     @Test
     fun `뜻 쓰기는 완료 키로 내고 안내에 따라 답이 남거나 비워진다`() {
-        addReviews(listOf(13), Stage.REVIEW_1) // 行く
+        addReviews(listOf(3), Stage.REVIEW_1) // 行く
         // 첫 복습에서 뜻 쓰기가 나오는 난수를 찾는다.
-        val seed = (1..50).first { s -> app.close(); app = TestApp(seed = s); addReviews(listOf(13), Stage.REVIEW_1)
+        val seed = (1..50).first { s -> app.close(); app = TestApp(seed = s); addReviews(listOf(3), Stage.REVIEW_1)
             val probe = StudyModel(app.graph, app.scope) { day, c -> engine().startSession(day, random, c) }
             var found = false
-            repeat(3) { val v = probe.state.value; if (v is StudyState.CardStep) probe.cardSeen(v) else if (v is StudyState.QuizStep && v.word.id == 13) found = v.quiz is TypingQuiz }
+            repeat(3) { val v = probe.state.value; if (v is StudyState.CardStep) probe.cardSeen(v) else if (v is StudyState.QuizStep && v.word.id == 3) found = v.quiz is TypingQuiz }
             found
         }
         app.close()
-        open(TestApp(seed = seed).also { app = it; addReviews(listOf(13), Stage.REVIEW_1) })
+        open(TestApp(seed = seed).also { app = it; addReviews(listOf(3), Stage.REVIEW_1) })
         until { quiz(QuestionType.MEANING_TYPING)(it) }
         val field = rule.onNodeWithTag("meaning")
         rule.onNodeWithText("확인").assertIsNotEnabled()

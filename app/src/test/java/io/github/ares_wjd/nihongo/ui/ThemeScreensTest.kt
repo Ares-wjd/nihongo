@@ -72,7 +72,7 @@ class ThemeScreensTest : AppScreens() {
     @Test
     fun `여백의 머리줄은 진행 막대 아래에 있다`() {
         theme = AppTheme.PLAIN
-        preview = StudyState.CardStep(1, Header(0.3f, 9), app.graph.book[1]!!, "새 단어")
+        preview = StudyState.CardStep(1, Header(0.3f, 9), app.graph.book[9]!!, "새 단어")
         open()
         assertEquals(4f, rule.onNodeWithContentDescription("닫기").getUnclippedBoundsInRoot().top.value, 0.6f)
         assertEquals(92f, rule.onNodeWithTag("picture").getUnclippedBoundsInRoot().top.value, 1f)
@@ -90,18 +90,18 @@ class ThemeScreensTest : AppScreens() {
         val book = app.graph.book
         val header = Header(0.35f, 12)
         fun step(id: Int, name: String, title: String? = null, state: (Int) -> StudyState) { preview = state(id); shoot(name, title) }
-        step(900, "02-card", "카드") { StudyState.CardStep(it, header, book[1]!!, "새 단어") }
-        step(901, "03-choice", "뜻 고르기") { StudyState.QuizStep(it, header, ChoiceQuiz(book[4]!!, QuestionType.MEANING_CHOICE, listOf(4, 14, 19, 18).map { id -> book[id]!! })) }
-        step(902, "04-word-choice") { StudyState.QuizStep(it, header, ChoiceQuiz(book[1]!!, QuestionType.WORD_CHOICE, listOf(3, 1, 23, 31).map { id -> book[id]!! })) }
-        step(903, "05-wrong", "틀린 답") { StudyState.AnswerStep(it, header, book[1]!!, false, "마시다", true, "마시다는 飲む의 뜻이에요.", "조금 뒤에 다시 나와요.") }
+        step(900, "02-card", "카드") { StudyState.CardStep(it, header, book[9]!!, "새 단어") }
+        step(901, "03-choice", "뜻 고르기") { StudyState.QuizStep(it, header, ChoiceQuiz(book[10]!!, QuestionType.MEANING_CHOICE, listOf(10, 92, 24, 17).map { id -> book[id]!! })) }
+        step(902, "04-word-choice") { StudyState.QuizStep(it, header, ChoiceQuiz(book[9]!!, QuestionType.WORD_CHOICE, listOf(13, 9, 22, 46).map { id -> book[id]!! })) }
+        step(903, "05-wrong", "틀린 답") { StudyState.AnswerStep(it, header, book[9]!!, false, "마시다", true, "마시다는 飲む의 뜻이에요.", "조금 뒤에 다시 나와요.") }
         step(904, "06-right") { StudyState.AnswerStep(it, header, book[143]!!, true, null, false, null, null) }
-        step(905, "07-typing") { StudyState.QuizStep(it, header, TypingQuiz(book[31]!!)) }
-        step(906, "08-build") { StudyState.QuizStep(it, header, BuildQuiz(book[101]!!, "ハパンバ".toList())) }
-        step(907, "09-write", "가나 쓰기") { StudyState.QuizStep(it, header, WriteQuiz(book[110]!!)) }
-        step(908, "10-listening") { StudyState.QuizStep(it, header, ChoiceQuiz(book[4]!!, QuestionType.LISTENING_CHOICE, listOf(4, 14, 19, 18).map { id -> book[id]!! })) }
+        step(905, "07-typing") { StudyState.QuizStep(it, header, TypingQuiz(book[46]!!)) }
+        step(906, "08-build") { StudyState.QuizStep(it, header, BuildQuiz(book[103]!!, "ハパンバ".toList())) }
+        step(907, "09-write", "가나 쓰기") { StudyState.QuizStep(it, header, WriteQuiz(book[73]!!)) }
+        step(908, "10-listening") { StudyState.QuizStep(it, header, ChoiceQuiz(book[10]!!, QuestionType.LISTENING_CHOICE, listOf(10, 92, 24, 17).map { id -> book[id]!! })) }
         preview = null
         model!!.select(Tab.WORDS); shoot("11-words", "단어장")
-        model!!.openWord(41); shoot("12-word")
+        model!!.openWord(82); shoot("12-word")
         model!!.select(Tab.SETTINGS); shoot("13-settings", "설정")
         model!!.home(); model!!.openRecords(); shoot("14-records", "기록")
         model!!.home(); model!!.openPractice(); shoot("15-practice")

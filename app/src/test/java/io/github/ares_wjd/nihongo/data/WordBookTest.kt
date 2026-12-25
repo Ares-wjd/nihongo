@@ -25,7 +25,6 @@ import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordJson
 import io.github.ares_wjd.nihongo.words.WordCheck
 import io.github.ares_wjd.nihongo.words.WordFile
-import io.github.ares_wjd.nihongo.words.WordOrder
 import io.github.ares_wjd.nihongo.words.WordPack
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,9 +62,9 @@ class WordBookTest {
     }
 
     @Test
-    fun `시험판 200개는 두 번호가 같고 순서대로 나온다`() {
-        assertEquals(Edition.TRIAL, book.edition)
-        assertEquals((1..200).toList(), book.orderedIds)
+    fun `정식판 300개는 두 번호가 같고 순서대로 나온다`() {
+        assertEquals(Edition.RELEASE, book.edition)
+        assertEquals((1..300).toList(), book.orderedIds)
         assertTrue(words.all { it.id == it.order })
         val first = StudyEngine(store, book, 10).startSession(DAY0, Random(1)).finish().filterIsInstance<Card>().map { it.wordId }
         assertEquals((1..10).toList(), first)
@@ -86,7 +85,7 @@ class WordBookTest {
         listOf("잘 먹었습니다", "잘 먹었어요", "잘 먹었어").forEach { assertEquals(TypingStep.Correct(Rating.GOOD), type(idOf("ごちそうさま"), it)) }
 
         assertEquals(TypingStep.Wrong("물은 다른 단어의 뜻이에요."), type(taberu, "물", "물"))
-        learn(20) // 水는 18번
+        learn(20) // 水는 17번
         assertEquals(TypingStep.Wrong("물은 水(みず)예요."), type(taberu, "물", "물"))
         assertEquals(TypingStep.Wrong("왔다는 来た(きた)예요."), type(idOf("来る"), "왔다", "왔다"))
 
@@ -114,51 +113,51 @@ class WordBookTest {
     @Test
     fun `단어의 그림이 앱에 든 묶음에서 열린다`() {
         val pictured = words.filter { it.image != null }
-        assertEquals(129, pictured.size)
-        assertEquals(126, book.pack.pictureCount) // やる와 する, 母와 お母さん, 父와 お父さん은 같은 그림
+        assertEquals(148, pictured.size)
+        assertEquals(143, book.pack.pictureCount) // やる와 する, 母와 お母さん, 父와 お父さん, 考える와 思う, 子와 子供는 같은 그림
         for (word in words) assertEquals(word.word, word.image != null, book.pack.picture(word.id) != null)
     }
 
     @Test
-    fun `50개를 배운 뒤 넣은 중요도 6 단어가 다음에 나오고 기록은 그대로`() {
+    fun `50개를 배운 뒤 뒤에 붙인 단어는 맨 뒤에 나오고 앞의 순서와 기록은 그대로`() {
         val last = learn(50)
         val states = store.allStates()
         val answers = store.answers(allDays, AnswerSource.STUDY)
         assertEquals((1..50).toList(), states.map { it.wordId }.sorted())
 
-        val added = words[0].copy(id = 201, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 단어"), importance = 6, topic = "생활", example = words[0].example)
-        val updated = WordOrder(book.pack.groups).renumber(words + added)
-        assertTrue(updated.last().order!! < 50)
-        assertTrue(WordCheck.check(WordFile(Edition.TRIAL, updated), book.pack.groups).all { "예문 위치" in it || "배우는 단어의 사전형" in it }) // 빌려 온 예문이라 이것만 걸린다.
+        val added = words.single { it.word == "食べる" }.copy(id = 301, order = 301, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 단어"), importance = 6, topic = "생활")
+        val updated = words + added // 중요도가 높아도 앞으로 오지 않는다.
+        assertTrue(WordCheck.check(WordFile(Edition.RELEASE, updated), book.pack.groups).all { "예문 위치" in it || "배우는 단어의 사전형" in it }) // 빌려 온 예문이라 이것만 걸린다.
 
         val engine = StudyEngine(store, WordBook(WordPack.of(updated, book.pack.groups)), 10)
-        assertEquals(201, engine.plan(last + 1).newWords.first())
+        assertEquals((1..301).toList(), WordBook(WordPack.of(updated, book.pack.groups)).orderedIds)
+        assertEquals(51, engine.plan(last + 1).newWords.first())
         assertEquals(states, store.allStates())
         assertEquals(answers, store.answers(allDays, AnswerSource.STUDY))
         engine.startSession(last + 1, Random(2)).finish()
-        assertEquals(last + 1, store.state(201)!!.startedDay)
+        assertEquals(last + 1, store.state(51)!!.startedDay)
     }
 
     @Test
     fun `인정 뜻만 늘면 기록과 복습 날짜가 그대로이고, 뜻을 정정하면 그 단어만 되돌린다`() {
         val last = learn(20)
         val states = store.allStates()
-        fun open(change: (Word) -> Word) = WordBook(WordPack.of(words.map { if (it.id == 5) change(it) else it }, book.pack.groups)).also { applyCorrections(store, it, last + 1) }
+        fun open(change: (Word) -> Word) = WordBook(WordPack.of(words.map { if (it.id == 9) change(it) else it }, book.pack.groups)).also { applyCorrections(store, it, last + 1) }
 
         val wider = open { it.copy(meanings = it.meanings + "새로 안 뜻") }
         assertEquals(states, store.allStates())
-        assertEquals(Verdict.Correct, wider.judge.judge(5, "새로 안 뜻"))
+        assertEquals(Verdict.Correct, wider.judge.judge(9, "새로 안 뜻"))
 
         val fixed = open { it.copy(meanings = listOf("고친 뜻"), corrections = listOf(Correction(1, listOf(CorrectionKind.MEANING)))) }
-        assertEquals(states.filter { it.wordId != 5 }, store.allStates())
-        assertEquals(5, StudyEngine(store, fixed, 10).plan(last + 1).newWords.first())
-        assertEquals(Verdict.Unlisted, fixed.judge.judge(5, words.single { it.id == 5 }.meanings.first()))
+        assertEquals(states.filter { it.wordId != 9 }, store.allStates())
+        assertEquals(9, StudyEngine(store, fixed, 10).plan(last + 1).newWords.first())
+        assertEquals(Verdict.Unlisted, fixed.judge.judge(9, words.single { it.id == 9 }.meanings.first()))
     }
 
     @Test
     fun `숨긴 단어는 새 단어와 복습에 나오지 않고 기록은 남는다`() {
         val last = learn(20)
-        val hiddenBook = WordBook(WordPack.of(WordOrder(book.pack.groups).renumber(words.map { if (it.id in listOf(3, 25)) it.copy(hidden = true) else it })))
+        val hiddenBook = WordBook(WordPack.of(words.map { if (it.id in listOf(3, 25)) it.copy(hidden = true, order = null) else it }))
         val engine = StudyEngine(store, hiddenBook, 10)
         for (day in last + 1..last + 30) {
             val items = engine.startSession(day, Random(day)).finish().map { it.wordId }

@@ -20,7 +20,7 @@ class WordArtTest {
     ).toBytes()
 
     private val pictures = mapOf("pic_a" to art(1), "pic_b" to art(2), "pic_unused" to art(3))
-    private fun file(vararg images: String?, version: Int = 4) = WordFile(Edition.TRIAL, WordOrder(emptyList()).renumber(images.mapIndexed { i, image -> word(i + 1, TOPICS[i % TOPICS.size]).copy(image = image) }), version, "2027-01-02")
+    private fun file(vararg images: String?, version: Int = 4) = WordFile(Edition.TRIAL, images.mapIndexed { i, image -> word(i + 1, TOPICS[i % TOPICS.size]).copy(image = image) }, version, "2027-01-02")
 
     @Test
     fun `적은 대로 읽는다`() {
@@ -128,8 +128,11 @@ class WordArtTest {
     fun `그림이 없던 형식으로 내보낸 단어와도 비교할 수 있다`() {
         val old = WordBundle.open(File("../app/src/test/resources/released/words-0.5.2.zip").readBytes())
         assertEquals(listOf(1, 2, 200, 0), listOf(old.format, old.dataVersion, old.size, old.pictureCount))
-        val now = WordJson.readWords(File("data/words.json").readText())
-        assertEquals(emptyList<String>(), WordCheck.checkAgainstPublished(WordBundle.toFile(old), now).filter { "번호(dataVersion" !in it })
-        assertTrue(WordCheck.checkAgainstPublished(WordBundle.toFile(old), now.copy(words = now.words.drop(1))).any { "없음" in it })
+        val trial = WordBundle.toFile(old)
+        val next = trial.copy(dataVersion = 3)
+        assertEquals(emptyList<String>(), WordCheck.checkAgainstPublished(trial, next))
+        assertTrue(WordCheck.checkAgainstPublished(trial, next.copy(words = next.words.drop(1))).any { "없음" in it })
+        // 정식판은 번호를 새로 매겼으므로 시험판과 견주지 않는다.
+        assertEquals(emptyList<String>(), WordCheck.checkAgainstPublished(trial, WordJson.readWords(File("data/words.json").readText())))
     }
 }

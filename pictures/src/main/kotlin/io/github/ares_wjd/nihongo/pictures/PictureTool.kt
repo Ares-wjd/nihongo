@@ -66,6 +66,10 @@ class PictureFiles(root: File) {
                 g.color = if (side == 0) Color(0x2B3338) else Color(0xE6EBEE)
                 g.font = Font(Font.SANS_SERIF, Font.PLAIN, 14)
                 val label = words.joinToString(", ") { "${it.word} ${it.meanings.first().substringBefore('(')}" }
+                // 한 그림을 함께 쓰는 단어들은 이름이 길어 칸을 넘으면 글자를 줄인다.
+                val font = g.font
+                val wide = g.fontMetrics.stringWidth(label)
+                if (wide > cell) g.font = font.deriveFont(font.size2D * cell / wide)
                 g.drawString(label, x + (cell - g.fontMetrics.stringWidth(label)) / 2, y + cell - 4)
             }
         }

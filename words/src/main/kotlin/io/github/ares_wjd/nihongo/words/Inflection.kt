@@ -2,7 +2,7 @@ package io.github.ares_wjd.nihongo.words
 
 /** 예문에 쓰인 형태가 그 단어이거나 그 단어의 활용형인지 본다. */
 object Inflection {
-    private const val MASU = "(ます|ました|ません|ませんでした|ましょう|まして|たい|たく|たかった|なさい|ながら|すぎる|すぎます)?"
+    private const val MASU = "(ます|ました|ません|ませんでした|ましょう|まして|たい|たく|たかった|なさい|ながら|すぎる|すぎます|すぎた)?"
     private const val NAI = "(ない|ないで|なかった|なく|なくて|なければ|せる|せて|れる|れて)"
     private const val TE = "(て|た|たら|たり|ちゃ|ちゃう)"
     private const val DE = "(で|だ|だら|だり|じゃ|じゃう)"
