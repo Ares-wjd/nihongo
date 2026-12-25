@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -181,19 +182,23 @@ private fun WrongWords(title: String, words: List<Word>) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PracticeSetupScreen(topics: List<TopicCount>, onStart: (Set<String>) -> Unit) {
+fun PracticeSetupScreen(topics: List<TopicCount>, onStart: (Set<String>) -> Unit, onMatch: (Set<String>) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var matching by rememberSaveable { mutableStateOf(false) }
     val count = topics.filter { it.topic in chosen }.sumOf { it.words }
     ScreenBody(
         bottom = {
-            Note("맞혀도 복습 날짜는 그대로, 틀린 단어만 내일 다시")
+            Note(if (matching) "복습 날짜와 기록은 바뀌지 않아요" else "맞혀도 복습 날짜는 그대로, 틀린 단어만 내일 다시")
             Text("고른 단어 ${count}개", Modifier.padding(bottom = 4.dp), color = colors.text, fontSize = 17.sp, fontWeight = Semi)
-            MainButton("연습 시작", { onStart(chosen.toSet()) }, enabled = count > 0)
+            // 단어가 하나뿐이면 맞출 짝이 없다.
+            MainButton("연습 시작", { (if (matching) onMatch else onStart)(chosen.toSet()) }, enabled = count > if (matching) 1 else 0)
         },
     ) {
         if (topics.all { it.words == 0 }) {
             Text("연습할 단어가 없어요. 오늘 복습을 마친 단어부터 연습할 수 있어요.", Modifier.padding(vertical = 16.dp), color = colors.subText, fontSize = 17.sp)
         } else {
+            Choices(listOf(false, true), matching, { if (it) "짝 맞추기" else "문제 풀기" }) { matching = it }
+            Spacer(Modifier.height(18.dp))
             // 누르는 높이 48 안에 보이는 높이가 40이라 줄 사이는 저절로 8이 된다.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (topic in topics) Chip("${topic.topic} ${topic.words}", topic.topic in chosen, enabled = topic.words > 0, role = Role.Checkbox) {

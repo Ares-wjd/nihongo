@@ -38,7 +38,8 @@ class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY) : Speaker {
     override val status = MutableStateFlow(voice)
     val spoken = mutableListOf<String>()
     override fun speak(text: String) { if (status.value == VoiceStatus.READY) spoken += text }
-    override fun stop() = Unit
+    var stops = 0
+    override fun stop() { stops++ }
     var slowNow = false
     override fun setSlow(slow: Boolean) { slowNow = slow }
     override fun recheck() = Unit

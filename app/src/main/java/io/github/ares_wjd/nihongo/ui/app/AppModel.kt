@@ -7,6 +7,9 @@ import io.github.ares_wjd.nihongo.backup.Backup
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.study.DaySummary
+import io.github.ares_wjd.nihongo.study.MatchBoard
+import io.github.ares_wjd.nihongo.study.MatchGame
+import io.github.ares_wjd.nihongo.study.MatchPick
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Records
 import io.github.ares_wjd.nihongo.study.StudySession
@@ -36,6 +39,7 @@ sealed interface Screen {
     data class DayDone(val summary: DaySummary, val wrong: List<Word>) : Screen
     data class PracticeDone(val words: Int, val correct: Int, val wrong: List<Word>) : Screen
     data object PracticeSetup : Screen
+    data object Match : Screen
     data object RecordBook : Screen
     data class Detail(val wordId: Int) : Screen
     data object Rules : Screen
@@ -62,6 +66,9 @@ data class TypedRow(val answer: UnlistedAnswer, val word: Word?, val date: Local
 
 data class WordList(val tab: WordTab, val topic: String?, val query: String, val rows: List<WordRow>, val typed: List<TypedRow>)
 
+/** 짝 맞추기 한 판과 거기 나온 단어. */
+data class MatchView(val board: MatchBoard, val words: Map<Int, Word>)
+
 /** [memo]는 오답 노트 단어도 아니고 적어 둔 것도 없으면 null. */
 data class WordDetail(val word: Word, val next: String, val memo: String?)
 
@@ -81,6 +88,12 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     private val mutableDetail = MutableStateFlow<WordDetail?>(null)
     val detail = mutableDetail.asStateFlow()
 
+    private val mutableMatch = MutableStateFlow<MatchView?>(null)
+    val match = mutableMatch.asStateFlow()
+    private var game: MatchGame? = null
+    private var matchSounds = false
+    private var matchDay = 0L
+
     var study: StudyModel? = null
         private set
     private var searching: Job? = null
@@ -96,6 +109,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     // ---- 이동
 
     fun select(tab: Tab) {
+        if (screens.value.last() == Screen.Match) graph.speaker.stop()
         mutableScreens.value = listOf(Screen.Main(tab))
         refresh()
     }
@@ -111,6 +125,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
             else -> return false
         }
         if (now.last() == Screen.Study) leaveStudy()
+        if (now.last() == Screen.Match) graph.speaker.stop()
         refresh()
         return true
     }
@@ -142,6 +157,41 @@ class AppModel(val graph: AppGraph) : ViewModel() {
             engine().startPractice(day, random, capabilities) { it in book && book.pack.topic(it) in topics }
         }
     }
+
+    /** 짝 맞추기. 기록을 남기지 않으므로 하던 판은 저장하지 않는다. */
+    fun startMatch(topics: Set<String>) {
+        val from = screens.value
+        work {
+            val book = graph.book
+            matchDay = graph.today()
+            val words = graph.engine().practiceWords(matchDay, graph.random) { it in book && book.pack.topic(it) in topics }.map { it.wordId }
+            // 준비하는 사이에 다른 화면으로 갔으면 끌고 오지 않는다.
+            if (words.isEmpty() || screens.value != from) return@work
+            // 듣기를 미루거나 건너뛴 날에는 소리를 내지 않는다.
+            matchSounds = graph.engine().soundsByItself(matchDay)
+            game = MatchGame(words, graph.config.matchPairs, graph.random, book.judge::sharesMeaning)
+            dealMatch()
+            mutableScreens.value = listOf(Screen.Main(Tab.TODAY), Screen.Match)
+        }
+    }
+
+    /** 두 번 눌려도 한 판만 낸다. */
+    fun nextMatch() = work { if (match.value?.board?.done == true) dealMatch() }
+
+    private fun dealMatch() {
+        val board = checkNotNull(game).next()
+        mutableMatch.value = MatchView(board, board.words.associateWith { graph.book[it]!! })
+    }
+
+    fun pickMatch(pick: MatchPick) {
+        val view = match.value ?: return
+        val board = view.board.pick(pick)
+        mutableMatch.value = view.copy(board = board)
+        if (matchSounds && board.matched.size > view.board.matched.size) graph.speaker.speak(view.words.getValue(pick.wordId).kana)
+    }
+
+    /** 잘못 이은 표시를 지운다. 그 사이 다른 것을 눌렀으면 그대로 둔다. */
+    fun clearWrong(shown: MatchBoard) = mutableMatch.update { if (it?.board === shown) it.copy(board = shown.clearWrong()) else it }
 
     private fun openStudy(create: () -> StudyModel) {
         if (study != null) return
@@ -189,6 +239,8 @@ class AppModel(val graph: AppGraph) : ViewModel() {
             // 하루가 지나 돌아왔으면 어제 하던 공부를 닫고 오늘 화면부터 보여 준다.
             if (it.day < graph.today()) back() else it.onForeground()
         }
+        // 짝 맞추기도 단어와 소리를 그날 것으로 다시 고르게 한다.
+        if (screens.value.last() == Screen.Match && matchDay < graph.today()) home()
         graph.speaker.recheck()
         graph.reminder.opened()
         refresh()
@@ -198,6 +250,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     fun onBackground() {
         graph.reminder.closed()
         study?.onBackground()
+        if (screens.value.last() == Screen.Match) graph.speaker.stop()
     }
 
     // ---- 화면에 보여 줄 값
