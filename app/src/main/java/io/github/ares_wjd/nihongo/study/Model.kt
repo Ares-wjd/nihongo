@@ -60,8 +60,8 @@ data class DayRecord(
     val isBusy: Boolean get() = scheduledReviews > reviewLimit
 }
 
-/** 이번 주 표시에 쓰는 하루의 결과. */
-enum class DayMark { NONE, STARTED, FINISHED }
+/** 이번 주 표시에 쓰는 하루의 결과. [RESTED]는 쉬었지만 유지권으로 연속이 이어진 날. */
+enum class DayMark { NONE, RESTED, STARTED, FINISHED }
 
 /** 이 기록이 시험판 번호에 연결된 것인지 정식판 번호에 연결된 것인지. 한 줄만 있다. */
 @Entity(tableName = "record_info")

@@ -362,12 +362,15 @@ class AppScreenTest : AppScreens() {
         app.now += Duration.ofDays(3) // 목요일
         val day = { ago: Int, finished: Boolean? -> app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - ago, 10, 60, finished)) }
         day(3, true); day(2, false); day(1, null)
+        (5..9).forEach { day(it, true) } // 일요일은 쉬었다.
         repeat(4) { save(101 + it, today + 2) }
         open()
         for (theme in io.github.ares_wjd.nihongo.data.AppTheme.entries) {
             this.theme = theme
             rule.waitForIdle()
             rule.onNodeWithText("이번 주 끝낸 날 2일").assertExists()
+            rule.onNodeWithText("연속 8일").assertExists()
+            rule.onNodeWithText("이번 달 유지권 1개").assertExists()
             for (text in listOf("월요일 끝냄", "화요일 하다 멈춤", "수요일 끝냄", "목요일 공부 안 함")) rule.onNodeWithContentDescription(text).assertExists()
         }
         tap("시작")
@@ -378,11 +381,28 @@ class AppScreenTest : AppScreens() {
         rule.onNodeWithContentDescription("목요일 공부 안 함").assertExists() // 카드만 보고 닫았다.
         model!!.openRecords()
         rule.waitForIdle()
+        rule.onNodeWithText("가장 길었던 연속").assertExists()
+        rule.onNodeWithText("8일").assertExists()
         rule.onNodeWithText("연한 막대는 매일 오늘 몫을 끝낼 때 늘어날 복습이에요.").assertExists()
         val soon = app.graph.engine().records(today).upcoming[1]
         assertEquals(4, soon.scheduled)
         assertTrue(soon.expected > 4)
         rule.onNodeWithContentDescription("${io.github.ares_wjd.nihongo.ui.app.shortDate(today + 2)} 약 ${soon.expected}개, 이미 잡힌 복습 4개").assertExists()
+    }
+
+    @Test
+    fun `끊기면 아무 말 없이 숨기고, 다시 공부하면 1일부터`() {
+        app.now += Duration.ofDays(4) // 금요일
+        app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - 4, 10, 60, true))
+        open()
+        rule.onNodeWithText("연속", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("유지권", substring = true).assertDoesNotExist()
+        for (text in listOf("월요일 끝냄", "화요일 유지권으로 쉼", "수요일 유지권으로 쉼", "목요일 공부 안 함")) rule.onNodeWithContentDescription(text).assertExists()
+        tap("시작")
+        studyAll()
+        tap("마치기")
+        rule.onNodeWithText("연속 1일").assertExists()
+        rule.onNodeWithText("이번 달 유지권 0개").assertExists()
     }
 
     @Test

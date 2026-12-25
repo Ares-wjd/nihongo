@@ -84,7 +84,7 @@ class ThemeScreensTest : AppScreens() {
         app.now += java.time.Duration.ofDays(4) // 금요일
         (31..75).forEach { save(it, today + 2 + it % 6, if (it % 2 == 0) Stage.REVIEW_2 else Stage.REVIEW_3) }
         repeat(29) { save(101 + it, today) }
-        for ((ago, finished) in listOf(1L to true, 2L to false, 4L to true)) app.graph.store.saveDay(DayRecord(today - ago, 10, 60, finished))
+        for ((ago, finished) in listOf(1L to true, 2L to false, 4L to true) + (5L..13L).map { it to true }) app.graph.store.saveDay(DayRecord(today - ago, 10, 60, finished))
         open()
         shoot("01-today", "오늘")
         val book = app.graph.book

@@ -149,7 +149,7 @@ fun Ground() {
     if (look.scenery != Scenery.SKY) return
     val scene = LocalScene.current
     DisposableEffect(Unit) { onDispose { scene.groundTop = Float.NaN } }
-    Spacer(Modifier.fillMaxWidth().height(84.dp).onGloballyPositioned { scene.groundTop = it.positionInRoot().y - scene.origin }.clearAndSetSemantics { })
+    Spacer(Modifier.fillMaxWidth().height(74.dp).onGloballyPositioned { scene.groundTop = it.positionInRoot().y - scene.origin }.clearAndSetSemantics { })
 }
 
 /** 오늘 화면 오른쪽 위의 그림. 꾸밈이라 화면 읽기에는 없다. */
@@ -173,7 +173,7 @@ private fun DrawScope.sky(c: AppColors, scene: Scene) {
         if (scene.heroBottom > 0f) heroArea(c, hero, scene.heroBottom, scene.heroEnd)
         drawRect(hero.brush(maxOf(scene.heroBottom, scene.barBottom)), size = Size(size.width, scene.barBottom))
     }
-    if (!scene.groundTop.isNaN()) hills(c, scene.groundTop + 34.dp.toPx(), size.height, houses = 4)
+    if (!scene.groundTop.isNaN()) hills(c, scene.groundTop + 24.dp.toPx(), size.height, houses = 4)
 }
 
 private fun HeroColors.brush(end: Float) = Brush.verticalGradient(listOf(top, bottom), 0f, maxOf(end, 1f))

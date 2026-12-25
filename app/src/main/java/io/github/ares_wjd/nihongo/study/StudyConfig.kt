@@ -17,6 +17,9 @@ data class StudyConfig(
     val defaultGoalMinutes: Int = 10,
     val goalMinuteOptions: List<Int> = listOf(10, 15, 20),
 
+    // 연속 학습: 매월 1일에 채워지는 유지권 수. 쉰 날에 하나씩 쓰인다.
+    val restsPerMonth: Int = 2,
+
     // 하루 몫 복습. "이어서 복습"도 한 번에 같은 수씩 낸다.
     val dailyReviewsPerGoalMinute: Int = 6,
 

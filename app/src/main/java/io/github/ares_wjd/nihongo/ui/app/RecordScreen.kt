@@ -26,6 +26,7 @@ import io.github.ares_wjd.nihongo.study.Records
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.ui.common.Heading
 import io.github.ares_wjd.nihongo.ui.common.Note
+import io.github.ares_wjd.nihongo.ui.common.NumberRow
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.theme.colors
@@ -33,6 +34,7 @@ import java.time.LocalDate
 
 @Composable
 fun RecordScreen(records: Records) = ScreenBody(bottom = {}) {
+    if (records.bestStreak > 0) Column(Modifier.padding(bottom = 22.dp)) { NumberRow("가장 길었던 연속", "${records.bestStreak}일") }
     Section("앞으로 7일 복습 예정") {
         val most = records.upcoming.maxOf { it.expected }
         records.upcoming.forEach { (day, scheduled, expected) ->

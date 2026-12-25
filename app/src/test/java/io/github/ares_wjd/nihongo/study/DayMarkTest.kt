@@ -10,7 +10,7 @@ import kotlin.random.Random
 class DayMarkTest {
     private val store = MemoryStore()
     private val engine = StudyEngine(store, FakeCatalog(400), goalMinutes = 10)
-    private fun mark(day: Long, today: Long = day) = engine.marks(day..day, today)[day] ?: DayMark.NONE
+    private fun mark(day: Long, today: Long = day) = engine.marks(day..day, today).single()
 
     /** [count]개만 풀고 멈춘다. */
     private fun StudySession.some(count: Int) = repeat(count) {
@@ -76,7 +76,7 @@ class DayMarkTest {
             other.saveListeningMode(DAY0, ListeningMode.LATER)
             e.startSession(DAY0, Random(seed)).finish()
             assertTrue(other.postponed().isNotEmpty())
-            assertEquals(mapOf(DAY0 to DayMark.FINISHED), e.marks(DAY0..DAY0, DAY0))
+            assertEquals(listOf(DayMark.FINISHED), e.marks(DAY0..DAY0, DAY0))
         }
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.study.DayMark
 import io.github.ares_wjd.nihongo.study.Extra
+import io.github.ares_wjd.nihongo.study.Streak
 import io.github.ares_wjd.nihongo.study.Today
 import io.github.ares_wjd.nihongo.ui.common.Chip
 import io.github.ares_wjd.nihongo.ui.common.Ground
@@ -69,7 +71,11 @@ fun TodayScreen(data: TodayData, onStudy: (StudyKind) -> Unit, onPractice: () ->
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (data.today.done) DoneToday(data.today, onStudy) else LeftToday(data.today, onStudy)
     }
-    Week(data.week, Modifier.padding(top = 28.dp, bottom = 28.dp))
+    // 색 면이 있는 테마는 면의 끝이 이미 자리를 띄운다.
+    Column(Modifier.padding(top = if (colors.hero == null) 28.dp else 10.dp, bottom = 28.dp)) {
+        StreakLine(data.streak)
+        Week(data.week)
+    }
     LinkRow("자유 연습", onPractice, icon = R.drawable.ic_practice)
     LinkRow("기록", onRecords, icon = R.drawable.ic_records)
 }
@@ -133,9 +139,19 @@ fun lockReason(extra: Extra): String = when (extra) {
     Extra.NoNewWords -> "새 단어를 모두 시작했어요."
 }
 
-/** 요일마다 오늘 몫을 끝냈는지. 색만이 아니라 모양(체크와 세모, 꽉 찬 막대와 반 막대)으로 가린다. */
+/** 연속 학습과 남은 유지권. 끊겼으면 아무것도 보이지 않는다. */
 @Composable
-private fun Week(week: List<WeekDay>, modifier: Modifier) = Column(modifier) {
+private fun StreakLine(streak: Streak) {
+    if (streak.days == 0) return
+    FlowRow(Modifier.padding(bottom = 10.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("연속 ${streak.days}일", Modifier.alignByBaseline(), color = colors.text, fontSize = 28.sp, lineHeight = 1.2.em, fontWeight = Heavy)
+        Text("이번 달 유지권 ${streak.restsLeft}개", Modifier.alignByBaseline(), color = colors.subText, fontSize = 15.sp)
+    }
+}
+
+/** 요일마다 오늘 몫을 끝냈는지. 색만이 아니라 모양(체크와 세모와 방패, 꽉 찬 막대와 반 막대)으로 가린다. */
+@Composable
+private fun Week(week: List<WeekDay>) = Column {
     val count = week.count { it.mark == DayMark.FINISHED }
     // 일주일에 이틀은 쉬어도 채운 것으로 본다.
     Text(if (count >= 5) "이번 주를 채웠어요 (${count}일)" else "이번 주 끝낸 날 ${count}일", color = colors.text, fontSize = 17.sp)
@@ -157,16 +173,21 @@ private val DayMark.label
     get() = when (this) {
         DayMark.FINISHED -> "끝냄"
         DayMark.STARTED -> "하다 멈춤"
+        DayMark.RESTED -> "유지권으로 쉼"
         DayMark.NONE -> "공부 안 함"
     }
 
-/** 끝낸 날은 꽉 찬 막대, 못 끝낸 날은 왼쪽 반만 찬 막대. */
+/** 끝낸 날은 꽉 찬 막대, 못 끝낸 날은 왼쪽 반만 찬 막대, 유지권으로 쉰 날은 막대 자리에 방패. */
 @Composable
-private fun DayBar(mark: DayMark) = Box(Modifier.size(36.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(colors.panel)) {
-    if (mark != DayMark.NONE) Spacer(Modifier.fillMaxHeight().fillMaxWidth(if (mark == DayMark.FINISHED) 1f else 0.5f).background(colors.text))
+private fun DayBar(mark: DayMark) {
+    // 방패는 막대보다 높지만 자리는 막대만큼만 차지해 다른 요일과 줄이 맞는다.
+    if (mark == DayMark.RESTED) return Box(Modifier.size(36.dp, 6.dp), Alignment.Center) { Icon(painterResource(R.drawable.ic_shield), null, Modifier.requiredSize(18.dp), tint = colors.text) }
+    Box(Modifier.size(36.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(colors.panel)) {
+        if (mark != DayMark.NONE) Spacer(Modifier.fillMaxHeight().fillMaxWidth(if (mark == DayMark.FINISHED) 1f else 0.5f).background(colors.text))
+    }
 }
 
-/** 끝낸 날은 체크한 칸, 못 끝낸 날은 빈 칸에 세모. 보기마다 색이 있는 테마에서는 체크한 칸에 그 색을 차례로 쓴다. */
+/** 끝낸 날은 체크한 칸, 못 끝낸 날은 빈 칸에 세모, 유지권으로 쉰 날은 방패. 보기마다 색이 있는 테마에서는 체크한 칸에 그 색을 차례로 쓴다. */
 @Composable
 private fun DayCheck(mark: DayMark, index: Int) {
     val own = colors.options.takeIf { it.isNotEmpty() }?.let { it[index % it.size] }
@@ -174,6 +195,7 @@ private fun DayCheck(mark: DayMark, index: Int) {
         when (mark) {
             DayMark.FINISHED -> Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.dp), tint = if (own != null) colors.onOption else colors.onAccent)
             DayMark.STARTED -> Icon(painterResource(R.drawable.ic_triangle), null, Modifier.size(22.dp), tint = colors.accent)
+            DayMark.RESTED -> Icon(painterResource(R.drawable.ic_shield), null, Modifier.size(22.dp), tint = colors.accent)
             DayMark.NONE -> Unit
         }
     }

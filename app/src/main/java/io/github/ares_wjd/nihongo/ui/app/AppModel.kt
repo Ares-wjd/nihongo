@@ -6,8 +6,8 @@ import io.github.ares_wjd.nihongo.AppGraph
 import io.github.ares_wjd.nihongo.backup.Backup
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.UpdateState
-import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.data.WordBook
+import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.study.DayMark
 import io.github.ares_wjd.nihongo.study.DaySummary
 import io.github.ares_wjd.nihongo.study.MatchBoard
@@ -15,6 +15,7 @@ import io.github.ares_wjd.nihongo.study.MatchGame
 import io.github.ares_wjd.nihongo.study.MatchPick
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Records
+import io.github.ares_wjd.nihongo.study.Streak
 import io.github.ares_wjd.nihongo.study.StudySession
 import io.github.ares_wjd.nihongo.study.Today
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
@@ -23,6 +24,9 @@ import io.github.ares_wjd.nihongo.ui.study.StudyState
 import io.github.ares_wjd.nihongo.words.TOPICS
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordPack
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,9 +34,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
 
 enum class Tab(val title: String) { TODAY("오늘"), WORDS("단어장"), SETTINGS("설정") }
 
@@ -51,7 +52,7 @@ sealed interface Screen {
 
 enum class StudyKind { TODAY, MORE_REVIEWS, EXTRA, LISTENING }
 
-data class TodayData(val today: Today, /** 월요일부터 */ val week: List<WeekDay>)
+data class TodayData(val today: Today, val streak: Streak, /** 월요일부터 */ val week: List<WeekDay>)
 
 data class WeekDay(val name: String, val mark: DayMark, val isToday: Boolean)
 
@@ -276,10 +277,12 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         val engine = graph.engine()
         val monday = LocalDate.ofEpochDay(day).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
         val today = engine.today(day) // 끝낸 날인지가 여기서 정해지므로 먼저
-        val marks = engine.marks(monday..monday + 6, day)
+        val streak = engine.streak(day)
+        val marks = engine.marks(monday..monday + 6, day, streak)
         mutableToday.value = TodayData(
             today = today,
-            week = "월화수목금토일".mapIndexed { i, name -> WeekDay(name.toString(), marks[monday + i] ?: DayMark.NONE, monday + i == day) },
+            streak = streak,
+            week = "월화수목금토일".mapIndexed { i, name -> WeekDay(name.toString(), marks[i], monday + i == day) },
         )
     }
 
