@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -60,22 +61,22 @@ fun RulesScreen(rules: ReviewRules) = ScreenBody(bottom = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
         Part("1. 잊을 때쯤 다시 나와요") {
             Timeline(rules.intervals)
-            Body("계속 맞히면 간격이 이렇게 멀어져요. 단어마다 조금씩 다르고, 길어도 ${span(rules.maxIntervalDays)} 안에는 다시 나와요.")
+            Body("계속 맞히면 다음 복습까지 쉬는 날이 이렇게 길어져요. 단어마다 조금씩 다르고, 길어도 ${span(rules.maxIntervalDays)} 안에는 다시 나와요.")
         }
         Part("2. 문제가 조금씩 어려워져요") {
             Steps(rules.steps)
-            Body("시기마다 주로 나오는 문제예요. 다른 문제도 섞여 나와요.")
+            Body("시기마다 새로 늘어나는 문제예요. 앞에서 나온 문제도 계속 섞여 나와요. 가나 쓰기는 설정에서 인식 자료를 받으면 짧은 단어에 나와요.")
         }
         Part("3. 틀리면 금방 다시 만나요") {
-            Body("정답을 본 뒤 다른 문제를 몇 개 풀면 다시 나와요. 다음 날에도 한 번 더 나와요.")
+            Body("정답을 본 뒤 다른 문제를 몇 개 풀면 다시 나와요. 다음 날에도 한 번 더 나와요. 하루에 ${times(rules.maxWrongPerDay)} 틀리면 그날은 그만하고 다음 날 다시 만나요.")
         }
         Part("4. 하루 양은 앱이 맞춰요") {
             Body("복습에 걸릴 시간을 빼고, 남는 시간만큼 새 단어가 나와요.")
             Column {
                 Line()
-                NumberRow("새 단어 하루", "${rules.newWords.first}~${rules.newWords.last}개")
+                NumberRow("새 단어 하루", "${rules.newWords.first}~${rules.newWords.last}개", colors.accent)
                 Line()
-                NumberRow("복습 하루", "${rules.dailyReviews}개까지")
+                NumberRow("복습 하루", "${rules.dailyReviews}개까지", colors.accent)
                 Line()
             }
             Body("복습이 오래 밀리면 새 단어를 ${rules.minNewWordsWhenBusy}개까지 줄여요.")
@@ -84,8 +85,8 @@ fun RulesScreen(rules: ReviewRules) = ScreenBody(bottom = {}) {
             Body("밀린 복습은 한꺼번에 나오지 않고 여러 날에 나눠서 나와요.")
         }
         Part("6. 더 하고 싶은 날에는") {
-            Named("더 하기", "새 단어를 ${rules.extraBatchSize}개씩 더 배워요. 복습이 밀려 있으면 잠겨요.")
-            Named("자유 연습", "배운 단어를 마음껏 풀어요. 복습 날짜는 그대로이고, 틀린 단어만 내일 다시 나와요.")
+            Named("더 하기", "오늘 몫을 끝내면 새 단어를 ${rules.extraBatchSize}개씩 더 배워요. 하루 ${rules.maxNewWordsWithExtra}개까지이고, 복습이 밀렸거나 곧 몰릴 것 같으면 잠겨요.")
+            Named("자유 연습", "배운 단어를 마음껏 풀어요. 복습 날짜는 그대로이고, 틀린 단어만 내일 다시 나와요. 오늘 복습할 단어는 빼고 나와요.")
         }
         Part("7. 맞힌 단어가 왜 또 나와요?") {
             Body("한 실험에서 맞힌 뒤에도 계속 문제로 푼 단어는 일주일 뒤 약 80%를 기억했고, 문제에서 뺀 단어는 36%만 기억했어요.")
@@ -122,7 +123,7 @@ private fun Timeline(days: List<Int>) = BoxWithConstraints(Modifier.fillMaxWidth
     val measurer = rememberTextMeasurer()
     val names = days.map { "${it}일" }
     val labels = names.map { measurer.measure(it, BaseText.merge(TextStyle(color = colors.text, fontSize = 15.sp, fontWeight = Semi))) }
-    val (dot, line) = colors.text to colors.subText.copy(alpha = 0.5f)
+    val (dot, line) = colors.accent to paleAccent(0.4f)
     with(LocalDensity.current) {
         val width = constraints.maxWidth.toFloat()
         val radius = 6.dp.toPx()
@@ -144,7 +145,7 @@ private fun Timeline(days: List<Int>) = BoxWithConstraints(Modifier.fillMaxWidth
     }
 }
 
-/** 시기와 문제 네 칸. 막대가 계단처럼 높아져 갈수록 어려워지는 것을 보인다. 글자가 크면 한 줄에 하나씩. */
+/** 시기와 문제 네 칸. 막대가 계단처럼 높아지고 진해져 갈수록 어려워지는 것을 보인다. 글자가 크면 한 줄에 하나씩. */
 @Composable
 private fun Steps(steps: List<ReviewRules.Step>) {
     if (LocalDensity.current.fontScale > 1.3f) {
@@ -161,7 +162,7 @@ private fun Steps(steps: List<ReviewRules.Step>) {
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
             steps.forEachIndexed { i, step -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Spacer(Modifier.fillMaxWidth().height(8.dp * (i + 1)).background(colors.text, RoundedCornerShape(3.dp)))
+                Spacer(Modifier.fillMaxWidth().height(8.dp * (i + 1)).background(paleAccent(STEP_COLORS[i]), RoundedCornerShape(3.dp)))
                 Text(later(step.afterDays), Modifier.padding(top = 8.dp), color = colors.subText, fontSize = 15.sp)
                 Text(name(step.type), color = colors.text, fontSize = 16.sp, fontWeight = Semi)
             } }
@@ -214,5 +215,14 @@ private fun later(days: Int) = when {
     days < 28 -> "${(days / 7f).roundToInt()}주 뒤"
     else -> "${(days / 30f).roundToInt()}개월 뒤"
 }
+
+/** 틀린 횟수를 말로. */
+private fun times(count: Int) = (listOf("한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열").getOrNull(count - 1) ?: "$count") + " 번"
+
+/** 바탕에 강조색을 섞은 정도. 밝음과 어두움 모두에서 이웃한 칸의 밝기가 1.5배쯤 차이 난다. */
+private val STEP_COLORS = listOf(0.3f, 0.53f, 0.77f, 1f)
+
+@Composable
+private fun paleAccent(amount: Float) = lerp(colors.background, colors.accent, amount)
 
 private fun span(days: Int) = if (days % 365 == 0) "${days / 365}년" else "${days}일"

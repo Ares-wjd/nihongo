@@ -21,6 +21,8 @@ class ReviewRulesTest {
         assertEquals(60, rules.dailyReviews)
         assertEquals(1, rules.minNewWordsWhenBusy)
         assertEquals(5, rules.extraBatchSize)
+        assertEquals(20, rules.maxNewWordsWithExtra)
+        assertEquals(3, rules.maxWrongPerDay)
         assertEquals(MEANING, QuestionPicker(config, Capabilities(), Random(0)).forFirstDay(0))
     }
 

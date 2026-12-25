@@ -10,6 +10,10 @@ data class ReviewRules(
     val dailyReviews: Int,
     val minNewWordsWhenBusy: Int,
     val extraBatchSize: Int,
+    /** 더 하기까지 합쳐 하루에 배우는 새 단어 */
+    val maxNewWordsWithExtra: Int,
+    /** 같은 날 이만큼 틀리면 그날은 그만한다. */
+    val maxWrongPerDay: Int,
 ) {
     /** 앞 시기보다 [afterDays]일 뒤에 새로 늘어나는 문제. 첫날은 0일. */
     data class Step(val afterDays: Int, val type: QuestionType)
@@ -29,6 +33,7 @@ data class ReviewRules(
                 listOf(Step(0, QuestionType.MEANING_CHOICE)) + steps,
                 newWords = config.minNewWords..day.maxNewWords, dailyReviews = day.reviewBatch,
                 minNewWordsWhenBusy = config.minNewWordsWhenBusy, extraBatchSize = config.extraBatchSize,
+                maxNewWordsWithExtra = day.extraDailyCap, maxWrongPerDay = config.maxWrongPerDay,
             )
         }
     }
