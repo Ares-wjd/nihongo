@@ -36,8 +36,8 @@ class WordUpdateTest {
     fun stop() = server.close()
 
     private fun store() = WordStore({ WordPack.of(own.words, WordServer.GROUPS, own.edition, own.dataVersion, own.date, WordServer.ART) }, folder)
-    private fun file(version: Int, edition: Edition = Edition.TRIAL, change: (List<Word>) -> List<Word> = { it }) = WordServer.FILE.copy(dataVersion = version, edition = edition, words = change(WordServer.FILE.words))
-    private val added: (List<Word>) -> List<Word> = { words -> words + words[0].copy(id = words.size + 1, order = words.size + 1, word = "新しい語", kana = "あたらしいご") }
+    private fun file(version: Int, edition: Edition = Edition.RELEASE, change: (List<Word>) -> List<Word> = { it }) = WordServer.FILE.copy(dataVersion = version, edition = edition, words = change(WordServer.FILE.words))
+    private val added: (List<Word>) -> List<Word> = { words -> words + words.single { it.word == "食べる" }.copy(id = words.size + 1, order = words.size + 1, word = "新しい語", kana = "あたらしいご") }
 
     private fun check(address: String = server.address): WordUpdateState {
         val store = store()
@@ -145,8 +145,20 @@ class WordUpdateTest {
         // 다음 형식의 안내표는 다른 항목이 없을 수도 있다.
         server.files[WordManifest.NAME] = """{"format": 9, "dataVersion": ${base + 1}}""".toByteArray()
         assertEquals(WordUpdateState.NeedsApp, check())
-        server.publish(file(base + 1, Edition.RELEASE)) // 시험판 앱에 정식판 단어
+        own = file(base, Edition.TRIAL) // 시험판 앱에 정식판 단어
+        server.publish(file(base + 1))
         assertEquals(WordUpdateState.NeedsApp, check())
+        assertTrue(server.asked.none { it.endsWith(".zip") })
+        assertUnchanged()
+    }
+
+    @Test
+    fun `정식판 앱은 아직 올라가 있는 옛 형식이나 시험판의 단어를 새것으로 보지 않는다`() {
+        // 1.0.0을 배포하고 words/dist를 새로 올리기 전. 번호는 0보다 크다.
+        server.files[WordManifest.NAME] = """{"format": ${WordPack.FORMAT - 1}, "dataVersion": ${base + 2}, "edition": "trial"}""".toByteArray()
+        assertEquals(WordUpdateState.UpToDate, check())
+        server.publish(file(base + 2, Edition.TRIAL))
+        assertEquals(WordUpdateState.UpToDate, check())
         assertTrue(server.asked.none { it.endsWith(".zip") })
         assertUnchanged()
     }
@@ -183,7 +195,7 @@ class WordUpdateTest {
         val cat = pack.words.first { it.word == "猫" }
         assertArrayEquals(WordServer.ART["pic_neko"], pack.pictureBytes(plain))
         assertArrayEquals(pack.pictureBytes(plain), pack.pictureBytes(cat.id))
-        assertEquals(126, pack.pictureCount)
+        assertEquals(143, pack.pictureCount)
         for (word in pack.words) assertEquals(word.word, word.image != null, pack.picture(word.id) != null)
         assertEquals(cat, opened()[cat.id]) // 다시 열어도 같다.
     }
@@ -204,7 +216,7 @@ class WordUpdateTest {
         val old = javaClass.getResource("/released/words-0.5.2.zip")!!.readBytes()
         folder.mkdirs()
         File(folder, "2-${WordBundle.sha256(old)}.zip").writeBytes(old)
-        assertEquals(126, opened().pictureCount)
+        assertEquals(143, opened().pictureCount)
         assertUnchanged()
     }
 
@@ -219,8 +231,8 @@ class WordUpdateTest {
             harm(place(file(base + 1)))
             assertUnchanged(name)
         }
-        place(file(base + 1, Edition.RELEASE))
-        assertUnchanged("정식판")
+        place(file(base + 1, Edition.TRIAL))
+        assertUnchanged("시험판")
         place(file(base + 1), name = "download.tmp") // 이름을 바꾸기 전에 꺼졌다.
         assertUnchanged("임시 파일")
         place(file(base + 1), name = "${base + 9}-${"0".repeat(64)}.zip")
@@ -262,8 +274,9 @@ class WordUpdateTest {
         val manifest = WordManifest.read(File(dist, WordManifest.NAME).readText())
         val published = WordBundle.open(File(dist, manifest.file).readBytes())
         val app = WordPack { File("../words/build/pack/words/$it").readBytes() }
-        assertTrue(published.dataVersion <= app.dataVersion)
-        if (published.dataVersion == app.dataVersion) assertEquals(app.words, published.words)
+        // 정식판은 번호를 0부터 다시 세므로, 시험판의 단어가 올라가 있는 동안에는 번호를 견줄 수 없다.
+        if (published.edition == app.edition) assertTrue(published.dataVersion <= app.dataVersion)
+        if (published.edition == app.edition && published.dataVersion == app.dataVersion) assertEquals(app.words, published.words)
         assertEquals("https://raw.githubusercontent.com/Ares-wjd/nihongo/main/words/dist", WordUpdate.ADDRESS)
     }
 }

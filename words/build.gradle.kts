@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// 단어 파일의 형식, 순서 매기기, 자동 검사. 안드로이드 없이 돌아간다. 설명은 docs/words.md.
+// 단어 파일의 형식, 자동 검사. 안드로이드 없이 돌아간다. 설명은 docs/words.md.
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -27,8 +27,6 @@ fun wordTool(name: String, summary: String, vararg arguments: String) = tasks.re
     jvmArgs("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
     args(*arguments)
 }
-
-wordTool("orderWords", "순서 번호를 다시 매겨 단어 파일에 쓴다. 단어 파일을 고친 뒤 실행.", "order", wordFolder)
 
 wordTool("buildForms", "동사와 형용사의 존댓말·과거·부정을 만들어 forms.json에 쓴다. 단어 파일을 고친 뒤 실행.", "forms", wordFolder)
 

@@ -98,6 +98,19 @@ class WordFormsTest {
         assertEquals(listOf("커다랗지 않다", "커다랗지 않아"), negative("커다랗다", ADJECTIVE_I))
         assertEquals("잘 못 지내다", negative("잘 지내다", ADJECTIVE_NA).first())
         assertEquals("불가능하다", negative("가능하다", VERB_ICHIDAN).first())
+        assertEquals("가능하다", negative("불가능하다", ADJECTIVE_NA).first())
+        assertEquals(listOf("안 변하다", "안 변한다", "안 변해", "변하지 않다", "변하지 않는다", "변하지 않아"), negative("변하다", VERB_GODAN))
+        assertEquals("안 원한다", negative("원하다", ADJECTIVE_I)[1])
+        assertEquals(listOf("안 갖고 싶다", "안 갖고 싶어", "갖고 싶지 않다", "갖고 싶지 않아"), negative("갖고 싶다", ADJECTIVE_I))
+    }
+
+    /** 1~300번 가운데 정식판에서 새로 들어온 동사와 형용사. 기대값은 코드와 따로 만들어 받은 것이라 코드에 맞춰 고치지 않는다. */
+    @Test
+    fun `새로 들어온 단어의 활용형이 따로 만든 기대값과 같다`() {
+        val expected = kotlinx.serialization.json.Json.decodeFromString<List<WordForms>>(java.io.File("src/test/resources/forms-expected.json").readText())
+        val words = WordJson.readWords(java.io.File("data/words.json").readText()).words.associateBy { it.id }
+        assertEquals(28, expected.size)
+        for (forms in expected) assertEquals(forms, FormBuilder.build(words.getValue(forms.id)))
     }
 
     @Test

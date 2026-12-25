@@ -149,7 +149,7 @@ class QuizMakerTest {
         }
         assertEquals(null, writing("家").alternativeOf("いす"))
         // 가나 조립도 같다.
-        val build = realMaker.make(Question(90, QuestionType.KANA_BUILD, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
+        val build = realMaker.make(Question(100, QuestionType.KANA_BUILD, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
         assertEquals(writing("家").alternatives, build.alternatives)
     }
 

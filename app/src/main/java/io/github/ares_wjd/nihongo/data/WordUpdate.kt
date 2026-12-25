@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.data
 
+import io.github.ares_wjd.nihongo.words.Edition
 import io.github.ares_wjd.nihongo.words.WordManifest
 import io.github.ares_wjd.nihongo.words.WordPack
 import kotlinx.coroutines.Dispatchers
@@ -47,8 +48,12 @@ class WordUpdate(private val store: WordStore, private val address: String = ADD
         val head = Json.parseToJsonElement(text).jsonObject
         val number = head.getValue("dataVersion").jsonPrimitive.int
         if (number <= now.dataVersion) return WordUpdateState.UpToDate
-        if (head.getValue("format").jsonPrimitive.int != WordPack.FORMAT) return WordUpdateState.NeedsApp
+        val format = head.getValue("format").jsonPrimitive.int
+        // 새 앱을 내고 새 단어를 올리기 전에는 옛 형식이나 시험판의 단어가 아직 올라가 있다. 정식판은 번호를 새로 세므로 번호로는 알 수 없다.
+        if (format < WordPack.FORMAT) return WordUpdateState.UpToDate
+        if (format != WordPack.FORMAT) return WordUpdateState.NeedsApp
         val manifest = WordManifest.read(text)
+        if (manifest.edition == Edition.TRIAL && now.edition == Edition.RELEASE) return WordUpdateState.UpToDate
         // 정식판의 단어는 정식판 앱과 함께 온다.
         if (manifest.edition != now.edition) return WordUpdateState.NeedsApp
         mutableState.value = WordUpdateState.Downloading(0f)

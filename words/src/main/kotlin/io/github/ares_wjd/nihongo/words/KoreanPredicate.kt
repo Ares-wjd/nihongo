@@ -103,8 +103,10 @@ class KoreanPredicate(val text: String, private val kind: Kind) {
                 val last = words.last()
                 val short = when {
                     text in SHORT_NEGATIVE -> SHORT_NEGATIVE.getValue(text)
-                    // 일하다 → 일 안 하다, 이해되다 → 이해 안 되다. 좋아하다, 건강하다는 앞에 붙인다.
-                    kind == Kind.VERB && last.length > 2 && (last.endsWith("하다") || last.endsWith("되다")) && !last.endsWith("아하다") && !last.endsWith("어하다") ->
+                    // 갖고 싶다 → 안 갖고 싶다
+                    text.endsWith("고 싶다") -> "안 $text"
+                    // 일하다 → 일 안 하다, 이해되다 → 이해 안 되다. 좋아하다, 건강하다, 변하다는 앞에 붙인다.
+                    kind == Kind.VERB && last !in UNSPLIT && last.length > 2 && (last.endsWith("하다") || last.endsWith("되다")) && !last.endsWith("아하다") && !last.endsWith("어하다") ->
                         (words.dropLast(1) + last.dropLast(2) + "안 ${last.takeLast(2)}").joinToString(" ")
                     text.endsWith(" 주다") -> "안 $text"
                     else -> (words.dropLast(1) + "안" + last).joinToString(" ")
@@ -133,7 +135,7 @@ class KoreanPredicate(val text: String, private val kind: Kind) {
     }
 
     companion object {
-        private val B_IRREGULAR = "춥 덥 어렵 즐겁 고맙 가깝 무겁 가볍 쉽 맵 답 귀엽 반갑 무섭 눕 굽 줍 돕 곱 싱겁 차갑 뜨겁 두껍 어둡 부럽 롭 스럽 밉".split(" ")
+        private val B_IRREGULAR = "춥 덥 어렵 즐겁 고맙 가깝 무겁 가볍 쉽 맵 답 귀엽 반갑 무섭 눕 굽 줍 돕 곱 싱겁 차갑 뜨겁 두껍 어둡 부럽 롭 스럽 밉 두렵".split(" ")
         private val B_REGULAR = "입 잡 뽑 씹 집 접 좁 업 꼽".split(" ")
         private val D_IRREGULAR = "듣 걷 묻 싣 깨닫".split(" ")
         private val D_REGULAR = "받 닫 얻 믿 뜯 쏟".split(" ")
@@ -147,12 +149,15 @@ class KoreanPredicate(val text: String, private val kind: Kind) {
         private val ADJECTIVES = listOf("다르다", "그렇다", "가능하다")
 
         /** 형용사 단어의 뜻이지만 한국어로는 동사인 말 */
-        private val VERBS = listOf("좋아하다", "싫어하다", "되다", "지내다", "신나다", "웃기다")
+        private val VERBS = listOf("좋아하다", "싫어하다", "되다", "지내다", "신나다", "웃기다", "원하다")
+
+        /** "하다" 앞을 떼어 쓸 수 없는 말. "변 안 하다"가 아니라 "안 변하다". */
+        private val UNSPLIT = listOf("변하다", "원하다")
 
         /** "안"을 앞에 붙이면 어색한 말과 그 대신 쓰는 말. null이면 "-지 않다"만 쓴다. */
         private val SHORT_NEGATIVE: Map<String, String?> =
             "맛나다 값비싸다 값싸다 굉장하다 엄청나다 어마어마하다 커다랗다 조그맣다 재미나다 흥미롭다 활기차다 씩씩하다".split(" ").associateWith { null } +
-                mapOf("알게 되다" to null, "잘 지내다" to "잘 못 지내다", "가능하다" to "불가능하다", "잠자다" to "잠 안 자다")
+                mapOf("알게 되다" to null, "잘 지내다" to "잘 못 지내다", "가능하다" to "불가능하다", "불가능하다" to "가능하다", "잠자다" to "잠 안 자다")
 
         private val PRESENT_IN_PAST_SHAPE = listOf("웃기다", "틀리다", "신나다")
 

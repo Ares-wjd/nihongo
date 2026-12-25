@@ -196,13 +196,26 @@ private fun Update(app: UpdateState, words: WordUpdateState, actions: SettingsAc
 
 private fun percent(progress: Float) = "${(progress * 100).toInt()}%"
 
-/** 단어와 예문의 출처. [notices]는 THIRD_PARTY_NOTICES.md의 내용. */
+/** 단어와 예문의 출처. [sources]는 words/data/sources.txt, [notices]는 THIRD_PARTY_NOTICES.md의 내용. */
 @Composable
-fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
+fun CreditsScreen(pack: WordPack, sources: String, notices: String, onOpen: (String) -> Unit) {
     val (own, borrowed) = remember(pack) { pack.readyIds.partition(pack::hasOwnExample) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Side, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Section("단어") { Note("기초 회화 단어예요. 시험용이나 공식 N5 목록이 아니에요. 사전 파일과 빈도 자료는 넣지 않았어요.") }
+            Section("단어") {
+                Note("기초 회화 단어 ${pack.readyIds.size}개예요. 시험용이나 공식 N5 목록이 아니에요.")
+                Note("단어 자료의 라이선스는 CC BY-SA 4.0이에요. 출처를 밝히고 같은 라이선스로 나누면 누구나 쓸 수 있어요.")
+                Link("CC BY-SA 4.0 라이선스 열기", { onOpen("https://creativecommons.org/licenses/by-sa/4.0/deed.ko") })
+            }
+        }
+        item {
+            Spacer(Modifier.height(14.dp))
+            Section("단어 자료의 출처") {
+                for ((text, address) in remember(sources) { sourceLines(sources) }) {
+                    Note(text)
+                    if (address != null) Link(address, { onOpen(address) })
+                }
+            }
         }
         item {
             Spacer(Modifier.height(14.dp))
@@ -224,6 +237,12 @@ fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
         item { Heading("가져다 쓴 코드", Modifier.padding(top = 14.dp)) }
         item { Text(notices, color = colors.subText, fontSize = 14.sp) }
     }
+}
+
+/** 한 줄에 자료가 둘이면(" / ") 나누고, 자료마다 설명과 주소를 따로 돌려준다. */
+internal fun sourceLines(text: String): List<Pair<String, String?>> = text.lines().filter { it.isNotBlank() }.flatMap { it.removePrefix("- ").split(" / ") }.map { part ->
+    val address = "https?://\\S+".toRegex().find(part)?.value
+    (if (address == null) part else part.replace(address, "").replace("  ", " ")).trim() to address
 }
 
 @Composable

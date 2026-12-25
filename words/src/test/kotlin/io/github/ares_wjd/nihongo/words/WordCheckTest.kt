@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WordCheckTest {
-    private val good = WordOrder(emptyList()).renumber((1..12).map { word(it, TOPICS[it % TOPICS.size]) })
+    private val good = (1..12).map { word(it, TOPICS[it % TOPICS.size]) }
 
     private fun check(words: List<Word>, edition: Edition = Edition.TRIAL, previous: WordFile? = null, groups: List<ConfusableGroup> = emptyList()) =
         WordCheck.check(WordFile(edition, words, dataVersion = 2), groups, previous)
@@ -22,11 +22,25 @@ class WordCheckTest {
     fun `번호의 빈칸과 중복, 다른 순서를 잡는다`() {
         assertProblem("고유 번호가", check(good.dropLast(2) + good.last()))
         assertProblem("고유 번호가", check(good + good.last()))
-        assertProblem("순서 번호가", check(changed(3) { it.copy(order = 1) }))
-        assertProblem("순서 번호가", check(changed(3) { it.copy(order = null) }))
+        assertProblem("순서 번호(1)가 고유 번호와 다름", check(changed(3) { it.copy(order = 1) }))
+        assertProblem("순서 번호(null)가 고유 번호와 다름", check(changed(3) { it.copy(order = null) }))
         val swapped = good.map { when (it.order) { 1 -> it.copy(order = 2); 2 -> it.copy(order = 1); else -> it } }
-        assertProblem("스크립트 결과와 다름", check(swapped))
+        assertProblem("고유 번호와 다름", check(swapped))
         assertProblem("숨긴 단어에", check(changed(3) { it.copy(hidden = true) }))
+    }
+
+    @Test
+    fun `중요도나 주제가 어떻든 적힌 순서를 그대로 쓰고, 묶음의 칸 수를 지키는지 본다`() {
+        // 중요도가 뒤로 갈수록 높고 주제가 모두 같아도 된다.
+        assertEquals(emptyList<String>(), check((1..12).map { word(it, "동사", it % 7) }))
+        val group = { distance: Int, ids: List<Int> -> listOf(ConfusableGroup(distance, ids)) }
+        assertEquals(emptyList<String>(), check(good, groups = group(4, listOf(9, 1, 5))))
+        assertProblem("5 語5(ご)와 8 語8(ご)이 4칸보다 가까움(3칸)", check(good, groups = group(4, listOf(8, 1, 5))))
+        // 숨긴 단어는 나오지 않으므로 견주지 않고, 다른 단어의 순서도 그대로다.
+        assertEquals(emptyList<String>(), check(changed(5) { it.copy(hidden = true, order = null) }, groups = group(4, listOf(8, 1, 5))))
+        // 뒤에 붙인 단어와도 견준다.
+        assertProblem("4칸보다 가까움", check(good + word(13), groups = group(4, listOf(12, 13))))
+        assertEquals(emptyList<String>(), check(good + word(13), Edition.RELEASE, WordFile(Edition.RELEASE, good), group(4, listOf(2, 13))))
     }
 
     @Test
@@ -54,8 +68,8 @@ class WordCheckTest {
     @Test
     fun `정식판은 이전 배포의 번호와 단어를 지킨다`() {
         val release = WordFile(Edition.RELEASE, good)
-        val added = WordOrder(emptyList()).renumber(good + word(13, "음식", 6))
-        val removed = WordOrder(emptyList()).renumber(changed(4) { it.copy(hidden = true) })
+        val added = good + word(13, "음식", 6)
+        val removed = changed(4) { it.copy(hidden = true, order = null) }
         assertEquals(emptyList<String>(), check(added, Edition.RELEASE, release))
         assertEquals(emptyList<String>(), check(removed, Edition.RELEASE, release))
 
@@ -106,7 +120,7 @@ class WordCheckTest {
         assertEquals("なにが たべたいですか", example.reading)
         assertEquals(null, example.copy(ja = "これがいいですか。", chunks = listOf(listOf(ExamplePart(0, 2, ko = "이것")))).reading)
 
-        fun problems(vararg chunks: List<ExamplePart>) = check(WordOrder(emptyList()).renumber(listOf(verb.copy(example = example.copy(chunks = chunks.toList())))))
+        fun problems(vararg chunks: List<ExamplePart>) = check(listOf(verb.copy(example = example.copy(chunks = chunks.toList()))))
         assertEquals(emptyList<String>(), problems(listOf(what, ga), listOf(eat, desuka)))
         assertProblem("덩어리가 없거나", problems())
         assertProblem("덩어리가 없거나", problems(listOf(what, ga), emptyList(), listOf(eat, desuka)))
@@ -126,7 +140,7 @@ class WordCheckTest {
 
         // 활용하지 않는 말은 읽기가 단어의 가나나 다른 읽기여야 한다.
         fun read(kana: String, others: List<String> = emptyList()) = check(
-            WordOrder(emptyList()).renumber(listOf(word(1).copy(word = "何", kana = "なに", otherReadings = others, example = example.copy(start = 0, length = 1, chunks = listOf(listOf(what.copy(kana = kana), ga), listOf(eat, desuka)))))),
+            listOf(word(1).copy(word = "何", kana = "なに", otherReadings = others, example = example.copy(start = 0, length = 1, chunks = listOf(listOf(what.copy(kana = kana), ga), listOf(eat, desuka))))),
         )
         assertEquals(emptyList<String>(), read("なに"))
         assertProblem("배우는 단어의 읽기가 다름", read("なん"))
@@ -145,6 +159,7 @@ class WordCheckTest {
             listOf("読んで", "読む", "よむ", PartOfSpeech.VERB_GODAN), listOf("買わない", "買う", "かう", PartOfSpeech.VERB_GODAN),
             listOf("話した", "話す", "はなす", PartOfSpeech.VERB_GODAN), listOf("したい", "する", "する", PartOfSpeech.VERB_IRREGULAR),
             listOf("来ました", "来る", "くる", PartOfSpeech.VERB_IRREGULAR), listOf("よくない", "いい", "いい", PartOfSpeech.ADJECTIVE_I),
+            listOf("入れすぎた", "入れる", "いれる", PartOfSpeech.VERB_ICHIDAN), listOf("飲みすぎた", "飲む", "のむ", PartOfSpeech.VERB_GODAN),
             listOf("高すぎる", "高い", "たかい", PartOfSpeech.ADJECTIVE_I), listOf("きれい", "きれい", "きれい", PartOfSpeech.ADJECTIVE_NA),
         )
         val wrong = listOf(

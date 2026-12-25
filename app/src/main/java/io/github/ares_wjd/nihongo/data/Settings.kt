@@ -96,6 +96,8 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
         override fun save(state: RatioState) = prefs.edit().putString("ratios", Json.encodeToString(state)).apply()
     }
 
+    fun forgetRatios() = prefs.edit().remove("ratios").apply()
+
     /** 매일 알림. 처음에는 꺼져 있다. */
     val reminderOn: Boolean get() = prefs.getBoolean("reminder", false)
     val reminderTime: LocalTime get() = LocalTime.ofSecondOfDay(prefs.getInt("reminderMinute", 20 * 60) * 60L)

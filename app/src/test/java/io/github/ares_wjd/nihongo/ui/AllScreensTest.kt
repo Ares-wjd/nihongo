@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -81,10 +82,10 @@ class AllScreensTest : AppScreens() {
         repeat(24) { save(101 + it, today, if (it % 2 == 0) Stage.REVIEW_3 else Stage.REVIEW_5_PLUS, lapses = if (it < 3) 4 else 0) }
         (31..60).forEach { save(it, today + 2 + it % 6) }
         // 가나 쓰기 사진은 그림이 있는 단어로 찍는다.
-        val pictured = app.graph.book.words.filter { it.image != null && it.kana.length in 2..5 && it.id in 61..100 }
+        val pictured = app.graph.book.words.filter { it.image != null && it.kana.length in 2..5 && it.id in 61..100 }.take(12) // 복습이 너무 많으면 새 단어가 나오지 않는다.
         pictured.forEach { save(it.id, today, Stage.REVIEW_5_PLUS) }
         app.graph.store.saveMemo(41, "헷갈리면 예문을 떠올리기")
-        listOf(1 to "식사하다", 102 to "아무 말").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = app.now.toEpochMilli())) }
+        listOf(9 to "식사하다", 102 to "아무 말").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = app.now.toEpochMilli())) }
         app.graph.store.saveRelearn(RelearnWord(1, 1, meaning = true, reading = false, fromDay = today))
         save(41, today + 9, lapses = 5)
         listOf(1L, 2L).forEach { app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - it, 10, 60, finished = true)) }
@@ -107,12 +108,12 @@ class AllScreensTest : AppScreens() {
         )
         while (left.isNotEmpty()) {
             studyAll { typeOf(it) in left && (typeOf(it) != QuestionType.KANA_WRITE || (it as StudyState.QuizStep).word.let { w -> w.image != null && w.kana.length > 1 }) }
-            val type = checkNotNull(typeOf(state)) { "나오지 않은 유형: $left" }
+            val type = checkNotNull(model!!.study?.let { typeOf(it.state.value) }) { "나오지 않은 유형: $left" }
             left -= type
             if (type == QuestionType.KANA_WRITE) writeOne()
             shown(names.getValue(type), false)
             if (type == QuestionType.KANA_WRITE) {
-                val house = app.graph.book[90]!!
+                val house = app.graph.book[100]!!
                 preview = (state as StudyState.QuizStep).copy(id = -1, quiz = WriteQuiz(house), notice = "うち도 맞아요. 이번에는 다른 읽기로 써 보세요")
                 rule.waitForIdle()
                 shown("가나 쓰기(다른 읽기를 썼을 때)", false)
@@ -348,8 +349,9 @@ class AllScreensTest : AppScreens() {
             val matcher = if (dialog) hasClickAction() and hasAnyAncestor(isDialog()) else hasClickAction()
             val nodes = rule.onAllNodes(matcher)
             // 긴 목록은 보이는 줄의 끝이 잘리는 것이 당연하므로 스크롤되는 만큼만 본다.
-            for (i in nodes.fetchSemanticsNodes().indices) {
-                val node = nodes[i]
+            // 내리는 동안 지나간 줄이 지워져 차례가 밀리므로 항목마다의 번호로 찾는다.
+            for (id in nodes.fetchSemanticsNodes().map { it.id }) {
+                val node = rule.onNode(SemanticsMatcher("항목 $id") { it.id == id })
                 val semantics = node.fetchSemanticsNode()
                 val label = (semantics.config.getOrNull(SemanticsProperties.Text) ?: semantics.config.getOrNull(SemanticsProperties.ContentDescription)).toString()
                 if (generateSequence(semantics.parent) { it.parent }.any { SemanticsActions.ScrollBy in it.config }) node.performScrollTo()
@@ -369,7 +371,7 @@ class AllScreensTest : AppScreens() {
     fun `뜻을 묻는 문제에서는 답하기 전에 그림이 나오지 않는다`() {
         // 그림이 있는 단어만 복습으로 낸다.
         val pictured = app.graph.book.orderedIds.filter { app.graph.book[it]!!.image != null }
-        assertEquals(129, pictured.size)
+        assertEquals(148, pictured.size)
         pictured.filter { it > 12 }.forEach { save(it, today) } // 앞 번호는 새 단어로 나온다.
         open()
         tap("시작")

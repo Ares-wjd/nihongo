@@ -51,7 +51,7 @@ val TOPICS = listOf("숫자", "동사", "장소·이동", "지시·질문", "음
 data class Word(
     /** 고유 번호. 학습 기록은 이 번호에만 연결한다. */
     val id: Int,
-    /** 새 단어로 나오는 순서. 숨긴 단어는 없다. */
+    /** 새 단어로 나오는 순서. 고유 번호와 같고, 숨긴 단어는 없다. */
     val order: Int? = null,
     /** 표기 */
     val word: String,
@@ -62,7 +62,7 @@ data class Word(
     val synonyms: List<String> = emptyList(),
     val pos: PartOfSpeech,
     val topic: String,
-    /** 0~6. 클수록 먼저 배운다. */
+    /** 0~6. 시험판의 순서를 정할 때 쓴 값. 지금 순서는 [order]만 따른다. */
     val importance: Int,
     val example: Example? = null,
     /** 카드에 보여 줄 다른 읽기 한 줄 */

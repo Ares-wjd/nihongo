@@ -18,7 +18,7 @@ class MemoryStore : StudyStore {
     private val logByDay = HashMap<Long, MutableList<AnswerLog>>()
 
     override fun <T> transaction(block: () -> T): T = block()
-    override fun prepareFor(edition: Edition) = error("판 처리는 Room 저장소에서 시험한다")
+    override fun prepareFor(edition: Edition): Boolean = error("판 처리는 Room 저장소에서 시험한다")
     override fun state(wordId: Int) = states[wordId]
     override fun saveState(state: WordState) {
         states.put(state.wordId, state)?.let { old -> byDue.getValue(old.dueDay).remove(old.wordId) }

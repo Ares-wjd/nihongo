@@ -4,24 +4,18 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /**
- * 사용법: order <단어 폴더> | forms <단어 폴더> | pack <단어 폴더> <그림 파일> <앱에 넣을 폴더> | publish <단어 폴더> <그림 파일> <올릴 폴더> |
+ * 사용법: forms <단어 폴더> | pack <단어 폴더> <그림 파일> <앱에 넣을 폴더> | publish <단어 폴더> <그림 파일> <올릴 폴더> |
  * check <단어 폴더> <그림 파일> <올린 폴더> [이전 배포의 words.json 또는 -] [이전 배포의 그림 파일 또는 -] [전에 올린 폴더]
  */
 fun main(args: Array<String>) {
     val folder = File(args[1])
-    val wordsFile = folder.resolve("words.json")
-    val file = WordJson.readWords(wordsFile.readText())
+    val file = WordJson.readWords(folder.resolve("words.json").readText())
     val groups = WordJson.readGroups(folder.resolve("groups.json").readText())
     val formsFile = folder.resolve("forms.json")
     // 없는 그림이 있으면 멈춘다. 그림이 빠진 묶음을 만들지 않는다.
     val art by lazy { ArtFile.read(File(args[2]).readBytes()).also { art -> file.words.firstOrNull { it.image != null && it.image !in art }?.let { error("${it.image}: 그림이 없음") } } }
 
     when (args[0]) {
-        "order" -> {
-            wordsFile.writeText(WordJson.write(file.copy(words = WordOrder(groups).renumber(file.words))))
-            println("단어 ${file.words.size}개의 순서를 매김")
-        }
-
         "forms" -> {
             val forms = FormBuilder.build(file.words)
             formsFile.writeText(WordJson.write(forms))

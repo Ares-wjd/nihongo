@@ -228,7 +228,7 @@ class WriteScreenTest : AppScreens() {
 
     @Test
     fun `자유 연습에서도 쓰고, 다른 읽기를 쓰면 벌점 없이 다시 쓴다`() {
-        practiceWriting(90) // 家(いえ)
+        practiceWriting(100) // 家(いえ)
         write("うち")
         tap("확인")
         rule.onNodeWithText("うち도 맞아요. 이번에는 다른 읽기로 써 보세요").assertExists()
@@ -239,12 +239,12 @@ class WriteScreenTest : AppScreens() {
         tap("확인")
         assertTrue((state as StudyState.AnswerStep).correct)
         assertEquals(1, app.graph.store.answers(today..today, AnswerSource.PRACTICE).size)
-        assertEquals(today + 5, app.graph.store.state(90)!!.dueDay)
+        assertEquals(today + 5, app.graph.store.state(100)!!.dueDay)
     }
 
     @Test
     fun `짧은 다른 읽기는 칸이 남아도 바로 알린다`() {
-        practiceWriting(171) // 九(きゅう)
+        practiceWriting(134) // 九(きゅう)
         write("く")
         rule.onNodeWithText("く도 맞아요. 이번에는 다른 읽기로 써 보세요").assertExists()
         write("ぬぬぬ")
@@ -254,7 +254,7 @@ class WriteScreenTest : AppScreens() {
 
     @Test
     fun `가나 조립도 다른 읽기를 받아 준다`() {
-        practiceWriting(90, QuestionType.KANA_BUILD)
+        practiceWriting(100, QuestionType.KANA_BUILD)
         model!!.study!!.build(state, "うち")
         rule.waitForIdle()
         rule.onNodeWithText("うち도 맞아요. 이번에는 다른 읽기로 써 보세요").assertExists()
@@ -265,13 +265,13 @@ class WriteScreenTest : AppScreens() {
 
     @Test
     fun `자유 연습에서도 두 번 다시 써도 안 되면 가나 조립으로 푼다`() {
-        practiceWriting(90)
+        practiceWriting(100)
         candidates("ぬ")
         repeat(2) { draw(); pause(); tap("다시 쓸게요") }
         draw(); pause()
         tap("가나 조립으로 풀게요")
         assertTrue((state as StudyState.QuizStep).quiz is BuildQuiz)
-        assertEquals(90, word.id)
+        assertEquals(100, word.id)
     }
 
     /** 360x740dp에서 상태 표시줄(24dp)과 버튼 세 개짜리 내비게이션 바(48dp)를 뺀 높이. */

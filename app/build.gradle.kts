@@ -88,11 +88,11 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
-// 출처 화면이 THIRD_PARTY_NOTICES.md를 그대로 보여 준다. 같은 내용을 두 곳에 적지 않는다.
+// 출처 화면이 단어 자료의 출처(words/data/sources.txt)와 THIRD_PARTY_NOTICES.md를 그대로 보여 준다. 같은 내용을 두 곳에 적지 않는다.
 val copyNotices by tasks.registering(Copy::class) {
-    from(rootProject.file("THIRD_PARTY_NOTICES.md"))
+    from(rootProject.file("THIRD_PARTY_NOTICES.md"), rootProject.file("words/data/sources.txt"))
     into(layout.buildDirectory.dir("generated/notices"))
-    rename { "notices.md" }
+    rename("THIRD_PARTY_NOTICES.md", "notices.md")
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/notices"))
 // 단어는 words/data의 JSON이 아니라 빨리 열리는 묶음으로 넣는다(docs/words.md).

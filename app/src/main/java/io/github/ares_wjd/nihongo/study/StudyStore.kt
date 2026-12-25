@@ -10,8 +10,9 @@ interface StudyStore {
     /**
      * 앱에 든 단어 파일의 판을 알린다. 앱을 열 때 다른 일보다 먼저 부른다.
      * 단어 파일이 정식판인데 기록이 시험판일 때만 기록을 비운다(고유 번호가 새로 매겨지므로). 정식판 기록은 지우지 않는다.
+     * 비웠으면 true.
      */
-    fun prepareFor(edition: Edition)
+    fun prepareFor(edition: Edition): Boolean
 
     fun state(wordId: Int): WordState?
     fun saveState(state: WordState)

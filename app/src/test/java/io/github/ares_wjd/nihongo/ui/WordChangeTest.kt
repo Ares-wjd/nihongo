@@ -41,12 +41,12 @@ class WordChangeTest : AppScreens() {
     @After
     fun stop() = server.close()
 
-    /** 7번의 뜻을 정정하고 201번을 더한 자료. */
+    /** 7번의 뜻을 정정하고 301번을 더한 자료. */
     private fun publish(version: Int = now + 1, corrections: Int = 1) = server.publish(
         WordServer.FILE.copy(
             dataVersion = version, date = "2027-01-03",
             words = WordServer.FILE.words.map { if (it.id == 7) it.copy(meanings = listOf("고친 뜻$corrections"), corrections = List(corrections) { n -> Correction(n + 1, listOf(CorrectionKind.MEANING)) }) else it } +
-                WordServer.FILE.words[0].copy(id = added, order = added, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 말")),
+                WordServer.FILE.words.single { it.word == "食べる" }.copy(id = added, order = added, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 말")),
         ),
         keep = "latest",
     )

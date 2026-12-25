@@ -10,7 +10,7 @@ import java.io.File
 import java.time.LocalDate
 
 class WordBundleTest {
-    private val file = WordFile(Edition.TRIAL, WordOrder(emptyList()).renumber((1..12).map { word(it, TOPICS[it % TOPICS.size]) }), dataVersion = 4, date = "2027-01-02")
+    private val file = WordFile(Edition.TRIAL, (1..12).map { word(it, TOPICS[it % TOPICS.size]) }, dataVersion = 4, date = "2027-01-02")
     private fun pack(file: WordFile) = WordBundle.open(WordBundle.write(file, emptyList()))
     private fun changed(id: Int, change: (Word) -> Word) = file.copy(words = file.words.map { if (it.id == id) change(it) else it })
 

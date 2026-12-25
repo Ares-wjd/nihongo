@@ -2,16 +2,22 @@ package io.github.ares_wjd.nihongo.ui
 
 import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
+import io.github.ares_wjd.nihongo.ui.app.sourceLines
 import io.github.ares_wjd.nihongo.words.ExampleSource
+import java.io.File
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,7 +25,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -33,7 +38,7 @@ class OtherScreensTest : AppScreens() {
         open()
         rule.onNodeWithText("단어장").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("食べる").assertExists()
+        rule.onNodeWithText("する").assertExists()
         rule.onNodeWithText("내일").assertExists()
         rule.onNodeWithText("6일 뒤").assertExists()
         rule.saveScreen("app_words")
@@ -54,18 +59,18 @@ class OtherScreensTest : AppScreens() {
         rule.onNodeWithText("오답 노트").performClick()
         rule.waitForIdle()
         assertEquals(listOf(2), model!!.words.value!!.rows.map { it.word.id })
-        rule.onNodeWithText("三").performClick()
+        rule.onNodeWithText("いい").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("memo").performScrollTo().performTextInput("さん은 三人에서도")
+        rule.onNodeWithTag("memo").performScrollTo().performTextInput("よい라고도 해요")
         rule.waitForIdle()
         rule.onNodeWithContentDescription("뒤로").performClick()
         rule.waitForIdle()
-        assertEquals("さん은 三人에서도", app.graph.store.memo(2))
+        assertEquals("よい라고도 해요", app.graph.store.memo(2))
         assertEquals(listOf(2), model!!.words.value!!.rows.map { it.word.id }) // 보던 탭으로 돌아온다.
         rule.onNodeWithText("전체").performClick()
         rule.waitForIdle()
         tap("모든 주제")
-        rule.onNodeWithText("食べる").performClick()
+        rule.onNodeWithText("する").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("memo").assertDoesNotExist() // 오답 노트 단어만
         rule.onNodeWithText("다음 복습: 내일").assertExists()
@@ -74,7 +79,7 @@ class OtherScreensTest : AppScreens() {
     @Test
     fun `내가 쓴 답을 지우고 모두 복사한다`() {
         val at = app.now.toEpochMilli()
-        listOf(1 to "식사하다", 18 to "생수").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = at)) }
+        listOf(9 to "식사하다", 17 to "생수").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = at)) }
         open()
         rule.onNodeWithText("단어장").performClick()
         rule.onNodeWithText("내가 쓴 답").performClick()
@@ -119,12 +124,26 @@ class OtherScreensTest : AppScreens() {
         open()
         rule.onNodeWithText("설정").performClick()
         tap("단어와 예문 출처")
-        rule.onNodeWithText("CC BY 2.0 FR 라이선스 열기").assertExists()
-        rule.onNodeWithText("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 3개는 이 앱이 만든 것이에요.").assertExists()
+        // 화면 밖의 글은 그 자리까지 내려야 생긴다.
+        fun shows(text: String) { rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text)) }
+        shows("CC BY-SA 4.0 라이선스 열기")
         rule.saveScreen("app_credits")
+        // 받은 출처의 글과 주소가 빠짐없이 보인다.
+        val sources = app.context.assets.open("sources.txt").bufferedReader().use { it.readText() }
+        assertEquals(File("../words/data/sources.txt").readText(), sources)
+        val lines = sourceLines(sources)
+        for ((text, address) in lines) listOfNotNull(text, address).forEach(::shows)
+        val address = "https?://\\S+".toRegex()
+        assertEquals(address.findAll(sources).map { it.value }.toList(), lines.mapNotNull { it.second })
+        fun plain(text: String) = text.filterNot { it.isWhitespace() }
+        assertEquals(plain(sources.replace(address, "").replace("(?m)^- ".toRegex(), "").replace(" / ", " ")), plain(lines.joinToString("") { it.first }))
+        assertEquals(8, lines.count { it.second != null })
+        shows("CC BY 2.0 FR 라이선스 열기")
+        shows("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 6개는 이 앱이 만든 것이에요.")
         val notices = app.context.assets.open("notices.md").bufferedReader().use { it.readText() }
         assertTrue("py-fsrs" in notices && "MIT License" in notices && "Permission is hereby granted" in notices)
-        assertEquals(197, app.graph.book.words.count { it.example!!.source is ExampleSource.Tatoeba })
+        assertTrue("Copyright (c) 2022-4 Adam Nohejl" in notices && "Neither the name of the copyright holder" in notices && "BSD 3-Clause" in notices)
+        assertEquals(294, app.graph.book.words.count { it.example!!.source is ExampleSource.Tatoeba })
     }
 
     @Test
