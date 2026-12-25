@@ -14,12 +14,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class AppVersion(val major: Int, val minor: Int, val patch: Int) : Comparable<AppVersion> {
     override fun compareTo(other: AppVersion) = compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch })
     override fun toString() = "$major.$minor.$patch"
+
+    /** 앱이 새로운지. 셋째 숫자는 단어 자료의 번호라 보지 않는다. */
+    fun isNewerApp(than: AppVersion) = compareValuesBy(this, than, { it.major }, { it.minor }) > 0
 
     companion object {
         /** v0.2.0, 0.2.0, 0.0.0-dev. 다른 형식이면 null. */
@@ -44,7 +45,7 @@ sealed interface UpdateState {
     data class Failed(val release: Release?) : UpdateState
 }
 
-/** 앱에서 인터넷을 쓰는 유일한 곳. 설정에서 누를 때만 GitHub 최신 릴리스를 확인하고 APK를 받는다. */
+/** 설정에서 누를 때만 GitHub 최신 릴리스를 확인하고 APK를 받는다. 단어만 바뀐 것은 [WordUpdate]가 받는다. */
 class AppUpdate(private val context: Context, private val latestUrl: String = LATEST) {
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state = mutableState.asStateFlow()
@@ -55,10 +56,10 @@ class AppUpdate(private val context: Context, private val latestUrl: String = LA
         if (state.value is UpdateState.Checking || state.value is UpdateState.Downloading) return
         mutableState.value = UpdateState.Checking
         attempt(null) {
-            val release = parse(open(latestUrl, 10_000).use { it.inputStream.bufferedReader().readText() })
+            val release = parse(httpGet(latestUrl, 10_000) { it.readBytes(1_000_000).decodeToString() })
             val current = AppVersion.parse(installed)
             when {
-                current != null && release.version <= current -> UpdateState.UpToDate
+                current != null && !release.version.isNewerApp(current) -> UpdateState.UpToDate
                 else -> downloaded()?.takeIf { it.version == "${release.version}" } ?: UpdateState.Available(release)
             }
         }
@@ -71,7 +72,7 @@ class AppUpdate(private val context: Context, private val latestUrl: String = LA
             folder.mkdirs()
             folder.listFiles()?.forEach { it.delete() }
             val apk = File(folder, "nihongo.apk")
-            open(release.apkUrl, 30_000).use { connection ->
+            httpGet(release.apkUrl, 30_000) { connection ->
                 connection.inputStream.use { input -> apk.outputStream().use { copy(input, it, release) } }
             }
             if (release.size > 0 && apk.length() != release.size) throw IOException("크기가 다름")
@@ -119,19 +120,6 @@ class AppUpdate(private val context: Context, private val latestUrl: String = LA
     private suspend fun attempt(release: Release?, block: () -> UpdateState) = withContext(Dispatchers.IO + NonCancellable) {
         mutableState.value = runCatching(block).getOrElse { UpdateState.Failed(release) }
     }
-
-    private fun open(url: String, timeout: Int): HttpURLConnection {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = timeout
-        connection.readTimeout = timeout
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-            connection.disconnect()
-            throw IOException("응답 ${connection.responseCode}")
-        }
-        return connection
-    }
-
-    private inline fun <T> HttpURLConnection.use(block: (HttpURLConnection) -> T): T = try { block(this) } finally { disconnect() }
 
     /** 설치 화면. 이 앱의 설치를 허용하지 않았으면 그 설정 화면을 먼저 연다. */
     fun installIntent(apk: File): Intent {

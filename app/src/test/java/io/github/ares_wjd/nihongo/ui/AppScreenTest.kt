@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import io.github.ares_wjd.nihongo.data.AppUpdate
 import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.KanaCandidates
@@ -110,6 +111,17 @@ abstract class AppScreens {
     protected fun restart(voice: VoiceStatus = VoiceStatus.READY) {
         app = TestApp(voice, before = app)
         model = AppModel(app.graph)
+        rule.waitForIdle()
+    }
+
+    /** 다른 스레드에서 하는 일(내려받기)이 끝나 화면에 닿을 때까지 기다린다. */
+    protected fun waitFor(done: () -> Boolean) {
+        val until = System.currentTimeMillis() + 20_000
+        while (!done()) {
+            check(System.currentTimeMillis() < until) { "20초 안에 끝나지 않음" }
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
         rule.waitForIdle()
     }
 
@@ -429,9 +441,13 @@ class AppScreenTest : AppScreens() {
             rule.waitForIdle()
             assertEquals(emptyList<java.net.URI>(), used)
 
-            kotlinx.coroutines.runBlocking { app.graph.update.check() }
+            model!!.checkUpdate()
+            waitFor { app.graph.wordUpdate.state.value == WordUpdateState.Failed }
             assertEquals(UpdateState.Failed(null), app.graph.update.state.value)
-            assertEquals(1, used.size)
+            assertEquals(2, used.size) // 앱과 단어를 함께 확인한다.
+            model!!.select(Tab.SETTINGS)
+            rule.waitForIdle()
+            rule.onNodeWithText("확인하지 못했어요.").assertExists()
             model!!.home()
             rule.waitForIdle()
             rule.onNodeWithText("오늘 완료").assertIsDisplayed()
@@ -444,7 +460,9 @@ class AppScreenTest : AppScreens() {
     fun `인터넷을 쓰는 코드는 업데이트와 드라이브뿐이다`() {
         val files = java.io.File("src/main/java").walk().filter { it.extension == "kt" }
             .filter { file -> file.readText().let { "java.net" in it || "openConnection" in it || "Socket" in it || "WebView" in it } }
-        assertEquals(setOf("AppUpdate.kt", "DriveFolder.kt"), files.map { it.name }.toSet())
+        assertEquals(setOf("Http.kt", "DriveFolder.kt"), files.map { it.name }.toSet())
+        val callers = java.io.File("src/main/java").walk().filter { it.extension == "kt" && "httpGet(" in it.readText() }.map { it.name }.toSet()
+        assertEquals(setOf("Http.kt", "AppUpdate.kt", "WordUpdate.kt"), callers)
     }
 
     @Test

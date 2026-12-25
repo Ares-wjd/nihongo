@@ -13,6 +13,8 @@ import io.github.ares_wjd.nihongo.data.RoomStudyStore
 import io.github.ares_wjd.nihongo.data.Settings
 import io.github.ares_wjd.nihongo.data.StudyDatabase
 import io.github.ares_wjd.nihongo.data.WordBook
+import io.github.ares_wjd.nihongo.data.WordStore
+import io.github.ares_wjd.nihongo.data.WordUpdate
 import io.github.ares_wjd.nihongo.ink.KanaRecognizer
 import io.github.ares_wjd.nihongo.ink.MlKitRecognizer
 import io.github.ares_wjd.nihongo.remind.Reminder
@@ -54,14 +56,19 @@ class AppGraph(
     login: DriveLogin = GoogleDriveLogin(context),
     openDrive: (String) -> DriveFolder = { GoogleDriveFolder(it) },
     io: CoroutineDispatcher = Dispatchers.IO,
+    private val wordStore: WordStore = WordStore(context),
+    val wordUpdate: WordUpdate = WordUpdate(wordStore),
+    val update: AppUpdate = AppUpdate(context),
     /** 앱 전체가 같은 규칙을 쓴다. */
     val config: StudyConfig = StudyConfig(),
 ) {
     val settings = Settings(context, config)
     val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
     val recognizer: KanaRecognizer by lazy { createRecognizer(context) }
-    val update = AppUpdate(context)
-    val book: WordBook by lazy { WordBook.load(context) }
+
+    /** 지금 쓰는 단어. 새 단어를 받으면 [useNewWords]에서 바뀌므로, 한 가지 일을 하는 동안에는 한 번만 읽어 쓴다. */
+    val book: WordBook get() = opened ?: synchronized(this) { opened ?: WordBook(wordStore.open()).also { opened = it } }
+    @Volatile private var opened: WordBook? = null
     val store: RoomStudyStore by lazy { openStore(context).also {
         it.prepareFor(book.edition)
         applyCorrections(it, book, today())
@@ -76,7 +83,17 @@ class AppGraph(
     /** 화면을 닫아도 끝까지 하는 일(드라이브에 저장). */
     val background = CoroutineScope(SupervisorJob() + io)
 
-    val quizMaker: QuizMaker by lazy { QuizMaker(book.pack, book.judge, config) }
+    val quizMaker: QuizMaker get() = book.let { now -> maker?.takeIf { it.first === now }?.second ?: QuizMaker(now.pack, now.judge, config).also { maker = now to it } }
+    @Volatile private var maker: Pair<WordBook, QuizMaker>? = null
+
+    /** 받아 둔 단어로 바꾼다. 공부하던 단어가 도중에 바뀌지 않도록 열린 공부가 없을 때 [worker]에서 부른다. 정정은 앱을 업데이트했을 때와 똑같이 한 번만 처리된다. */
+    fun useNewWords() {
+        val next = WordBook(wordStore.open())
+        next.pack.warmUp()
+        val store = store
+        synchronized(this) { opened = next }
+        applyCorrections(store, next, today())
+    }
 
     /** 목표 시간을 바꾸면 달라지므로 쓸 때마다 만든다. */
     fun engine() = StudyEngine(store, book, settings.goalMinutes(today()), config, settings.ratios)

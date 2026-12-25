@@ -16,6 +16,9 @@ object WordCheck {
             add("저장된 순서가 스크립트 결과와 다름. ./gradlew :words:orderWords 를 실행할 것")
         }
 
+        if (file.dataVersion < 0 || runCatching { java.time.LocalDate.parse(file.date) }.isFailure) add("단어 자료 번호나 날짜가 이상함(${file.dataVersion}, ${file.date})")
+        if (previous != null) addAll(numberNotRaised(previous, file))
+
         words.forEach { word -> problemsOf(word).forEach { add("${word.label}: $it") } }
         duplicates(shown) { it.word to it.kana }.forEach { add("단어 중복: ${it.joinToString { w -> w.label }}") }
         duplicates(shown.filter { it.meanings.isNotEmpty() }) { it.meanings.first() }
@@ -36,6 +39,38 @@ object WordCheck {
     fun checkForms(file: WordFile, forms: List<WordForms>): List<String> =
         if (forms == FormBuilder.build(file.words)) emptyList()
         else listOf("다른 형태 자료가 단어 파일과 맞지 않음. ./gradlew :words:buildForms 를 실행할 것")
+
+    /** 단어가 달라졌으면 번호도 커야 설치한 앱이 받는다. 정식판은 새로 센다. */
+    private fun numberNotRaised(previous: WordFile, file: WordFile): List<String> =
+        if (previous.edition != file.edition || file.dataVersion > previous.dataVersion || file.copy(date = previous.date, dataVersion = previous.dataVersion) == previous) emptyList()
+        else listOf("단어 자료가 바뀌었는데 번호(dataVersion ${file.dataVersion})가 이전(${previous.dataVersion})보다 크지 않음")
+
+    /**
+     * 이미 내보낸 단어([published], main의 words/dist)와 비교한다. 릴리스 없이 단어만 내보낸 것은 태그에 남지 않으므로 따로 본다.
+     * 받은 사람의 기록이 그 번호와 정정에 연결돼 있으므로 시험판이어도 번호와 표기를 바꿀 수 없다.
+     */
+    fun checkAgainstPublished(published: WordFile, file: WordFile): List<String> =
+        if (published.edition != file.edition) emptyList()
+        else (numberNotRaised(published, file) + changesFrom(published, file) + missingCorrections(published, file)).distinct().map { "내보낸 단어(${published.dataVersion}번)와 비교: $it" }
+
+    /** 저장소에 올려 둔 받을 단어(words/dist의 안내표와 파일)가 온전한지. 번호가 [file]과 같으면 내용도 같아야 한다. */
+    fun checkPublished(file: WordFile, groups: List<ConfusableGroup>, manifest: String, read: (String) -> ByteArray?): List<String> = buildList {
+        val listed = runCatching { WordManifest.read(manifest) }.getOrElse { add("안내표를 읽을 수 없음(${it.message})"); return@buildList }
+        val bytes = read(listed.file)
+        if (bytes == null) { add("안내표의 단어 파일이 없음(${listed.file})"); return@buildList }
+        // 형식을 올린 뒤 새 앱을 배포하기 전에는 옛 형식의 것이 그대로 올라가 있다.
+        if (listed.format != WordPack.FORMAT) {
+            if (listed.size != bytes.size || listed.sha256 != WordBundle.sha256(bytes)) add("안내표가 단어 파일과 다름")
+            return@buildList
+        }
+        val real = runCatching { WordManifest.of(bytes) }.getOrElse { add("받을 단어 파일을 열 수 없음(${it.message})"); return@buildList }
+        if (real != listed) add("안내표가 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
+        if (listed.dataVersion > file.dataVersion) add("올려 둔 단어 번호(${listed.dataVersion})가 단어 파일(${file.dataVersion})보다 큼")
+        if (listed.dataVersion == file.dataVersion) {
+            val same = WordPack.build(file, groups).let { now -> WordBundle.unpack(bytes).all { (name, content) -> content.contentEquals(now[name]) } }
+            if (!same) add("올려 둔 단어가 같은 번호의 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
+        }
+    }
 
     private fun problemsOf(word: Word): List<String> = buildList {
         if (word.word.isBlank()) add("표기가 없음")
@@ -119,7 +154,7 @@ object WordCheck {
 
     /** 정식판은 고유 번호와 그 단어를 바꾸지 않는다. */
     private fun changesFrom(previous: WordFile, file: WordFile): List<String> = buildList {
-        if (file.edition != Edition.RELEASE) add("정식판을 시험판으로 되돌릴 수 없음")
+        if (previous.edition == Edition.RELEASE && file.edition != Edition.RELEASE) add("정식판을 시험판으로 되돌릴 수 없음")
         val now = file.words.associateBy { it.id }
         for (old in previous.words) {
             val word = now[old.id]

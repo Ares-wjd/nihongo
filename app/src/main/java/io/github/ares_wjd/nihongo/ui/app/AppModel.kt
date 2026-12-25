@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.ares_wjd.nihongo.AppGraph
 import io.github.ares_wjd.nihongo.backup.Backup
 import io.github.ares_wjd.nihongo.data.Release
+import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.study.DaySummary
 import io.github.ares_wjd.nihongo.study.MatchBoard
@@ -88,6 +90,8 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     private val mutableDetail = MutableStateFlow<WordDetail?>(null)
     val detail = mutableDetail.asStateFlow()
 
+    private val mutableWordsInfo = MutableStateFlow<WordsInfo?>(null)
+    val wordsInfo = mutableWordsInfo.asStateFlow()
     private val mutableMatch = MutableStateFlow<MatchView?>(null)
     val match = mutableMatch.asStateFlow()
     private var game: MatchGame? = null
@@ -217,6 +221,8 @@ class AppModel(val graph: AppGraph) : ViewModel() {
                 is StudySession -> dayDone(session.day)
             }
             mutableScreens.value = listOfNotNull(Screen.Main(Tab.TODAY), result)
+            useNewWords()
+            loadToday()
         }
     }
 
@@ -257,12 +263,14 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     fun refresh() {
         work {
+            useNewWords()
             loadToday()
             if (Screen.PracticeSetup in screens.value) loadTopics()
         }
     }
 
     private fun loadToday() {
+        mutableWordsInfo.value = graph.book.pack.run { WordsInfo(date, shownIds.size) }
         val day = graph.today()
         val engine = graph.engine()
         val monday = LocalDate.ofEpochDay(day).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
@@ -294,7 +302,10 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     fun openCredits() = push(Screen.Credits)
 
+    private var lastSearch: Triple<String, WordTab, String?>? = null
+
     fun search(query: String, tab: WordTab, topic: String?) {
+        lastSearch = Triple(query, tab, topic)
         searching?.cancel()
         searching = work {
             val states = graph.store.allStates().associateBy { it.wordId }
@@ -323,12 +334,14 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     fun openWord(id: Int) {
         mutableDetail.value = null
         push(Screen.Detail(id))
-        work {
-            val state = graph.store.state(id)
-            // 정정으로 다시 배우는 단어처럼 오답 노트에서 빠져도 적어 둔 메모는 보여 준다.
-            val memo = graph.store.memo(id).takeIf { isWrongNote(state?.lapses) || it.isNotEmpty() }
-            mutableDetail.value = WordDetail(graph.book[id]!!, nextReview(state?.dueDay, graph.today()), memo)
-        }
+        work { loadDetail(id) }
+    }
+
+    private fun loadDetail(id: Int) {
+        val state = graph.store.state(id)
+        // 정정으로 다시 배우는 단어처럼 오답 노트에서 빠져도 적어 둔 메모는 보여 준다.
+        val memo = graph.store.memo(id).takeIf { isWrongNote(state?.lapses) || it.isNotEmpty() }
+        mutableDetail.value = WordDetail(graph.book[id]!!, nextReview(state?.dueDay, graph.today()), memo)
     }
 
     fun saveMemo(id: Int, text: String) {
@@ -358,7 +371,25 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     // ---- 업데이트
 
     fun checkUpdate() {
-        viewModelScope.launch { graph.update.check() }
+        viewModelScope.launch {
+            graph.update.check()
+            // 앱이 새로우면 단어도 함께 들어 있으므로 앱만 받는다.
+            if (graph.update.state.value.let { it is UpdateState.UpToDate || it == UpdateState.Failed(null) }) {
+                graph.wordUpdate.check { graph.book.pack }
+                refresh()
+            }
+        }
+    }
+
+    /** 받아 둔 단어가 있으면 바꾼다. 하던 공부나 짝 맞추기가 있으면 끝난 뒤에 한다. */
+    private fun useNewWords() {
+        if (graph.wordUpdate.state.value != WordUpdateState.Waiting || study != null || screens.value.last() == Screen.Match) return
+        val before = graph.book.pack.dataVersion
+        graph.useNewWords()
+        graph.wordUpdate.changed(graph.book.pack.run { shownIds.size.takeIf { dataVersion != before } })
+        // 열려 있던 단어장과 단어 화면도 새 단어로 다시 읽는다.
+        lastSearch?.let { (query, tab, topic) -> search(query, tab, topic) }
+        (screens.value.last() as? Screen.Detail)?.let { loadDetail(it.wordId) }
     }
 
     fun download(release: Release) {

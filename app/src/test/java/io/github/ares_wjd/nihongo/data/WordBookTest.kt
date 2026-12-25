@@ -42,7 +42,7 @@ import kotlin.random.Random
 @RunWith(RobolectricTestRunner::class)
 class WordBookTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val book = WordBook.load(context)
+    private val book = WordBook(WordStore(context).open())
     private val words = book.orderedIds.map { book[it]!! }.sortedBy { it.id }
     private val db = Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
     private val store = RoomStudyStore(db)

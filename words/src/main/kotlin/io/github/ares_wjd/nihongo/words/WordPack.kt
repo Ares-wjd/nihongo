@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo.words
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
+import java.time.LocalDate
 
 /**
  * 앱에 넣는 단어 묶음. 빌드할 때 words/data의 JSON으로 만든다.
@@ -12,6 +13,10 @@ import java.nio.ByteBuffer
  */
 class WordPack(private val read: (String) -> ByteArray) {
     val edition: Edition
+
+    /** 단어 자료 번호와 만든 날. */
+    val dataVersion: Int
+    val date: LocalDate
     private val ids: IntArray
     private val orders: IntArray
     private val flags: ByteArray
@@ -27,6 +32,10 @@ class WordPack(private val read: (String) -> ByteArray) {
 
     init {
         val index = ByteBuffer.wrap(read(INDEX))
+        val format = index.getInt()
+        require(format == FORMAT) { "모르는 단어 형식: $format" }
+        dataVersion = index.getInt()
+        date = LocalDate.ofEpochDay(index.getInt().toLong())
         edition = Edition.entries[index.get().toInt()]
         val size = index.getInt()
         ids = IntArray(size)
@@ -65,6 +74,9 @@ class WordPack(private val read: (String) -> ByteArray) {
 
     /** 정정이 있는 단어. */
     val correctedIds: Set<Int> get() = corrections.keys
+
+    /** 숨긴 단어까지 모두 센 수. */
+    val size: Int get() = ids.size
 
     /** 고유 번호대로. 꺼낼 때마다 읽으므로 전부 훑는 일은 피한다. */
     val words: List<Word> = object : AbstractList<Word>() {
@@ -162,10 +174,13 @@ class WordPack(private val read: (String) -> ByteArray) {
     }
 
     companion object {
+        /** 묶음의 형식 번호. 파일의 모양이나 단어 항목의 뜻이 바뀌어 옛 앱이 읽을 수 없게 되면 올린다. */
+        const val FORMAT = 1
         const val INDEX = "index.bin"
         private const val WORDS = "words.txt"
         private const val ANSWERS = "answers.txt"
         private const val SEARCH = "search.txt"
+        val FILES = listOf(INDEX, WORDS, ANSWERS, SEARCH)
         private const val HIDDEN = 1
         private const val READY = 2
         private const val OWN_EXAMPLE = 4
@@ -177,6 +192,9 @@ class WordPack(private val read: (String) -> ByteArray) {
             val index = ByteArrayOutputStream()
             val lines = ByteArrayOutputStream()
             DataOutputStream(index).run {
+                writeInt(FORMAT)
+                writeInt(file.dataVersion)
+                writeInt(LocalDate.parse(file.date).toEpochDay().toInt())
                 writeByte(file.edition.ordinal)
                 writeInt(words.size)
                 for (word in words) {
@@ -213,8 +231,8 @@ class WordPack(private val read: (String) -> ByteArray) {
         }
 
         /** 파일 없이 바로 만든다. 시험용. */
-        fun of(words: List<Word>, groups: List<ConfusableGroup> = emptyList(), edition: Edition = Edition.TRIAL): WordPack =
-            WordPack(build(WordFile(edition, words), groups)::getValue)
+        fun of(words: List<Word>, groups: List<ConfusableGroup> = emptyList(), edition: Edition = Edition.TRIAL, dataVersion: Int = 1, date: String = "2026-01-01"): WordPack =
+            WordPack(build(WordFile(edition, words, dataVersion, date), groups)::getValue)
 
         private fun answersOf(word: Word, forms: WordForms?): Set<String> =
             (word.accepted + forms?.same.orEmpty()).map(MeaningText::normalize).toSet()

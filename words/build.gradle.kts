@@ -32,11 +32,15 @@ wordTool("orderWords", "순서 번호를 다시 매겨 단어 파일에 쓴다. 
 
 wordTool("buildForms", "동사와 형용사의 존댓말·과거·부정을 만들어 forms.json에 쓴다. 단어 파일을 고친 뒤 실행.", "forms", wordFolder)
 
-// 이전 배포의 단어 파일은 -PpreviousWords=<경로>로 넘긴다(tools/check-words.sh가 찾아 줌).
+// main에 병합하면 이미 설치한 앱이 이 단어를 받는다. 단어 자료를 내보낼 때만 실행한다(docs/words.md).
+val distFolder = rootProject.layout.projectDirectory.dir("words/dist").asFile.path
+wordTool("publishWords", "앱이 받을 단어 파일과 안내표를 words/dist에 만든다.", "publish", wordFolder, distFolder)
+
+// 이전 배포의 단어 파일은 -PpreviousWords=<경로>, 전에 내보낸 단어는 -PpreviousDist=<폴더>로 넘긴다(tools/check-words.sh가 찾아 줌).
 val checkWords = wordTool(
     "checkWords",
     "단어 파일을 검사한다. 하나라도 틀리면 실패.",
-    *listOfNotNull("check", wordFolder, findProperty("previousWords") as String?).toTypedArray(),
+    *listOfNotNull("check", wordFolder, distFolder, findProperty("previousWords") as String? ?: "-", findProperty("previousDist") as String?).toTypedArray(),
 )
 tasks.named("test") { dependsOn(checkWords) }
 

@@ -123,7 +123,14 @@ sealed interface ExampleSource {
 }
 
 @Serializable
-data class WordFile(val edition: Edition, val words: List<Word>)
+data class WordFile(
+    val edition: Edition,
+    val words: List<Word>,
+    /** 단어 자료 번호. 단어 자료가 바뀌면 올리고, 앱 버전의 셋째 숫자와 같다(docs/words.md). */
+    val dataVersion: Int = 1,
+    /** 이 번호의 자료를 만든 날. */
+    val date: String = "2026-01-01",
+)
 
 /** 헷갈리는 묶음. 순서에서 서로 [distance]칸 이상 떨어뜨리고, 비슷한 틀린 보기를 고를 때도 쓴다. */
 @Serializable
@@ -148,7 +155,7 @@ object WordJson {
     /** 고친 단어만 변경 내역에 보이도록 한 줄에 단어 하나씩 쓴다. */
     fun write(file: WordFile): String = file.words.joinToString(
         separator = ",\n",
-        prefix = "{\"edition\":${json.encodeToString(file.edition)},\"words\":[\n",
+        prefix = "{\"edition\":${json.encodeToString(file.edition)},\"dataVersion\":${file.dataVersion},\"date\":${json.encodeToString(file.date)},\"words\":[\n",
         postfix = "\n]}\n",
     ) { write(it) }
 }

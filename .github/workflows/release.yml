@@ -45,6 +45,11 @@ jobs:
             echo "::error::Invalid version '$VERSION' (expected X.Y.Z)."
             exit 1
           fi
+          DATA=$(head -c 200 words/data/words.json | sed -n 's/.*"dataVersion":\([0-9]*\).*/\1/p')
+          if [ "${VERSION##*.}" != "$DATA" ]; then
+            echo "::error::Third number of '$VERSION' must equal dataVersion '$DATA' in words/data/words.json."
+            exit 1
+          fi
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"

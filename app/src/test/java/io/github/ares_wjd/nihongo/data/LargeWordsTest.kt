@@ -48,6 +48,15 @@ class LargeWordsTest {
         val files = WordPack.build(file, groups)
         files.forEach { (name, bytes) -> println("[24000] $name ${bytes.size / 1024}KB") }
 
+        // 받은 단어: 앱을 열 때마다 해시를 보고 압축을 푼다.
+        val bundle = io.github.ares_wjd.nihongo.words.WordBundle.write(file.copy(dataVersion = 9), groups)
+        println("[24000] 받을 파일 ${bundle.size / 1024}KB")
+        val folder = java.io.File(ApplicationProvider.getApplicationContext<Context>().filesDir, "words")
+        val store = WordStore({ WordPack { files.getValue(it).copyOf() } }, folder)
+        val now = WordPack(files::getValue)
+        time("받은 단어 확인하고 넣기", 10_000) { store.install(bundle, io.github.ares_wjd.nihongo.words.WordManifest.of(bundle), now) }
+        assertEquals(9, time("받은 단어가 있을 때 앱을 열 때 읽기", 3_000) { store.open() }.dataVersion)
+
         val before = usedMemory()
         val book = time("앱을 열 때 읽기", 1_000) { WordBook(WordPack { files.getValue(it).copyOf() }) }
         println("[24000] 연 직후 메모리 ${usedMemory() - before}KB")
@@ -73,13 +82,13 @@ class LargeWordsTest {
 
         // 모두 배운 뒤 석 달 공부한 기록
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), StudyDatabase::class.java).allowMainThreadQueries().build()
-        val store = RoomStudyStore(db)
+        val records = RoomStudyStore(db)
         db.runInTransaction {
-            for (id in 1..count - 50) store.saveState(wordState(id, DAY0 + id % 365))
-            for (i in 0 until 9_000) store.addAnswer(AnswerLog(0, 0, DAY0 - 1 - i / 100, i + 1, QuestionType.MEANING_TYPING, Stage.REVIEW_3, Rating.GOOD, 5_000, 0, AnswerSource.STUDY, true))
+            for (id in 1..count - 50) records.saveState(wordState(id, DAY0 + id % 365))
+            for (i in 0 until 9_000) records.addAnswer(AnswerLog(0, 0, DAY0 - 1 - i / 100, i + 1, QuestionType.MEANING_TYPING, Stage.REVIEW_3, Rating.GOOD, 5_000, 0, AnswerSource.STUDY, true))
         }
-        val engine = StudyEngine(store, book, 10)
-        time("정정 확인", 300) { applyCorrections(store, book, DAY0) }
+        val engine = StudyEngine(records, book, 10)
+        time("정정 확인", 300) { applyCorrections(records, book, DAY0) }
         time("오늘 화면", 2_000) { engine.today(DAY0) }
         time("기록 화면", 2_000) { engine.records(DAY0) }
         time("공부 시작", 2_000) { engine.startSession(DAY0, Random(1)).next() }

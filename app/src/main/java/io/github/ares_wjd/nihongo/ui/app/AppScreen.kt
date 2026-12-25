@@ -183,6 +183,8 @@ private fun Settings(model: AppModel, context: Context) {
     val voice by graph.speaker.status.collectAsState()
     val theme by graph.settings.theme.collectAsState()
     val update by graph.update.state.collectAsState()
+    val info by model.wordsInfo.collectAsState()
+    val wordUpdate by graph.wordUpdate.state.collectAsState()
     val ink by graph.recognizer.data.collectAsState()
     val backup by graph.backup.state.collectAsState()
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result -> model.backup { consented(result.data) } }
@@ -207,9 +209,9 @@ private fun Settings(model: AppModel, context: Context) {
     }
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, theme, voice, ink, backup, update, reminder, denied) {
+    val state = remember(changes, theme, voice, ink, backup, update, info, wordUpdate, reminder, denied) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }

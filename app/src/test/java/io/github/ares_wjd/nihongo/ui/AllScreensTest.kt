@@ -199,7 +199,7 @@ class AllScreensTest : AppScreens() {
         shown("알림 시각 고르기", true)
         rule.onNodeWithText("이 시각으로").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("새 버전 확인").performScrollTo()
+        rule.onNodeWithText("업데이트 확인").performScrollTo()
         shown("설정(아래쪽)", false)
         app.login.answer = Login.Allowed("t")
         val content = ByteArray(9)

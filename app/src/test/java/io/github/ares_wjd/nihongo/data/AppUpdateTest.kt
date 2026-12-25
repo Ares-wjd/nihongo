@@ -86,6 +86,10 @@ class AppUpdateTest {
         assertEquals(UpdateState.UpToDate, check(json("v0.2.0"), "0.2.0"))
         assertEquals(UpdateState.UpToDate, check(json("v0.2.0"), "0.10.0"))
         assertTrue(check(json("v0.10.0"), "0.9.9") is UpdateState.Available)
+        // 셋째 숫자는 단어 자료의 번호라, 그것만 다르면 앱은 최신이다.
+        assertEquals(UpdateState.UpToDate, check(json("v0.4.9"), "0.4.2"))
+        assertTrue(check(json("v0.5.2"), "0.4.9") is UpdateState.Available)
+        assertTrue(check(json("v1.0.2"), "0.9.9") is UpdateState.Available)
     }
 
     @Test
