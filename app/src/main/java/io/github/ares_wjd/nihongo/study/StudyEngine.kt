@@ -81,9 +81,11 @@ class StudyEngine(
     private val catalog: WordCatalog,
     private val goalMinutes: Int,
     private val config: StudyConfig = StudyConfig(),
+    private val ratios: RatioKeeper = MemoryRatios(),
 ) {
     private val rules = DayRules(config, goalMinutes)
     private val scheduler = WordScheduler(config)
+    private val adjuster = RatioAdjuster(config)
 
     fun plan(day: Long): DayPlan {
         // 다음 날 꼭 나와야 하는 첫 복습과 틀린 뒤의 복습이 먼저. 정렬은 오래 밀린 순서를 지킨다.
@@ -145,6 +147,8 @@ class StudyEngine(
     /** 오늘 공부를 시작하거나 이어서 한다. 04:00을 넘겨도 이 묶음의 답은 [day]에 기록된다. */
     fun startSession(day: Long, random: Random, capabilities: Capabilities = Capabilities()): StudySession {
         removeExpiredListening(day)
+        // 하던 날의 비율은 바뀌지 않는다. 조정에는 어제까지의 답만 쓰고, 한 번 하면 일주일 동안 다시 하지 않는다.
+        adjuster.adjust(ratios.load(), day, capabilities) { store.answers(it, AnswerSource.STUDY) }?.let(ratios::save)
         val plan = plan(day)
         val answered = store.answers(day..day, AnswerSource.STUDY).size
         return session(day, plan.reviews, plan.newWords, random, capabilities, answered)
@@ -187,7 +191,7 @@ class StudyEngine(
         if (store.listeningMode(day) == ListeningMode.SKIP) return null
         val items = heldAsPending(day).ifEmpty { return null }
         return StudySession(
-            day, this, config, catalog, QuestionPicker(config, capabilities, random), emptyList(), emptyList(), items,
+            day, this, config, catalog, QuestionPicker(config.copy(reviewRatios = adjuster.current(ratios.load())), capabilities, random), emptyList(), emptyList(), items,
             answered = 0, listening = ListeningMode.LATER, listeningOnly = true, avoidListening = emptySet(),
         )
     }
@@ -335,7 +339,7 @@ class StudyEngine(
         val mode = store.listeningMode(day)
         val able = if (mode == ListeningMode.SKIP) capabilities.copy(listening = false) else capabilities
         return StudySession(
-            day, this, config, catalog, QuestionPicker(config, able, random), reviews, newWords, unfinished(day),
+            day, this, config, catalog, QuestionPicker(config.copy(reviewRatios = adjuster.current(ratios.load())), able, random), reviews, newWords, unfinished(day),
             answered, mode, listeningOnly = false, avoidListening = missedListening(day),
         )
     }

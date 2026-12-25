@@ -36,6 +36,7 @@ class RulesScreenTest : AppScreens() {
             "이렇게 복습해요", "3~10개", "60개까지", "새 단어를 1개까지 줄여요",
             "계속 맞히면 다음 복습까지 쉬는 날이 이렇게 길어져요. 단어마다 조금씩 다르고, 길어도 1년 안에는 다시 나와요.",
             "시기마다 새로 늘어나는 문제예요. 앞에서 나온 문제도 계속 섞여 나와요. 가나 쓰기는 설정에서 인식 자료를 받으면 짧은 단어에 나와요.",
+            "일주일에 한 번, 많이 틀리는 유형은 줄이고 더 쉬운 유형을 늘려요. 거의 다 맞히는 유형은 줄이고 더 어려운 유형을 늘려요.",
             "정답을 본 뒤 다른 문제를 몇 개 풀면 다시 나와요. 다음 날에도 한 번 더 나와요. 하루에 세 번 틀리면 그날은 그만하고 다음 날 다시 만나요.",
             "더 하기: 오늘 몫을 끝내면 새 단어를 5개씩 더 배워요. 하루 20개까지이고, 복습이 밀렸거나 곧 몰릴 것 같으면 잠겨요.",
             "자유 연습: 배운 단어를 마음껏 풀어요. 복습 날짜는 그대로이고, 틀린 단어만 내일 다시 나와요. 오늘 복습할 단어는 빼고 나와요.",
@@ -90,12 +91,12 @@ class RulesScreenTest : AppScreens() {
         app.close()
         app = TestApp(
             config = now.copy(
-                maxIntervalDays = 90, minNewWords = 4, maxNewWordsPerGoalMinute = 2, dailyReviewsPerGoalMinute = 7, minNewWordsWhenBusy = 2, extraBatchSize = 6, extraMaxPerGoalMinute = 3, maxWrongPerDay = 4,
+                maxIntervalDays = 90, minNewWords = 4, maxNewWordsPerGoalMinute = 2, dailyReviewsPerGoalMinute = 7, minNewWordsWhenBusy = 2, extraBatchSize = 6, extraMaxPerGoalMinute = 3, maxWrongPerDay = 4, ratioAdjustDays = 14,
                 reviewRatios = now.reviewRatios + (Stage.REVIEW_3 to mapOf(QuestionType.LISTENING_CHOICE to 100)),
             ),
         )
         openRules()
-        has("길어도 90일 안에는", "4~20개", "70개까지", "새 단어를 2개까지 줄여요", "새 단어를 6개씩 더 배워요", "하루 30개까지이고", "하루에 네 번 틀리면")
+        has("길어도 90일 안에는", "4~20개", "70개까지", "새 단어를 2개까지 줄여요", "새 단어를 6개씩 더 배워요", "하루 30개까지이고", "하루에 네 번 틀리면", "14일에 한 번, 많이 틀리는 유형은")
         timeline("1일, 7일, 32일, 90일")
         rule.onAllNodesWithText("고르기").assertCountEquals(2)
         rule.onAllNodesWithText("가나 쓰기").assertCountEquals(0)

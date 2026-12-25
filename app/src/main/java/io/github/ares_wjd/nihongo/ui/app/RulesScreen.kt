@@ -66,6 +66,7 @@ fun RulesScreen(rules: ReviewRules) = ScreenBody(bottom = {}) {
         Part("2. 문제가 조금씩 어려워져요") {
             Steps(rules.steps)
             Body("시기마다 새로 늘어나는 문제예요. 앞에서 나온 문제도 계속 섞여 나와요. 가나 쓰기는 설정에서 인식 자료를 받으면 짧은 단어에 나와요.")
+            Body("${every(rules.ratioAdjustDays)}, 많이 틀리는 유형은 줄이고 더 쉬운 유형을 늘려요. 거의 다 맞히는 유형은 줄이고 더 어려운 유형을 늘려요.")
         }
         Part("3. 틀리면 금방 다시 만나요") {
             Body("정답을 본 뒤 다른 문제를 몇 개 풀면 다시 나와요. 다음 날에도 한 번 더 나와요. 하루에 ${times(rules.maxWrongPerDay)} 틀리면 그날은 그만하고 다음 날 다시 만나요.")
@@ -224,5 +225,7 @@ private val STEP_COLORS = listOf(0.3f, 0.53f, 0.77f, 1f)
 
 @Composable
 private fun paleAccent(amount: Float) = lerp(colors.background, colors.accent, amount)
+
+private fun every(days: Int) = if (days == 7) "일주일에 한 번" else "${days}일에 한 번"
 
 private fun span(days: Int) = if (days % 365 == 0) "${days / 365}년" else "${days}일"
