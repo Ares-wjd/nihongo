@@ -2,6 +2,7 @@ package io.github.ares_wjd.nihongo.ui.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,8 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,10 +34,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.study.Extra
 import io.github.ares_wjd.nihongo.study.Today
 import io.github.ares_wjd.nihongo.ui.common.Chip
+import io.github.ares_wjd.nihongo.ui.common.Ground
 import io.github.ares_wjd.nihongo.ui.common.Heading
+import io.github.ares_wjd.nihongo.ui.common.Hero
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
 import io.github.ares_wjd.nihongo.ui.common.Line
 import io.github.ares_wjd.nihongo.ui.common.LinkRow
@@ -43,47 +49,61 @@ import io.github.ares_wjd.nihongo.ui.common.Note
 import io.github.ares_wjd.nihongo.ui.common.NumberRow
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.Title
+import io.github.ares_wjd.nihongo.ui.common.TodayMark
+import io.github.ares_wjd.nihongo.ui.common.flatPanel
 import io.github.ares_wjd.nihongo.ui.study.label
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
 import io.github.ares_wjd.nihongo.ui.theme.Regular
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
+import io.github.ares_wjd.nihongo.ui.theme.look
 import io.github.ares_wjd.nihongo.words.Word
 
 @Composable
-fun TodayScreen(data: TodayData, onStudy: (StudyKind) -> Unit, onPractice: () -> Unit, onRecords: () -> Unit) = ScreenBody(bottom = {}) {
+fun TodayScreen(data: TodayData, onStudy: (StudyKind) -> Unit, onPractice: () -> Unit, onRecords: () -> Unit) = ScreenBody(bottom = { Ground() }) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (data.today.done) DoneToday(data.today, onStudy) else LeftToday(data.today, onStudy)
     }
     Week(data.week, Modifier.padding(top = 28.dp, bottom = 28.dp))
-    LinkRow("자유 연습", onPractice)
-    LinkRow("기록", onRecords)
+    LinkRow("자유 연습", onPractice, icon = R.drawable.ic_practice)
+    LinkRow("기록", onRecords, icon = R.drawable.ic_records)
 }
 
 @Composable
 private fun LeftToday(today: Today, onStudy: (StudyKind) -> Unit) {
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Text("예상 시간", color = colors.subText, fontSize = 17.sp)
-        Text(
-            buildAnnotatedString {
-                append("${today.minutes}")
-                withStyle(SpanStyle(fontSize = 40.sp, letterSpacing = 0.sp)) { append("분") }
-            },
-            color = colors.text, fontSize = 84.sp, lineHeight = 1.1.em, fontWeight = Heavy, letterSpacing = (-3).sp,
-        )
+    Hero {
+        Row {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Text("예상 시간", color = colors.subText, fontSize = 17.sp)
+                Text(
+                    buildAnnotatedString {
+                        append("${today.minutes}")
+                        withStyle(SpanStyle(fontSize = 40.sp, letterSpacing = 0.sp)) { append("분") }
+                    },
+                    color = colors.text, fontSize = 84.sp, lineHeight = 1.1.em, fontWeight = Heavy, letterSpacing = (-3).sp,
+                )
+            }
+            TodayMark()
+        }
+        Column(Modifier.padding(top = 8.dp, bottom = 16.dp)) {
+            NumberRow("남은 복습", "${today.reviews}")
+            NumberRow("남은 새 단어", "${today.newWords}")
+        }
+        MainButton(if (today.inProgress) "이어서 하기" else "시작", { onStudy(StudyKind.TODAY) })
     }
-    Column(Modifier.padding(bottom = 8.dp)) {
-        NumberRow("남은 복습", "${today.reviews}")
-        NumberRow("남은 새 단어", "${today.newWords}")
-    }
-    MainButton(if (today.inProgress) "이어서 하기" else "시작", { onStudy(StudyKind.TODAY) })
     ListeningLeft(today, onStudy)
 }
 
 @Composable
 private fun DoneToday(today: Today, onStudy: (StudyKind) -> Unit) {
-    Title("오늘 완료", Modifier.padding(bottom = 8.dp), color = colors.right)
+    Hero {
+        Row {
+            Title("오늘 완료", Modifier.weight(1f).padding(bottom = 8.dp), color = colors.right)
+            TodayMark()
+        }
+    }
     ListeningLeft(today, onStudy)
     MoreToday(today, onStudy)
 }
@@ -117,12 +137,25 @@ private fun Week(week: List<WeekDay>, modifier: Modifier) = Column(modifier) {
     // 일주일에 이틀은 쉬어도 채운 것으로 본다.
     Text(if (count >= 5) "이번 주를 채웠어요 (${count}일)" else "이번 주 공부한 날 ${count}일", color = colors.text, fontSize = 17.sp)
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (day in week) Column(
+        week.forEachIndexed { i, day -> Column(
             Modifier.semantics(mergeDescendants = true) { contentDescription = "${day.name}요일 ${if (day.studied) "공부함" else "공부 안 함"}" }, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.size(36.dp, 6.dp).background(if (day.studied) colors.text else colors.gray, RoundedCornerShape(3.dp)))
-            Text(day.name, Modifier.padding(top = 6.dp), color = if (day.isToday) colors.accent else colors.subText, fontSize = 15.sp, fontWeight = if (day.isToday) Heavy else Regular)
-        }
+            if (look.decorated) DayCheck(day.studied, i) else Spacer(Modifier.size(36.dp, 6.dp).background(if (day.studied) colors.text else colors.panel, RoundedCornerShape(3.dp)))
+            val marked = day.isToday && look.markChosen
+            Text(
+                day.name, Modifier.padding(top = 6.dp).then(if (marked) Modifier.background(colors.accent, CircleShape).padding(horizontal = 7.dp) else Modifier),
+                color = if (marked) colors.onAccent else if (day.isToday) colors.accent else colors.subText, fontSize = 15.sp, fontWeight = if (day.isToday) Heavy else Regular,
+            )
+        } }
+    }
+}
+
+/** 공부한 날에 체크하는 칸. 보기마다 색이 있는 테마에서는 그 색을 차례로 쓴다. */
+@Composable
+private fun DayCheck(studied: Boolean, index: Int) {
+    val own = colors.options.takeIf { it.isNotEmpty() }?.let { it[index % it.size] }
+    Box(Modifier.size(34.dp).flatPanel(RoundedCornerShape(look.checkRadius), if (studied) own ?: colors.accent else colors.panel), Alignment.Center) {
+        if (studied) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.dp), tint = if (own != null) colors.onOption else colors.onAccent)
     }
 }
 

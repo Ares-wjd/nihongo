@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,12 +50,14 @@ import io.github.ares_wjd.nihongo.ink.InkPoint
 import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.study.endsEarly
 import io.github.ares_wjd.nihongo.ui.common.ButtonRow
-import io.github.ares_wjd.nihongo.ui.common.ButtonShape
+import io.github.ares_wjd.nihongo.ui.common.Hero
 import io.github.ares_wjd.nihongo.ui.common.MainButton
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.WordPicture
+import io.github.ares_wjd.nihongo.ui.common.flatPanel
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import kotlinx.coroutines.delay
@@ -72,6 +73,9 @@ private val OTHERS_HEIGHT = 416.dp
 
 /** 다른 읽기나 단어의 안내가 두 줄이 될 때를 위한 자리 */
 private val NOTICE_LINE = 26.dp
+
+/** 색 면이 있는 테마에서 면의 끝이 차지하는 자리 */
+private val HERO_ROOM = 28.dp
 private val MIN_PAD = 150.dp
 private val MAX_PAD = 270.dp
 
@@ -109,7 +113,7 @@ internal fun WriteBody(state: StudyState.QuizStep, quiz: WriteQuiz, actions: Stu
 
     BoxWithConstraints {
         // 쓰는 칸은 남는 만큼 키운다. 작은 화면에서도 스크롤 없이 확인까지 보이게 하기 위해서다.
-        val others = if (state.notice == null) OTHERS_HEIGHT else OTHERS_HEIGHT + NOTICE_LINE
+        val others = OTHERS_HEIGHT + (if (state.notice == null) 0.dp else NOTICE_LINE) + if (colors.hero == null) 0.dp else HERO_ROOM
         val padHeight = (maxHeight - others).coerceIn(MIN_PAD, MAX_PAD)
         ScreenBody(
             bottom = {
@@ -133,10 +137,12 @@ internal fun WriteBody(state: StudyState.QuizStep, quiz: WriteQuiz, actions: Stu
                 }
             },
         ) {
-            KanaGuide(state.notice, "한 글자씩 쓰고 나온 글자를 누르세요")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WordPicture(quiz.word, Modifier.padding(end = 14.dp).size(60.dp))
-                Text(quiz.word.meanings.first(), color = colors.text, fontSize = 26.sp, lineHeight = 1.25.em, fontWeight = Semi)
+            Hero {
+                KanaGuide(state.notice, "한 글자씩 쓰고 나온 글자를 누르세요")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WordPicture(quiz.word, Modifier.padding(end = 14.dp).size(60.dp))
+                    Text(quiz.word.meanings.first(), color = colors.text, fontSize = 26.sp, lineHeight = 1.25.em, fontWeight = Semi)
+                }
             }
             KanaSlots(written, quiz.word.kana.length, space = 4.dp)
         }
@@ -165,7 +171,7 @@ private fun InkPad(strokes: List<List<InkPoint>>, height: Dp, enabled: Boolean, 
     val ink = colors.text
     val line = colors.subText.copy(alpha = 0.35f)
     Box(
-        Modifier.fillMaxWidth().height(height).clip(ButtonShape).background(colors.gray)
+        Modifier.fillMaxWidth().height(height).flatPanel()
             .testTag("ink").semantics { contentDescription = "손가락으로 쓰는 칸" }.onSizeChanged(onSize)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput

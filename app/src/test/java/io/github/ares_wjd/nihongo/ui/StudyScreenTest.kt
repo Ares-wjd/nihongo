@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.BuildQuiz
@@ -34,9 +35,9 @@ import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WordState
 import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.ui.study.Header
+import io.github.ares_wjd.nihongo.ui.study.StudyModel
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
-import io.github.ares_wjd.nihongo.ui.study.StudyModel
 import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
 import io.github.ares_wjd.nihongo.words.Word
 import org.junit.After
@@ -70,7 +71,7 @@ class StudyScreenTest {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                NihongoTheme(dark) {
+                NihongoTheme(AppTheme.SKY, dark) {
                     val state by vm.state.collectAsState()
                     StudyScreen(state, vm) { closed = true }
                 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.DpRect
 import io.github.ares_wjd.nihongo.backup.BackupFile
 import io.github.ares_wjd.nihongo.backup.FakeDrive
 import io.github.ares_wjd.nihongo.backup.Login
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.BuildQuiz
@@ -38,7 +39,6 @@ import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.MatchPick
 import io.github.ares_wjd.nihongo.study.MatchSide
 import io.github.ares_wjd.nihongo.study.QuestionType
-import io.github.ares_wjd.nihongo.words.TOPICS
 import io.github.ares_wjd.nihongo.study.RelearnWord
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingQuiz
@@ -47,6 +47,9 @@ import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.ui.app.Screen
 import io.github.ares_wjd.nihongo.ui.app.Tab
 import io.github.ares_wjd.nihongo.ui.study.StudyState
+import io.github.ares_wjd.nihongo.words.TOPICS
+import java.io.File
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,8 +57,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.time.Duration
 
 /** 모든 화면을 차례로 돌며 사진을 찍고, 가장 큰 글자에서 버튼이 가려지지 않는지 본다. */
 @RunWith(RobolectricTestRunner::class)
@@ -253,7 +254,7 @@ class AllScreensTest : AppScreens() {
     @Test
     fun `모든 화면을 밝음과 어두움으로 찍어 한 장으로 모은다`() {
         open()
-        val shots = mutableListOf<Triple<String, Bitmap, Bitmap>>()
+        val shots = mutableListOf<Pair<String, List<Bitmap>>>()
         visit { name, dialog ->
             val (light, night) = listOf(false, true).map { mode ->
                 dark = mode
@@ -262,7 +263,7 @@ class AllScreensTest : AppScreens() {
             }
             dark = false
             rule.waitForIdle()
-            shots += Triple(name, light, night)
+            shots += name to listOf(light, night)
             val number = "%02d".format(shots.size)
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
@@ -284,28 +285,6 @@ class AllScreensTest : AppScreens() {
         return back
     }
 
-    private fun sheet(shots: List<Triple<String, Bitmap, Bitmap>>): Bitmap {
-        val columns = 6
-        val (w, h, gap, title) = listOf(270, 555, 14, 34)
-        val rows = (shots.size + columns - 1) / columns
-        val sheet = Bitmap.createBitmap(columns * (2 * w + 3 * gap), rows * (h + title + gap) + gap, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(sheet).apply { drawColor(Color.rgb(176, 184, 190)) }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 21f; color = Color.BLACK }
-        val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        shots.forEachIndexed { i, (name, light, night) ->
-            val x = i % columns * (2 * w + 3 * gap) + gap
-            val y = i / columns * (h + title + gap)
-            canvas.drawText(name, x.toFloat(), y + 26f, text)
-            listOf(light, night).forEachIndexed { n, shot ->
-                // 반으로 두 번 줄여야 글자가 뭉개지지 않는다.
-                val half = Bitmap.createScaledBitmap(shot, shot.width / 2, shot.height / 2, true)
-                val left = (x + n * (w + gap)).toFloat()
-                canvas.drawBitmap(half, Rect(0, 0, half.width, half.height), RectF(left, (y + title).toFloat(), left + w, (y + title + h).toFloat()), smooth)
-            }
-        }
-        return sheet
-    }
-
     @Test
     fun `누르는 곳은 모두 48dp 이상이다`() {
         open()
@@ -324,20 +303,42 @@ class AllScreensTest : AppScreens() {
     }
 
     @Test
-    fun `가장 큰 글자에서도 모든 버튼이 가려지지 않는다`() = checkButtons()
+    fun `가장 큰 글자에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.SKY)
+
+    @Test
+    fun `종이에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.PAPER)
+
+    @Test
+    fun `젤리에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.JELLY)
+
+    @Test
+    fun `여백에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.PLAIN)
 
     @Test
     @Config(qualifiers = "w320dp-h568dp-xhdpi")
-    fun `작은 화면에 가장 큰 글자여도 모든 버튼이 가려지지 않는다`() = checkButtons()
+    fun `작은 화면에 가장 큰 글자여도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.SKY)
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun `종이의 작은 화면에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.PAPER)
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun `젤리의 작은 화면에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.JELLY)
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun `여백의 작은 화면에서도 모든 버튼이 가려지지 않는다`() = checkButtons(AppTheme.PLAIN)
 
     /** 스크롤해서 갈 수 있고, 갔을 때 버튼 전체가 보이는지. 안드로이드의 가장 큰 글자는 2배다. */
-    private fun checkButtons() {
+    private fun checkButtons(theme: AppTheme) {
+        this.theme = theme
+        val shots = File("build/screens/largest/${theme.name.lowercase()}-${org.robolectric.RuntimeEnvironment.getApplication().resources.configuration.screenWidthDp}")
         open(fontScale = 2f)
         var buttons = 0
         val problems = mutableListOf<String>()
         visit { name, dialog ->
-            File("build/screens/largest").mkdirs()
-            (if (dialog) withDialog(rule.onAllNodes(hasAnyAncestor(isDialog()) and hasClickAction())[0]) else firstRoot().picture()).save(File("build/screens/largest/$name.png"))
+            (if (dialog) withDialog(rule.onAllNodes(hasAnyAncestor(isDialog()) and hasClickAction())[0]) else firstRoot().picture()).save(File(shots, "$name.png"))
             val matcher = if (dialog) hasClickAction() and hasAnyAncestor(isDialog()) else hasClickAction()
             val nodes = rule.onAllNodes(matcher)
             // 긴 목록은 보이는 줄의 끝이 잘리는 것이 당연하므로 스크롤되는 만큼만 본다.

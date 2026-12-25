@@ -2,8 +2,10 @@ package io.github.ares_wjd.nihongo.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.TypingQuiz
@@ -31,7 +33,18 @@ class LongWordTest : AppScreens() {
         assertTrue(long.all { it.word.length == 10 })
         val header = Header(0.4f, 12)
         open(fontScale = fontScale)
-        for ((i, word) in long.withIndex()) {
+        // 원고지 칸은 여섯 글자까지. 칸이 폭을 넘으면 줄어든다.
+        theme = AppTheme.PAPER
+        for (text in listOf("サンドイッチ", "日本", "インド料理")) {
+            preview = StudyState.QuizStep(text.hashCode(), header, ChoiceQuiz(real[0].copy(word = text), QuestionType.MEANING_CHOICE, real.take(4)))
+            rule.waitForIdle()
+            val box = rule.onNodeWithText(text).fetchSemanticsNode().size
+            val room = rule.activityWidth() - 48 * rule.density.density
+            assertTrue("$text $box", box.width <= room + 1 && box.width > box.height * (text.length - 0.5f))
+            rule.saveScreen("boxes_${text.length}_${fontScale.toInt()}")
+        }
+        for (t in AppTheme.entries) for ((i, word) in long.withIndex()) {
+            theme = t
             val states = listOf(
                 StudyState.CardStep(100 + i, header, word, "새 단어"),
                 StudyState.QuizStep(200 + i, header, ChoiceQuiz(word, QuestionType.MEANING_CHOICE, real.take(4))),
@@ -50,7 +63,7 @@ class LongWordTest : AppScreens() {
                     val room = rule.activityWidth() - 48 * layout.layoutInput.density.density
                     assertTrue("$text ${layout.size.width} > $room", layout.size.width <= room + 1)
                 }
-                if (fontScale == 1f) rule.saveScreen("long_${i}_${state.javaClass.simpleName}")
+                if (fontScale == 1f) rule.saveScreen("long_${t.name.lowercase()}_${i}_${state.javaClass.simpleName}")
             }
         }
     }

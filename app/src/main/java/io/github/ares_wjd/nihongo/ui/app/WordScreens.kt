@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +53,7 @@ import io.github.ares_wjd.nihongo.ui.common.Note
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.Side
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.study.ExampleActions
 import io.github.ares_wjd.nihongo.ui.study.WordDetails
 import io.github.ares_wjd.nihongo.ui.study.label
@@ -165,7 +165,7 @@ private fun copy(context: Context, text: String) =
 
 @Composable
 fun WordDetailScreen(detail: WordDetail, examples: ExampleActions, onSpeak: (Word) -> Unit, onMemo: (String) -> Unit) = ScreenBody(bottom = {}) {
-    WordDetails(detail.word, pictureHeight = 216, examples) { onSpeak(detail.word) }
+    WordDetails(detail.word, pictureHeight = 216, examples, hero = false) { onSpeak(detail.word) }
     Note("다음 복습: ${detail.next}", Modifier.padding(top = 14.dp))
     detail.memo?.let { saved ->
         var memo by rememberSaveable { mutableStateOf(saved) }

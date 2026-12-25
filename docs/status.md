@@ -80,6 +80,11 @@
 - **단어만 따로 업데이트**(배포 전, `main`에만): `words/dist`(받을 단어와 안내표), `data/WordStore`(고르기와 넣기), `data/WordUpdate`(받기) → `docs/words.md`, `docs/plan.md` 설치·업데이트
   - `dataVersion` 2. 매달 저절로 만드는 작업은 1.0.0 때
 
+- **테마 네 개**(배포 전, `main`에만): 여백, 하늘(기본), 종이, 젤리 → `docs/plan.md` 디자인 절, 사진 `docs/themes.png`
+  - 값은 `ui/theme/Look.kt`, 글꼴은 `ui/theme/Fonts.kt`, 배경 그림은 `ui/common/Scenery.kt`. 화면을 고치면 네 테마에 함께 적용됨
+  - 테마 글꼴 6개가 APK를 약 6.5MB 늘림. 0.3.1의 26.2MB에서 네 기능과 테마를 더해 32.8MB
+  - 실기기에서 볼 것: 테마를 바꿀 때와 스크롤할 때 끊기지 않는지, 글꼴이 고르게 보이는지
+
 ## 다음 할 일
 - 사용자: v0.3.1 실기기 확인(기록이 이어지는지, 가나 쓰기 인식, 소리, 아이콘과 글꼴, 자판이 열린 화면), Google Cloud 등록(`docs/drive.md`)
 - 테마 네 개, 모두 병합되면 0.4.2 배포

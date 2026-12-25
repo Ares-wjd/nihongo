@@ -19,14 +19,14 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.remind.Reminder
 import io.github.ares_wjd.nihongo.ui.app.AppModel
 import io.github.ares_wjd.nihongo.ui.app.AppScreen
-import io.github.ares_wjd.nihongo.ui.theme.DarkColors
-import io.github.ares_wjd.nihongo.ui.theme.LightColors
 import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
+import io.github.ares_wjd.nihongo.ui.theme.look
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -40,17 +40,19 @@ class MainActivity : ComponentActivity() {
         useSystemTheme(theme.value)
         setContent {
             val mode by theme.collectAsState()
+            val look by model.graph.settings.look.collectAsState()
             val dark = when (mode) {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             LaunchedEffect(mode) { useSystemTheme(mode) }
-            DisposableEffect(dark) {
-                matchBars(dark)
+            LaunchedEffect(look) { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setSplashScreenTheme(look.splash) }
+            DisposableEffect(dark, look) {
+                matchBars(dark, look)
                 onDispose { }
             }
-            NihongoTheme(dark) { AppScreen(model) }
+            NihongoTheme(look, dark) { AppScreen(model) }
         }
         openInstallerWhenDownloaded()
         // 화면을 돌려 다시 만들 때는 처음 들어온 까닭을 또 따르지 않는다.
@@ -81,14 +83,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** 상태 표시줄과 내비게이션 바의 글자 색, 화면 뒤의 배경. */
-    private fun matchBars(dark: Boolean) {
+    /** 내비게이션 바의 글자 색과 화면 뒤의 배경. 상태 표시줄의 글자 색은 그 아래에 무엇이 그려지는지에 따라 Backdrop이 다시 맞춘다. */
+    private fun matchBars(dark: Boolean, theme: AppTheme) {
         val clear = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(clear, clear) { dark },
             navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
         )
-        window.setBackgroundDrawable(ColorDrawable((if (dark) DarkColors else LightColors).background.toArgb()))
+        window.setBackgroundDrawable(ColorDrawable(theme.look.colors(dark).background.toArgb()))
     }
 
     /** 다 받으면 설치 화면을 연다. 화면을 돌리거나 다시 열었을 때 또 열지 않도록 내려받던 것이 끝났을 때만. */
@@ -110,6 +112,14 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         model.onBackground()
     }
+
+    private val AppTheme.splash: Int
+        get() = when (this) {
+            AppTheme.PLAIN -> R.style.Theme_Nihongo_Plain
+            AppTheme.SKY -> R.style.Theme_Nihongo_Sky
+            AppTheme.PAPER -> R.style.Theme_Nihongo_Paper
+            AppTheme.JELLY -> R.style.Theme_Nihongo_Jelly
+        }
 
     private companion object {
         // 버튼 세 개짜리 내비게이션 바 뒤에 까는 옅은 막. androidx.activity의 기본값과 같다.

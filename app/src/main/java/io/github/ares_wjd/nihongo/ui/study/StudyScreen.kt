@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -72,8 +73,12 @@ import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.study.endsEarly
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
+import io.github.ares_wjd.nihongo.ui.common.Backdrop
 import io.github.ares_wjd.nihongo.ui.common.ButtonRow
 import io.github.ares_wjd.nihongo.ui.common.ChipShape
+import io.github.ares_wjd.nihongo.ui.common.Hero
+import io.github.ares_wjd.nihongo.ui.common.HeroBar
+import io.github.ares_wjd.nihongo.ui.common.HeroEnd
 import io.github.ares_wjd.nihongo.ui.common.InputBox
 import io.github.ares_wjd.nihongo.ui.common.Japanese
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
@@ -86,13 +91,16 @@ import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.Side
 import io.github.ares_wjd.nihongo.ui.common.SoundButton
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.WordPicture
 import io.github.ares_wjd.nihongo.ui.common.WordTitle
+import io.github.ares_wjd.nihongo.ui.common.flatPanel
 import io.github.ares_wjd.nihongo.ui.theme.BaseText
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
 import io.github.ares_wjd.nihongo.ui.theme.Regular
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
+import io.github.ares_wjd.nihongo.ui.theme.look
 import io.github.ares_wjd.nihongo.words.Word
 
 /** 화면에서 누를 수 있는 것. */
@@ -119,33 +127,40 @@ interface StudyActions : ExampleActions {
 @Composable
 fun StudyScreen(state: StudyState, actions: StudyActions, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        if (state is StudyState.Step) {
-            TopBar(state.header, onClose)
-            // 장이 바뀌면 스크롤과 입력을 새로 시작한다.
-            key(state.id) {
-                // 답 화면의 바탕색은 내비게이션 바 뒤까지 이어지므로 아래 여백을 안에서 준다.
-                if (state is StudyState.AnswerStep) AnswerBody(state, actions)
-                else Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) { Step(state, actions) }
+    Backdrop {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            if (state is StudyState.Step) {
+                HeroBar { TopBar(state.header, onClose) }
+                // 장이 바뀌면 스크롤과 입력을 새로 시작한다.
+                key(state.id) {
+                    // 답 화면의 바탕색은 내비게이션 바 뒤까지 이어지므로 아래 여백을 안에서 준다.
+                    if (state is StudyState.AnswerStep) AnswerBody(state, actions)
+                    else Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) { Step(state, actions) }
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) }
             }
-        } else {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) }
         }
     }
 }
 
-/** 화면 폭을 다 쓰는 진행 막대와 그 아래 닫기, 남은 수. */
+/** 진행 막대와 닫기, 남은 수. 막대는 테마에 따라 화면 폭 전체이거나 닫기와 남은 수 사이에 있다. */
 @Composable
 private fun TopBar(header: Header, onClose: () -> Unit) {
-    val progress by animateFloatAsState(header.progress, label = "progress")
-    Box(Modifier.fillMaxWidth().height(4.dp).background(colors.gray).semantics { progressBarRangeInfo = ProgressBarRangeInfo(header.progress, 0f..1f) }) {
-        Spacer(Modifier.fillMaxWidth(progress).fillMaxHeight().background(colors.accent))
-    }
+    if (!look.decorated) Progress(header.progress, Modifier.height(4.dp))
     // 닫기 그림의 왼쪽 끝이 화면 여백에 맞게 누르는 칸만 왼쪽으로 뺀다.
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Side - 17.dp, end = Side), verticalAlignment = Alignment.CenterVertically) {
         ActionIcon(R.drawable.ic_close, "닫기", onClose)
-        Spacer(Modifier.weight(1f))
+        if (look.decorated) Progress(header.progress, Modifier.weight(1f).padding(start = 2.dp, end = 14.dp).height(10.dp).clip(CircleShape)) else Spacer(Modifier.weight(1f))
         Text("${header.remaining}", Modifier.semantics { contentDescription = "남은 문제 ${header.remaining}개" }, color = colors.subText, fontSize = 17.sp)
+    }
+}
+
+@Composable
+private fun Progress(value: Float, modifier: Modifier) {
+    val shown by animateFloatAsState(value, label = "progress")
+    Box(modifier.fillMaxWidth().background(colors.progressTrack).semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f) }) {
+        Spacer(Modifier.fillMaxWidth(shown).fillMaxHeight().background(colors.progress, if (look.decorated) CircleShape else RectangleShape))
     }
 }
 
@@ -172,15 +187,21 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
         }
     },
 ) {
-    Text(state.title, Modifier.padding(bottom = 8.dp), color = colors.accent, fontSize = 17.sp, fontWeight = Semi)
-    WordDetails(state.word, pictureHeight = 216, actions) { actions.speak(state.word) }
+    WordDetails(state.word, pictureHeight = 216, actions, head = { Text(state.title, Modifier.padding(bottom = 8.dp), color = colors.accent, fontSize = 17.sp, fontWeight = Semi) }) { actions.speak(state.word) }
 }
 
-/** 그림, 표기, 가나, 뜻, 다른 읽기, 예문. 카드, 답 화면, 단어장이 같이 쓴다. */
+/**
+ * 그림, 표기, 가나, 뜻, 다른 읽기, 예문. 카드, 답 화면, 단어장이 같이 쓴다.
+ * 테마의 색 면은 그림 판 뒤까지, 그림이 없는 단어는 가나 줄까지다. [hero]가 false면(단어장) 면을 쓰지 않는다.
+ */
 @Composable
-fun WordDetails(word: Word, pictureHeight: Int, actions: ExampleActions, onSpeak: () -> Unit) {
-    WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight.dp))
-    WordTitle(word, size = 54, kanaSize = 20, onSpeak)
+fun WordDetails(word: Word, pictureHeight: Int, actions: ExampleActions, hero: Boolean = true, head: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
+    val title = @Composable { WordTitle(word, size = 54, kanaSize = 20, onSpeak) }
+    if (word.image != null) {
+        val picture = @Composable { WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight.dp)) }
+        if (hero) Hero(behind = 64.dp) { head(); picture() } else picture()
+        title()
+    } else if (hero) Hero { head(); title() } else title()
     Text(word.meanings.first(), Modifier.padding(top = 2.dp), color = colors.text, fontSize = 26.sp, fontWeight = Semi)
     val others = word.meanings.drop(1)
     if (others.isNotEmpty()) Text(others.joinToString(", "), color = colors.subText, fontSize = 17.sp)
@@ -191,11 +212,20 @@ fun WordDetails(word: Word, pictureHeight: Int, actions: ExampleActions, onSpeak
 @Composable
 internal fun Guide(text: String) = Text(text, Modifier.padding(bottom = 8.dp), color = colors.subText, fontSize = 17.sp)
 
-/** 한국어 뜻과 그림. 그림은 늘 뜻과 함께 보인다. */
+/**
+ * [guide]와 한국어 뜻, 그림. 그림은 늘 뜻과 함께 보인다.
+ * 그림이 있으면 자리가 모자라므로 색 면을 카드처럼 그림 판 뒤에서 끝내고, 없으면 뜻까지 덮는다.
+ */
 @Composable
-private fun MeaningPrompt(word: Word) {
-    WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(150.dp))
-    Text(word.meanings.first(), color = colors.text, fontSize = 34.sp, lineHeight = 1.3.em, fontWeight = Semi)
+private fun MeaningPrompt(word: Word, end: HeroEnd, guide: @Composable () -> Unit) {
+    val meaning = @Composable { Text(word.meanings.first(), color = colors.text, fontSize = 34.sp, lineHeight = 1.3.em, fontWeight = Semi) }
+    if (word.image == null) Hero(end = end) { guide(); meaning() } else {
+        Hero(behind = 48.dp) {
+            guide()
+            WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(150.dp))
+        }
+        meaning()
+    }
 }
 
 /** 다른 것이 왼쪽 맞춤이어도 "모르겠어요"만은 가운데. */
@@ -229,7 +259,7 @@ private fun Choice(text: String, detail: String, onClick: () -> Unit) = OptionBu
 @Composable
 private fun ChoiceContent(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions: StudyActions, onCannotListen: () -> Unit) = ScreenBody(
     bottom = {
-        for (option in quiz.options) OptionButton({ actions.choose(state, option) }) {
+        quiz.options.forEachIndexed { i, option -> OptionButton({ actions.choose(state, option) }, index = i) {
             if (quiz.type == QuestionType.WORD_CHOICE) {
                 // 길면 가나가 다음 줄로 간다.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -239,7 +269,7 @@ private fun ChoiceContent(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions:
             } else {
                 Text(option.meanings.first(), color = colors.text, fontSize = 19.sp, fontWeight = Semi)
             }
-        }
+        } }
         if (quiz.type == QuestionType.LISTENING_CHOICE) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 QuietButton("지금은 못 들어요", onCannotListen)
@@ -251,16 +281,13 @@ private fun ChoiceContent(state: StudyState.QuizStep, quiz: ChoiceQuiz, actions:
     },
 ) {
     when (quiz.type) {
-        QuestionType.LISTENING_CHOICE -> {
+        QuestionType.LISTENING_CHOICE -> Hero(end = HeroEnd.HILLS) {
             Guide("소리를 듣고 뜻을 고르세요")
             // 이 문제에서는 소리가 곧 문제이므로 표기가 들어갈 자리만큼 크게 둔다.
             SoundButton({ actions.speak(quiz.word) }, Modifier.padding(top = 8.dp), "다시 듣기", size = 112.dp)
         }
-        QuestionType.WORD_CHOICE -> {
-            Guide("일본어를 고르세요")
-            MeaningPrompt(quiz.word)
-        }
-        else -> {
+        QuestionType.WORD_CHOICE -> MeaningPrompt(quiz.word, HeroEnd.HILLS) { Guide("일본어를 고르세요") }
+        else -> Hero(end = HeroEnd.HILLS) {
             Guide("뜻을 고르세요")
             WordTitle(quiz.word, size = 80, kanaSize = 24, { actions.speak(quiz.word) })
         }
@@ -286,8 +313,10 @@ private fun TypingBody(state: StudyState.QuizStep, actions: StudyActions) {
             DontKnow(state, actions)
         },
     ) {
-        Guide("뜻을 한국어로 쓰세요")
-        WordTitle(state.word, size = 80, kanaSize = 24, { actions.speak(state.word) })
+        Hero(end = HeroEnd.HILLS) {
+            Guide("뜻을 한국어로 쓰세요")
+            WordTitle(state.word, size = 80, kanaSize = 24, { actions.speak(state.word) })
+        }
         InputBox(
             text, { text = it }, Modifier.padding(top = 16.dp).focusRequester(focus).testTag("meaning"), size = 20,
             options = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false, hintLocales = LocaleList("ko-KR")),
@@ -328,8 +357,7 @@ private fun BuildBody(state: StudyState.QuizStep, quiz: BuildQuiz, actions: Stud
             DontKnow(state, actions)
         },
     ) {
-        KanaGuide(state.notice, "가나를 순서대로 누르세요")
-        MeaningPrompt(quiz.word)
+        MeaningPrompt(quiz.word, HeroEnd.CLOUDS) { KanaGuide(state.notice, "가나를 순서대로 누르세요") }
         KanaSlots(picked.joinToString("") { quiz.tiles[it].toString() }, length)
     }
 }
@@ -344,7 +372,7 @@ internal fun KanaGuide(notice: String?, guide: String) = Text(
 /** 누르는 가나 한 글자. 조립의 타일과 쓰기의 후보에 쓴다. */
 @Composable
 internal fun KanaTile(kana: Char, enabled: Boolean, onClick: () -> Unit) = Box(
-    Modifier.alpha(if (enabled) 1f else 0.3f).widthIn(min = 48.dp).heightIn(min = 48.dp).clip(ChipShape).background(colors.gray).clickable(enabled, role = Role.Button, onClick = onClick),
+    Modifier.alpha(if (enabled) 1f else 0.3f).widthIn(min = 48.dp).heightIn(min = 48.dp).flatPanel(ChipShape).clickable(enabled, role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,
 ) { JapaneseText(kana.toString(), size = 24, color = colors.text, weight = Semi) }
 

@@ -95,10 +95,10 @@ android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/no
 android.sourceSets["main"].assets.srcDir(project(":words").layout.buildDirectory.dir("pack"))
 tasks.named("preBuild") { dependsOn(copyNotices, ":words:packWords") }
 
-// 모든 화면의 사진을 docs/screens.png로 옮긴다. 화면을 고친 뒤 실행:
-// ./gradlew :app:testDebugUnitTest --tests '*AllScreensTest' :app:screenSheet
+// 모든 화면의 사진을 docs/screens.png로, 네 테마의 사진을 docs/themes.png로 옮긴다. 화면을 고친 뒤 실행:
+// ./gradlew :app:testDebugUnitTest --tests '*ScreensTest' :app:screenSheet
 tasks.register<Copy>("screenSheet") {
-    from(layout.buildDirectory.file("screens/screens.png"))
+    from(layout.buildDirectory.file("screens/screens.png"), layout.buildDirectory.file("screens/themes.png"))
     into(rootProject.file("docs"))
     mustRunAfter("testDebugUnitTest")
 }
