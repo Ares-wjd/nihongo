@@ -28,7 +28,7 @@ sealed interface WordUpdateState {
     data object Failed : WordUpdateState
 }
 
-/** 단어만 따로 받기. 설정에서 누를 때만 저장소의 안내표를 읽고, 번호가 지금 것보다 클 때만 받는다. */
+/** 단어만 따로 받기. 설정에서 누를 때만 저장소의 안내표를 읽고, 번호가 지금 것보다 클 때만 가진 것과 다른 조각을 받는다. */
 class WordUpdate(private val store: WordStore, private val address: String = ADDRESS) {
     private val mutableState = MutableStateFlow<WordUpdateState>(WordUpdateState.Idle)
     val state = mutableState.asStateFlow()
@@ -43,7 +43,7 @@ class WordUpdate(private val store: WordStore, private val address: String = ADD
     }
 
     private fun download(now: WordPack): WordUpdateState {
-        val text = httpGet("$address/${WordManifest.NAME}", 10_000) { it.readBytes(20_000).decodeToString() }
+        val text = httpGet("$address/${WordManifest.NAME}", 10_000) { it.readBytes(WordManifest.LARGEST).decodeToString() }
         // 형식이 다르면 나머지 항목의 뜻도 다를 수 있으므로 형식 번호부터 본다.
         val head = Json.parseToJsonElement(text).jsonObject
         val number = head.getValue("dataVersion").jsonPrimitive.int
@@ -57,10 +57,12 @@ class WordUpdate(private val store: WordStore, private val address: String = ADD
         // 정식판의 단어는 정식판 앱과 함께 온다.
         if (manifest.edition != now.edition) return WordUpdateState.NeedsApp
         mutableState.value = WordUpdateState.Downloading(0f)
-        val bytes = httpGet("$address/${manifest.file}", 30_000) { connection ->
-            connection.readBytes(manifest.size) { mutableState.value = WordUpdateState.Downloading(it.toFloat() / manifest.size) }
+        var done = 0L
+        store.install(text, manifest, now) { chunk, total ->
+            httpGet("$address/${chunk.file}", 30_000, reuse = true) { connection ->
+                connection.readBytes(chunk.size) { mutableState.value = WordUpdateState.Downloading((done + it).toFloat() / total) }
+            }.also { done += it.size }
         }
-        store.install(bytes, manifest, now)
         return WordUpdateState.Waiting
     }
 

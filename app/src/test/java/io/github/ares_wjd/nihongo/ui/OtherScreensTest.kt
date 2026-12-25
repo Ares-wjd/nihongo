@@ -142,7 +142,7 @@ class OtherScreensTest : AppScreens() {
         shows("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 6개는 이 앱이 만든 것이에요.")
         val notices = app.context.assets.open("notices.md").bufferedReader().use { it.readText() }
         assertTrue("py-fsrs" in notices && "MIT License" in notices && "Permission is hereby granted" in notices)
-        assertTrue("Copyright (c) 2022-4 Adam Nohejl" in notices && "Neither the name of the copyright holder" in notices && "BSD 3-Clause" in notices)
+        assertTrue("Copyright (c) 2022-4, Adam Nohejl\nAll rights reserved.\n" in notices && "Neither the name of the copyright holder" in notices && "BSD 3-Clause" in notices)
         assertEquals(294, app.graph.book.words.count { it.example!!.source is ExampleSource.Tatoeba })
     }
 

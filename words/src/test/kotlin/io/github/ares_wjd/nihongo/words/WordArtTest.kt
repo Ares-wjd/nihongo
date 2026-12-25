@@ -7,7 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** 단어 묶음에 든 그림. */
 class WordArtTest {
@@ -49,54 +48,52 @@ class WordArtTest {
     @Test
     fun `같은 그림을 쓰는 단어가 여럿이어도 한 번만 담고, 쓰지 않는 그림은 담지 않는다`() {
         val file = file("pic_a", null, "pic_b", "pic_a")
-        val files = WordPack.build(file, emptyList(), pictures)
-        assertEquals(pictures.getValue("pic_a").size + pictures.getValue("pic_b").size, files.getValue(WordPack.PICTURES).size)
-        val pack = WordBundle.open(WordBundle.write(file, emptyList(), pictures))
-        assertEquals(2, pack.pictureCount)
-        assertArrayEquals(pictures["pic_a"], pack.pictureBytes(1))
-        assertArrayEquals(pictures["pic_a"], pack.pictureBytes(4))
-        assertArrayEquals(pictures["pic_b"], pack.pictureBytes(3))
-        assertNull(pack.pictureBytes(2))
-        assertNull(pack.picture(99))
-        assertEquals(file.words, pack.words)
+        for (size in listOf(1, 2, 500)) {
+            val files = WordPack.build(file, emptyList(), pictures, size)
+            val pack = WordPack(WordFiles.of(files))
+            val drawn = pack.manifest.of(ChunkKind.PICTURES).sumOf { WordBundle.unpack(files.getValue(it.file).inputStream()).readBytes().size - 4 }
+            assertEquals(pictures.getValue("pic_a").size + pictures.getValue("pic_b").size + 2 * 8, drawn)
+            assertEquals(2, pack.pictureCount)
+            assertArrayEquals(pictures["pic_a"], pack.pictureBytes(1))
+            assertArrayEquals(pictures["pic_a"], pack.pictureBytes(4))
+            assertArrayEquals(pictures["pic_b"], pack.pictureBytes(3))
+            assertNull(pack.pictureBytes(2))
+            assertNull(pack.picture(99))
+            assertEquals(file.words, pack.words)
+        }
     }
 
     @Test
-    fun `열 때는 그림 파일을 읽지 않고, 볼 때 그 그림만 읽는다`() {
-        val files = WordPack.build(file("pic_a", "pic_b"), emptyList(), pictures)
+    fun `열 때는 그림을 읽지 않고, 볼 때 그 조각만 읽는다`() {
+        val files = WordPack.build(file("pic_a", null, "pic_b"), emptyList(), pictures, 2)
         val asked = mutableListOf<String>()
-        val pack = WordPack(object : WordFiles {
-            override fun read(name: String) = files.getValue(name).also { asked += name }
-            override fun read(name: String, from: Int, length: Int) = files.getValue(name).inputStream().readPart(from, length).also { asked += "$name $from $length" }
-        })
+        val pack = WordPack { name -> files.getValue(name).inputStream().also { asked += name.substringBeforeLast('-') } }
+        assertEquals(listOf(WordManifest.NAME, "words-00001", "words-00003", "groups-00001"), asked)
+        asked.clear()
+        pack[3]
+        assertEquals(listOf("words-00003"), asked) // 단어도 그 조각만 읽는다.
         pack.warmUp()
         pack.words.forEach { it.word }
-        assertTrue("$asked", asked.none { it.startsWith(WordPack.PICTURES) })
-        assertNotNull(pack.picture(2))
-        assertEquals("${WordPack.PICTURES} ${pictures.getValue("pic_a").size} ${pictures.getValue("pic_b").size}", asked.last())
+        assertEquals(listOf("words-00003", "words-00001"), asked)
+        asked.clear()
+        repeat(3) { assertNotNull(pack.picture(3)) }
+        assertEquals(listOf("pictures-00003"), asked)
     }
 
     @Test
-    fun `파일로 열어도 같고, 그림이 망가졌으면 그 그림만 없다`() {
-        val path = File.createTempFile("words", ".zip")
-        path.writeBytes(WordBundle.write(file("pic_a", "pic_b"), emptyList(), pictures))
-        WordBundle.open(path).use { opened ->
-            assertArrayEquals(pictures["pic_a"], opened.pack.pictureBytes(1))
-            assertArrayEquals(pictures["pic_b"], opened.pack.pictureBytes(2))
-            assertEquals("語2", opened.pack[2]!!.word.takeLast(2))
-        }
-        val broken = pictures + ("pic_a" to ByteArray(30) { 9 })
-        path.writeBytes(WordBundle.write(file("pic_a", "pic_b"), emptyList(), broken))
-        WordBundle.open(path).use { opened ->
-            assertNull(opened.pack.picture(1))
-            assertNotNull(opened.pack.picture(2))
-            assertEquals(2, opened.pack.words.count { it.word.isNotEmpty() })
-            // 이런 묶음은 받지 않는다.
-            assertThrows(Exception::class.java) { WordBundle.problem(WordPack.of(file(null, null).words), opened.pack) }
-        }
-        path.writeBytes(ByteArray(100))
-        assertThrows(Exception::class.java) { WordBundle.open(path) }
-        path.delete()
+    fun `그림이 망가졌으면 그 그림만 없고, 이런 묶음은 받지 않는다`() {
+        val pack = WordPack.of(file("pic_a", "pic_b").words, art = pictures + ("pic_a" to ByteArray(30) { 9 }))
+        assertNull(pack.picture(1))
+        assertNotNull(pack.picture(2))
+        assertEquals(2, pack.words.count { it.word.isNotEmpty() })
+        assertThrows(Exception::class.java) { WordBundle.problem(WordPack.of(file(null, null).words), pack) }
+        // 단어가 가리키는 그림이 조각에 없는 것
+        val files = WordPack.build(file("pic_a", "pic_b"), emptyList(), pictures, 1)
+        val manifest = WordPack(WordFiles.of(files)).manifest
+        val less = WordPack(WordFiles.of(files + (WordManifest.NAME to WordManifest.write(manifest.copy(chunks = manifest.chunks.filter { it.kind != ChunkKind.PICTURES || it.first != 2 })).toByteArray())))
+        assertNotNull(less.picture(1))
+        assertNull(less.picture(2))
+        assertThrows(Exception::class.java) { WordBundle.problem(less, less) }
     }
 
     @Test
@@ -112,27 +109,15 @@ class WordArtTest {
         assertTrue(check(before, before, art = redrawn).single().contains("그림이 바뀌었는데"))
         assertEquals(emptyList<String>(), check(before.copy(dataVersion = 5), before, art = redrawn))
         // 이미 내보낸 단어와도 비교한다.
-        val published = WordBundle.open(WordBundle.write(before, emptyList(), pictures))
+        val published = WordPack.of(before.words, dataVersion = before.dataVersion, date = before.date, art = pictures)
         fun published(now: WordFile, art: Map<String, ByteArray>) = WordCheck.checkAgainstPublished(WordBundle.toFile(published), now, art, WordBundle.artOf(published))
         assertEquals(emptyList<String>(), published(before, pictures))
         assertTrue(published(before, redrawn).single().contains("그림이 바뀌었는데"))
         assertEquals(emptyList<String>(), published(before.copy(dataVersion = 5), redrawn))
         // 올려 둔 파일이 같은 번호인데 그림이 다르면
-        val bytes = WordBundle.write(before, emptyList(), pictures)
-        val text = WordManifest.write(WordManifest.of(bytes))
-        assertEquals(emptyList<String>(), WordCheck.checkPublished(before, emptyList(), text, pictures) { bytes })
-        assertEquals(1, WordCheck.checkPublished(before, emptyList(), text, redrawn) { bytes }.size)
-    }
-
-    @Test
-    fun `그림이 없던 형식으로 내보낸 단어와도 비교할 수 있다`() {
-        val old = WordBundle.open(File("../app/src/test/resources/released/words-0.5.2.zip").readBytes())
-        assertEquals(listOf(1, 2, 200, 0), listOf(old.format, old.dataVersion, old.size, old.pictureCount))
-        val trial = WordBundle.toFile(old)
-        val next = trial.copy(dataVersion = 3)
-        assertEquals(emptyList<String>(), WordCheck.checkAgainstPublished(trial, next))
-        assertTrue(WordCheck.checkAgainstPublished(trial, next.copy(words = next.words.drop(1))).any { "없음" in it })
-        // 정식판은 번호를 새로 매겼으므로 시험판과 견주지 않는다.
-        assertEquals(emptyList<String>(), WordCheck.checkAgainstPublished(trial, WordJson.readWords(File("data/words.json").readText())))
+        val files = WordPack.build(before, emptyList(), pictures)
+        val text = files.getValue(WordManifest.NAME).decodeToString()
+        assertEquals(emptyList<String>(), WordCheck.checkPublished(before, emptyList(), text, pictures, files::get))
+        assertEquals(1, WordCheck.checkPublished(before, emptyList(), text, redrawn, files::get).size)
     }
 }

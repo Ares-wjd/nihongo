@@ -68,7 +68,7 @@ android {
     buildFeatures {
         compose = true
     }
-    // 그림 묶음에서 필요한 그림만 바로 읽을 수 있게 압축하지 않는다(WordPack.PICTURES).
+    // 단어 묶음의 조각은 이미 압축돼 있다.
     androidResources {
         noCompress += "pak"
     }

@@ -1,95 +1,119 @@
 package io.github.ares_wjd.nihongo.words
 
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.time.LocalDate
 
-/** 묶음의 파일을 읽는 방법. */
+/** 묶음의 파일([WordManifest.NAME]과 조각들)을 읽는 방법. */
 fun interface WordFiles {
-    fun read(name: String): ByteArray
+    fun open(name: String): InputStream
 
-    /** 일부만 읽는다. 그림처럼 큰 파일은 통째로 읽지 않도록 따로 만든다. */
-    fun read(name: String, from: Int, length: Int): ByteArray = read(name).inputStream().readPart(from, length)
+    companion object {
+        fun of(files: Map<String, ByteArray>) = WordFiles { files.getValue(it).inputStream() }
+    }
 }
 
-/** [from]부터 [length]바이트. 모자라면 예외. */
-fun java.io.InputStream.readPart(from: Int, length: Int): ByteArray {
+/** [from]바이트를 건너뛰고 [length]바이트. 모자라면 예외. */
+private fun InputStream.readPart(from: Int, length: Int): ByteArray {
     var left = from.toLong()
-    while (left > 0) left -= skip(left).also { if (it <= 0) throw java.io.EOFException() }
-    return ByteArray(length).also { java.io.DataInputStream(this).readFully(it) }
+    while (left > 0) left -= skip(left).also { if (it <= 0) throw EOFException() }
+    return ByteArray(length).also { DataInputStream(this).readFully(it) }
 }
 
 /**
- * 앱에 넣는 단어 묶음. 빌드할 때 words/data의 JSON으로 만든다.
+ * 단어 묶음. words/data의 JSON으로 만들며, 앱에 넣는 것과 받는 것이 같은 모양이다.
  *
- * 단어가 수만 개여도 바로 열리도록, 열 때는 번호와 품사 같은 짧은 목록([INDEX])만 읽는다.
- * 단어 내용과 그림은 쓸 때 한 개씩, 뜻으로 단어를 찾는 글과 검색용 글은 처음 찾을 때 읽는다.
+ * 단어가 수만 개여도 바로 열리도록, 열 때는 안내표와 조각마다의 머리(번호와 품사 같은 짧은 목록)만 읽는다.
+ * 단어 내용과 찾기용 글은 그 조각을 처음 쓸 때 읽는다. 그림은 볼 때 그 조각만 풀어 최근 몇 조각만 들고 있는다.
  */
-class WordPack(private val files: WordFiles) {
-    /** 묶음의 형식 번호 */
-    val format: Int
-    val edition: Edition
+class WordPack(val files: WordFiles) {
+    val manifest: WordManifest = WordManifest.read(files.open(WordManifest.NAME).use { it.readBytes() }.decodeToString())
+    val edition: Edition get() = manifest.edition
 
     /** 단어 자료 번호와 만든 날. */
-    val dataVersion: Int
-    val date: LocalDate
-    private val ids: IntArray
-    private val orders: IntArray
-    private val flags: ByteArray
-    private val kanaLengths: ByteArray
-    private val positions: ByteArray
-    private val topics: ByteArray
-    private val lineStarts: IntArray
+    val dataVersion: Int get() = manifest.dataVersion
+    val date: LocalDate = LocalDate.parse(manifest.date)
+    private val wordChunks = manifest.of(ChunkKind.WORDS)
 
-    /** 단어마다 그림의 번호. 없으면 -1. 여러 단어가 같은 그림을 쓸 수 있다. */
-    private val pictures: IntArray
-    private val pictureStarts: IntArray
+    /** 숨긴 단어까지 모든 고유 번호. 작은 것부터. */
+    internal val ids = IntArray(manifest.words)
+    private val orders = IntArray(manifest.words)
+    private val flags = ByteArray(manifest.words)
+    private val kanaLengths = ByteArray(manifest.words)
+    private val positions = ByteArray(manifest.words)
+    private val topics = ByteArray(manifest.words)
+
+    /** 단어 내용이 조각의 글 안에서 시작하는 곳과 길이. */
+    private val lineStarts = IntArray(manifest.words)
+    private val lineLengths = IntArray(manifest.words)
+
+    /** 단어마다 그림의 주인(그 그림을 쓰는 단어 중 가장 앞 번호). 없으면 0. 그림에 차례를 매기지 않아 앞에 그림이 늘어도 뒤 조각이 그대로다. */
+    private val pictures = IntArray(manifest.words)
     private val corrections = HashMap<Int, List<Correction>>()
+
+    /** 조각마다 첫 단어의 자리. 끝에 전체 수를 더한다. */
+    private val chunkStarts = IntArray(wordChunks.size + 1)
+    private val bodies: List<Lazy<Body>>
     val groups: List<ConfusableGroup>
 
     /** 고유 번호 → 목록의 자리. 없으면 -1 */
     private val places: IntArray
 
     init {
-        val index = ByteBuffer.wrap(files.read(INDEX))
-        format = index.getInt()
-        // 그림이 없던 1번 형식은 이미 내보낸 단어와 비교하는 데 쓴다.
-        require(format in 1..FORMAT) { "모르는 단어 형식: $format" }
-        dataVersion = index.getInt()
-        date = LocalDate.ofEpochDay(index.getInt().toLong())
-        edition = Edition.entries[index.get().toInt()]
-        val size = index.getInt()
-        ids = IntArray(size)
-        orders = IntArray(size)
-        flags = ByteArray(size)
-        kanaLengths = ByteArray(size)
-        positions = ByteArray(size)
-        topics = ByteArray(size)
-        lineStarts = IntArray(size + 1)
-        pictures = IntArray(size) { -1 }
-        for (i in 0 until size) {
-            ids[i] = index.getInt()
-            orders[i] = index.getInt()
-            flags[i] = index.get()
-            kanaLengths[i] = index.get()
-            positions[i] = index.get()
-            topics[i] = index.get()
-            lineStarts[i + 1] = lineStarts[i] + index.getInt()
-            if (format >= 2) pictures[i] = index.getInt()
-            val count = index.get().toInt()
-            if (count > 0) corrections[ids[i]] = List(count) {
-                val number = index.getInt()
-                val kinds = index.get().toInt()
-                Correction(number, CorrectionKind.entries.filter { kind -> kinds and (1 shl kind.ordinal) != 0 })
+        var i = 0
+        bodies = wordChunks.mapIndexed { number, chunk ->
+            val head = open(chunk).use { input -> ByteBuffer.wrap(input.readPart(0, headLength(input))) }
+            val count = head.getInt()
+            require(count >= 1 && i + count <= ids.size) { "단어 수가 안내표와 다름" }
+            var line = 0
+            repeat(count) {
+                ids[i] = head.getInt()
+                require(ids[i] >= chunk.first && (i == 0 || ids[i] > ids[i - 1])) { "번호의 순서가 이상함" }
+                orders[i] = head.getInt()
+                flags[i] = head.get()
+                kanaLengths[i] = head.get()
+                positions[i] = head.get()
+                topics[i] = head.get()
+                lineStarts[i] = line
+                lineLengths[i] = head.getInt()
+                line += lineLengths[i]
+                pictures[i] = head.getInt()
+                val corrected = head.get().toInt()
+                if (corrected > 0) corrections[ids[i]] = List(corrected) {
+                    val correction = head.getInt()
+                    val kinds = head.get().toInt()
+                    Correction(correction, CorrectionKind.entries.filter { kind -> kinds and (1 shl kind.ordinal) != 0 })
+                }
+                i++
             }
+            chunkStarts[number + 1] = i
+            val lengths = IntArray(2) { head.getInt() }
+            lazy { readBody(chunk, head.capacity() + 4, line, lengths[0], lengths[1]) }
         }
-        groups = List(index.getInt()) { ConfusableGroup(index.getInt(), List(index.getInt()) { index.getInt() }) }
-        pictureStarts = IntArray((if (format >= 2) index.getInt() else 0) + 1)
-        for (i in 1 until pictureStarts.size) pictureStarts[i] = pictureStarts[i - 1] + index.getInt()
+        require(i == ids.size) { "단어 수가 안내표와 다름" }
         places = IntArray((ids.maxOrNull() ?: 0) + 1) { -1 }
-        ids.forEachIndexed { i, id -> places[id] = i }
+        ids.forEachIndexed { place, id -> places[id] = place }
+        groups = open(manifest.of(ChunkKind.GROUPS).single()).use { input ->
+            DataInputStream(input.buffered()).run { List(readInt()) { ConfusableGroup(readInt(), List(readInt()) { readInt() }) } }
+        }
     }
+
+    /** 조각의 내용. */
+    private fun open(chunk: WordChunk): InputStream = WordBundle.unpack(files.open(chunk.file))
+
+    private fun headLength(input: InputStream) = ByteBuffer.wrap(input.readPart(0, 4)).getInt().also { require(it in 0..WordBundle.LARGEST) { "조각의 머리가 이상함" } }
+
+    /** 한 조각의 단어 내용과 찾기용 글. */
+    private class Body(val lines: ByteArray, val answers: Lines, val search: Lines)
+
+    private fun readBody(chunk: WordChunk, from: Int, lines: Int, answers: Int, search: Int) =
+        open(chunk).use { Body(it.readPart(from, lines), Lines(it.readPart(0, answers)), Lines(it.readPart(0, search))) }
+
+    private fun chunkOf(place: Int): Int = java.util.Arrays.binarySearch(chunkStarts, place).let { if (it >= 0) it else -it - 2 }
 
     /** 숨기지 않은 단어를 순서 번호대로. */
     val shownIds: IntArray = ids.indices.filter { !has(it, HIDDEN) }
@@ -127,28 +151,52 @@ class WordPack(private val files: WordFiles) {
     operator fun get(id: Int): Word? = placeOf(id).takeIf { it >= 0 }?.let { entry(id).word }
 
     /** 묶음에 든 서로 다른 그림의 수. */
-    val pictureCount: Int get() = pictureStarts.size - 1
+    val pictureCount: Int get() = pictures.filter { it > 0 }.toSet().size
 
-    /** 그림의 내용. 없는 단어면 null. 볼 때마다 그 그림만 읽는다. */
-    fun pictureBytes(id: Int): ByteArray? = placeOf(id).takeIf { it >= 0 }?.let { pictures[it] }?.takeIf { it >= 0 }?.let(::pictureAt)
+    /** 풀어 놓은 그림 조각. */
+    private class Pictures(content: ByteArray) {
+        private val buffer = ByteBuffer.wrap(content)
+        private val count = buffer.getInt().also { require(it in 1..content.size / 8) { "그림 조각의 머리가 이상함" } }
+        private val owners = IntArray(count)
+        private val starts = IntArray(count + 1).also { it[0] = 4 + count * 8 }
 
-    private fun pictureAt(number: Int) = files.read(PICTURES, pictureStarts[number], pictureStarts[number + 1] - pictureStarts[number])
+        init {
+            for (i in 0 until count) { owners[i] = buffer.getInt(); starts[i + 1] = starts[i] + buffer.getInt() }
+        }
+
+        fun of(owner: Int): ByteArray {
+            val i = java.util.Arrays.binarySearch(owners, owner)
+            require(i >= 0) { "없는 그림: $owner" }
+            buffer.position(starts[i])
+            return ByteArray(starts[i + 1] - starts[i]).also(buffer::get)
+        }
+    }
+
+    private val pictureChunks = manifest.of(ChunkKind.PICTURES)
+    private val recentPictures = object : LinkedHashMap<WordChunk, Pictures>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<WordChunk, Pictures>?) = size > KEPT_PICTURE_CHUNKS
+    }
+
+    /** 그림의 내용. 없는 단어면 null. */
+    fun pictureBytes(id: Int): ByteArray? = placeOf(id).takeIf { it >= 0 }?.let { pictures[it] }?.takeIf { it > 0 }?.let(::pictureOf)
+
+    private fun pictureOf(owner: Int): ByteArray = synchronized(recentPictures) {
+        val chunk = pictureChunks.last { it.first <= owner }
+        recentPictures.getOrPut(chunk) { Pictures(open(chunk).use { it.readBytes() }) }.of(owner)
+    }
 
     /** 그림. 없거나 그릴 수 없으면 null이고, 화면은 글자만 보여 준다. */
     fun picture(id: Int): WordArt? = runCatching { pictureBytes(id)?.let(WordArt::read) }.getOrNull()
 
     /** 모든 그림을 하나씩 읽어 본다. 읽을 수 없는 것이 있으면 예외. */
     internal fun readAllPictures() {
-        require(pictures.all { it in -1 until pictureCount }) { "없는 그림 번호" }
-        for (number in 0 until pictureCount) WordArt.read(pictureAt(number))
+        for (owner in pictures.filter { it > 0 }.toSortedSet()) WordArt.read(pictureOf(owner))
     }
 
     internal fun forms(id: Int): WordForms? = entry(id).forms
 
     /** 뜻 쓰기에서 정답인 말(비교용 글자). */
     internal fun answers(id: Int): Set<String> = entry(id).answers
-
-    private val lines: ByteArray by lazy { files.read(WORDS) }
 
     private class Entry(val word: Word) {
         val forms: WordForms? by lazy { FormBuilder.build(word) }
@@ -162,15 +210,19 @@ class WordPack(private val files: WordFiles) {
     private fun entry(id: Int): Entry = synchronized(recent) {
         recent.getOrPut(id) {
             val place = places[id]
-            Entry(WordJson.readWord(String(lines, lineStarts[place], lineStarts[place + 1] - lineStarts[place], Charsets.UTF_8)))
+            Entry(WordJson.readWord(String(bodies[chunkOf(place)].value.lines, lineStarts[place], lineLengths[place], Charsets.UTF_8)))
         }
     }
 
-    private val answerLines by lazy { Lines(files.read(ANSWERS)) }
-    private val searchLines by lazy { Lines(files.read(SEARCH)) }
+    /** 단어마다 순서에서 몇 번째인지. 숨긴 단어는 -1. */
+    private val ranks = IntArray(ids.size) { -1 }.also { ranks -> shownIds.forEachIndexed { rank, id -> ranks[places[id]] = rank } }
+
+    /** 모든 조각에서 [part]가 든 단어. 순서 번호대로. */
+    private fun find(part: String, lines: (Body) -> Lines): List<Int> =
+        bodies.flatMapIndexed { i, body -> lines(body.value).find(part).map { ranks[chunkStarts[i] + it] } }.filter { it >= 0 }.sorted().map { shownIds[it] }
 
     /** 이 말이 정답인 단어. 순서 번호대로. [text]는 비교용 글자. */
-    internal fun idsByAnswer(text: String): List<Int> = answerLines.find("\t$text\t").map { shownIds[it] }
+    internal fun idsByAnswer(text: String): List<Int> = find("\t$text\t") { it.answers }
 
     /**
      * 한국어 뜻([id]의 보여 주는 뜻)만 보고 떠올릴 수 있는 다른 단어. 순서 번호대로.
@@ -184,17 +236,13 @@ class WordPack(private val files: WordFiles) {
     /** 표기, 가나, 뜻에 [query]가 든 단어. 순서 번호대로. 비어 있으면 전부. */
     fun search(query: String): List<Int> {
         val key = searchKey(query)
-        return if (key.isEmpty()) readyIds else searchLines.find(key).map { shownIds[it] }.filter { has(places[it], READY) }
+        return if (key.isEmpty()) readyIds else find(key) { it.search }.filter { has(places[it], READY) }
     }
 
     /** 첫 문제와 검색이 기다리지 않도록 미리 읽어 둔다. 그림은 읽지 않는다. */
-    fun warmUp() {
-        lines
-        answerLines
-        searchLines
-    }
+    fun warmUp() = bodies.forEach { it.value }
 
-    /** 한 줄에 단어 하나씩 [shownIds] 순서로 적은 글. */
+    /** 한 줄에 단어 하나씩 번호대로 적은 글. 숨긴 단어의 줄은 비어 있다. */
     private class Lines(bytes: ByteArray) {
         private val text = String(bytes, Charsets.UTF_8)
 
@@ -218,76 +266,88 @@ class WordPack(private val files: WordFiles) {
 
     companion object {
         /** 묶음의 형식 번호. 파일의 모양이나 단어 항목의 뜻이 바뀌어 옛 앱이 읽을 수 없게 되면 올린다. */
-        const val FORMAT = 2
-        const val INDEX = "index.bin"
-        private const val WORDS = "words.txt"
-        private const val ANSWERS = "answers.txt"
-        private const val SEARCH = "search.txt"
+        const val FORMAT = 3
 
-        /** 그림을 이어 붙인 파일. 필요한 그림만 바로 읽을 수 있게 압축하지 않고 넣는다. 앱에 넣을 때는 app/build.gradle.kts의 noCompress. */
-        const val PICTURES = "pictures.pak"
-        val FILES = listOf(INDEX, WORDS, ANSWERS, SEARCH, PICTURES)
-
-        /** [format]번 형식의 묶음에 든 파일. */
-        internal fun filesOf(format: Int) = if (format == 1) FILES - PICTURES else FILES
+        /** 조각 하나에 넣는 번호의 수. 바꾸면 모든 조각이 달라져 한 번 모두 다시 받지만, 앱은 그대로 읽는다. */
+        const val CHUNK_WORDS = 500
         private const val HIDDEN = 1
         private const val READY = 2
         private const val OWN_EXAMPLE = 4
         private const val KEPT_WORDS = 400
+        private const val KEPT_PICTURE_CHUNKS = 4
 
-        /** 앱에 넣을 파일의 이름과 내용. [art]는 그림 이름마다의 [WordArt.toBytes]. 단어가 쓰는 그림만 한 번씩 넣는다. 없는 그림을 쓰는 단어는 그림 없는 단어가 된다. */
-        fun build(file: WordFile, groups: List<ConfusableGroup>, art: Map<String, ByteArray> = emptyMap()): Map<String, ByteArray> {
+        /**
+         * 묶음의 파일 이름과 내용. 조각의 내용은 그 구간의 단어와 그림으로만 정해지므로, 뒤에 단어를 붙여도 앞 조각은 그대로다.
+         * [art]는 그림 이름마다의 [WordArt.toBytes]. 단어가 쓰는 그림만 한 번씩 넣는다. 없는 그림을 쓰는 단어는 그림 없는 단어가 된다.
+         */
+        fun build(file: WordFile, groups: List<ConfusableGroup>, art: Map<String, ByteArray> = emptyMap(), chunkWords: Int = CHUNK_WORDS): Map<String, ByteArray> {
             val words = file.words.sortedBy { it.id }
-            val pictures = words.mapNotNull { it.image }.distinct().filter { it in art }
-            val numbers = pictures.withIndex().associate { (i, name) -> name to i }
-            val index = ByteArrayOutputStream()
-            val lines = ByteArrayOutputStream()
-            DataOutputStream(index).run {
-                writeInt(FORMAT)
-                writeInt(file.dataVersion)
-                writeInt(LocalDate.parse(file.date).toEpochDay().toInt())
-                writeByte(file.edition.ordinal)
-                writeInt(words.size)
-                for (word in words) {
-                    val line = WordJson.write(word).toByteArray()
-                    lines.write(line)
-                    writeInt(word.id)
-                    writeInt(word.order ?: 0)
-                    writeByte((if (word.hidden) HIDDEN else 0) + (if (word.isReady) READY else 0) + if (word.example?.source is ExampleSource.Tatoeba) 0 else OWN_EXAMPLE)
-                    writeByte(word.kana.length)
-                    writeByte(word.pos.ordinal)
-                    writeByte(TOPICS.indexOf(word.topic))
-                    writeInt(line.size)
-                    writeInt(numbers[word.image] ?: -1)
-                    writeByte(word.corrections.size)
-                    for (correction in word.corrections) {
-                        writeInt(correction.number)
-                        writeByte(correction.kinds.toSet().sumOf { 1 shl it.ordinal })
-                    }
-                }
+            val owners = HashMap<String, Int>()
+            for (word in words) if (word.image in art) owners.putIfAbsent(word.image!!, word.id)
+            val files = LinkedHashMap<String, ByteArray>()
+            val chunks = mutableListOf<WordChunk>()
+            fun add(kind: ChunkKind, first: Int, write: DataOutputStream.() -> Unit) {
+                val content = bytes(write)
+                val packed = WordBundle.pack(content)
+                chunks += WordChunk(kind, first, packed.size, WordBundle.sha256(content)).also { files[it.file] = packed }
+            }
+            add(ChunkKind.GROUPS, 1) {
                 writeInt(groups.size)
                 for (group in groups) {
                     writeInt(group.distance)
                     writeInt(group.ids.size)
                     group.ids.forEach(::writeInt)
                 }
-                writeInt(pictures.size)
-                pictures.forEach { writeInt(art.getValue(it).size) }
             }
-            val shown = words.filter { !it.hidden }.sortedBy { it.order ?: Int.MAX_VALUE }
-            fun text(line: (Word) -> String) = shown.joinToString("") { line(it) + "\n" }.toByteArray()
-            return mapOf(
-                INDEX to index.toByteArray(),
-                WORDS to lines.toByteArray(),
-                ANSWERS to text { word -> answersOf(word, FormBuilder.build(word)).joinToString("\t", "\t", "\t") },
-                SEARCH to text { word -> (listOf(word.word, word.kana) + word.meanings).joinToString("\t", transform = ::searchKey) },
-                PICTURES to ByteArrayOutputStream().also { out -> pictures.forEach { out.write(art.getValue(it)) } }.toByteArray(),
-            )
+            for ((number, part) in words.groupBy { (it.id - 1) / chunkWords }) add(ChunkKind.WORDS, number * chunkWords + 1) { writeWords(part, owners) }
+            val drawn = owners.entries.map { (name, owner) -> owner to art.getValue(name) }.sortedBy { it.first }
+            for ((number, part) in drawn.groupBy { (it.first - 1) / chunkWords }) add(ChunkKind.PICTURES, number * chunkWords + 1) {
+                writeInt(part.size)
+                for ((owner, picture) in part) { writeInt(owner); writeInt(picture.size) }
+                for ((_, picture) in part) write(picture)
+            }
+            files[WordManifest.NAME] = WordManifest.write(WordManifest(FORMAT, file.dataVersion, file.edition, words.size, file.date, chunks)).toByteArray()
+            return files
+        }
+
+        private fun bytes(write: DataOutputStream.() -> Unit) = ByteArrayOutputStream().also { DataOutputStream(it).write() }.toByteArray()
+
+        /** 머리의 길이, 머리, 단어 내용, 정답인 말, 찾기용 글. */
+        private fun DataOutputStream.writeWords(words: List<Word>, owners: Map<String, Int>) {
+            fun text(line: (Word) -> String) = words.joinToString("") { (if (it.hidden) "" else line(it)) + "\n" }.toByteArray()
+            val lines = words.map { WordJson.write(it).toByteArray() }
+            val answers = text { word -> answersOf(word, FormBuilder.build(word)).joinToString("\t", "\t", "\t") }
+            val search = text { word -> (listOf(word.word, word.kana) + word.meanings).joinToString("\t", transform = ::searchKey) }
+            val head = bytes {
+                writeInt(words.size)
+                words.forEachIndexed { i, word ->
+                    writeInt(word.id)
+                    writeInt(word.order ?: 0)
+                    writeByte((if (word.hidden) HIDDEN else 0) + (if (word.isReady) READY else 0) + if (word.example?.source is ExampleSource.Tatoeba) 0 else OWN_EXAMPLE)
+                    writeByte(word.kana.length)
+                    writeByte(word.pos.ordinal)
+                    writeByte(TOPICS.indexOf(word.topic))
+                    writeInt(lines[i].size)
+                    writeInt(owners[word.image] ?: 0)
+                    writeByte(word.corrections.size)
+                    for (correction in word.corrections) {
+                        writeInt(correction.number)
+                        writeByte(correction.kinds.toSet().sumOf { 1 shl it.ordinal })
+                    }
+                }
+                writeInt(answers.size)
+                writeInt(search.size)
+            }
+            writeInt(head.size)
+            write(head)
+            lines.forEach(::write)
+            write(answers)
+            write(search)
         }
 
         /** 파일 없이 바로 만든다. 시험용. */
         fun of(words: List<Word>, groups: List<ConfusableGroup> = emptyList(), edition: Edition = Edition.TRIAL, dataVersion: Int = 1, date: String = "2026-01-01", art: Map<String, ByteArray> = emptyMap()): WordPack =
-            WordPack(build(WordFile(edition, words, dataVersion, date), groups, art)::getValue)
+            WordPack(WordFiles.of(build(WordFile(edition, words, dataVersion, date), groups, art)))
 
         private fun answersOf(word: Word, forms: WordForms?): Set<String> =
             (word.accepted + forms?.same.orEmpty()).map(MeaningText::normalize).toSet()
