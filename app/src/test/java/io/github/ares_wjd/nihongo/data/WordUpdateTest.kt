@@ -316,16 +316,21 @@ class WordUpdateTest {
     }
 
     @Test
-    fun `앱에 든 단어와 저장소에 올려 둔 단어는 같은 원본에서 나온다`() {
+    fun `앱에 든 단어와 저장소에 올려 둔 단어는 같은 원본에서 나오고, 앱은 안내표만 보고 최신으로 안다`() {
         val dist = File("../words/dist")
-        val text = File(dist, WordManifest.NAME).readText()
-        val app = WordPack { File("../words/build/pack/words/$it").inputStream() }
-        // 시험판의 옛 형식이 올라가 있는 동안에는 견줄 수 없다. 온전한지는 words 모듈의 검사가 본다.
-        if ("\"chunks\"" in text) {
-            val published = WordPack { File(dist, it).inputStream() }
-            assertTrue(published.dataVersion <= app.dataVersion)
-            if (published.dataVersion == app.dataVersion) assertEquals(app.manifest.chunks.map { it.file }, published.manifest.chunks.map { it.file })
-        }
+        val store = WordStore({ WordPack { File("../words/build/pack/words/$it").inputStream() } }, folder)
+        val app = store.open()
+        val published = WordPack { File(dist, it).inputStream() }
+        assertEquals(app.edition, published.edition)
+        assertTrue(published.dataVersion <= app.dataVersion)
+        if (published.dataVersion == app.dataVersion) assertEquals(app.manifest.chunks.map { it.file }, published.manifest.chunks.map { it.file })
+
+        for (file in dist.listFiles()!!) server.files[file.name] = file.readBytes()
+        val update = WordUpdate(store, server.address)
+        runBlocking { update.check { app } }
+        assertEquals(WordUpdateState.UpToDate, update.state.value)
+        assertEquals(listOf(WordManifest.NAME), server.asked.toList())
+        assertEquals(emptyList<String>(), folder.list().orEmpty().toList())
         assertEquals("https://raw.githubusercontent.com/Ares-wjd/nihongo/main/words/dist", WordUpdate.ADDRESS)
     }
 }

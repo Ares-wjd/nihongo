@@ -1,9 +1,7 @@
-{
-    "format": 1,
-    "dataVersion": 2,
-    "edition": "trial",
-    "size": 28626,
-    "sha256": "adc96ca459560505df3f17d0999fe9850fec3e1419192036c1ca24dbbd50780b",
-    "words": 200,
-    "date": "2026-12-25"
-}
+{"format":3,"dataVersion":0,"edition":"release","words":1000,"date":"2026-12-26","chunks":[
+{"kind":"groups","first":1,"size":809,"sha256":"b50d81cab76483f4f2955fe09bd152b329bec338acdf415b3513750407bb1a60"},
+{"kind":"words","first":1,"size":71206,"sha256":"139c43cfafd7e70fb12dcb00935c2f255b1c260e9a99e26ee6b7101c657562d3"},
+{"kind":"words","first":501,"size":75489,"sha256":"a1d95c842dc726369ca61771cb7cd9583fbc8e05fd64bc080d57305fb7d6b4ce"},
+{"kind":"pictures","first":1,"size":53023,"sha256":"cc5347bd4dc7541e917b8fe5d669544cfdf4ea3effe0c2a45ba762c25d8fa280"},
+{"kind":"pictures","first":501,"size":39621,"sha256":"a0908a4918b0bc2b173ba6f285b8184ad0269cffeead5db116bb2078059e1e60"}
+]}
