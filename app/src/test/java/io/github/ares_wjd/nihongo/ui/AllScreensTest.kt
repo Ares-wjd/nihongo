@@ -369,7 +369,7 @@ class AllScreensTest : AppScreens() {
     fun `뜻을 묻는 문제에서는 답하기 전에 그림이 나오지 않는다`() {
         // 그림이 있는 단어만 복습으로 낸다.
         val pictured = app.graph.book.orderedIds.filter { app.graph.book[it]!!.image != null }
-        assertEquals(76, pictured.size)
+        assertEquals(129, pictured.size)
         pictured.filter { it > 12 }.forEach { save(it, today) } // 앞 번호는 새 단어로 나온다.
         open()
         tap("시작")

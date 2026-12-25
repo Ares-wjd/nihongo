@@ -183,7 +183,7 @@ class WordUpdateTest {
         val cat = pack.words.first { it.word == "猫" }
         assertArrayEquals(WordServer.ART["pic_neko"], pack.pictureBytes(plain))
         assertArrayEquals(pack.pictureBytes(plain), pack.pictureBytes(cat.id))
-        assertEquals(75, pack.pictureCount)
+        assertEquals(126, pack.pictureCount)
         for (word in pack.words) assertEquals(word.word, word.image != null, pack.picture(word.id) != null)
         assertEquals(cat, opened()[cat.id]) // 다시 열어도 같다.
     }
@@ -204,7 +204,7 @@ class WordUpdateTest {
         val old = javaClass.getResource("/released/words-0.5.2.zip")!!.readBytes()
         folder.mkdirs()
         File(folder, "2-${WordBundle.sha256(old)}.zip").writeBytes(old)
-        assertEquals(75, opened().pictureCount)
+        assertEquals(126, opened().pictureCount)
         assertUnchanged()
     }
 
