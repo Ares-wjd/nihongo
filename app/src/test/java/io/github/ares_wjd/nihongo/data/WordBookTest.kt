@@ -1,7 +1,6 @@
 package io.github.ares_wjd.nihongo.data
 
 import android.content.Context
-import android.graphics.drawable.VectorDrawable
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.ares_wjd.nihongo.study.AnswerSource
@@ -113,14 +112,11 @@ class WordBookTest {
     }
 
     @Test
-    fun `단어의 그림이 앱에 있고 열린다`() {
-        val pictures = words.mapNotNull { it.image }
-        assertEquals(30, pictures.size)
-        for (name in pictures) {
-            val id = context.resources.getIdentifier(name, "drawable", context.packageName)
-            assertTrue(name, id != 0)
-            assertTrue(name, context.getDrawable(id) is VectorDrawable)
-        }
+    fun `단어의 그림이 앱에 든 묶음에서 열린다`() {
+        val pictured = words.filter { it.image != null }
+        assertEquals(30, pictured.size)
+        assertEquals(30, book.pack.pictureCount)
+        for (word in words) assertEquals(word.word, word.image != null, book.pack.picture(word.id) != null)
     }
 
     @Test

@@ -95,6 +95,7 @@ import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.WordPicture
 import io.github.ares_wjd.nihongo.ui.common.WordTitle
 import io.github.ares_wjd.nihongo.ui.common.flatPanel
+import io.github.ares_wjd.nihongo.ui.common.pictureOf
 import io.github.ares_wjd.nihongo.ui.theme.BaseText
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
 import io.github.ares_wjd.nihongo.ui.theme.Regular
@@ -197,8 +198,9 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
 @Composable
 fun WordDetails(word: Word, pictureHeight: Int, actions: ExampleActions, hero: Boolean = true, head: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
     val title = @Composable { WordTitle(word, size = 54, kanaSize = 20, onSpeak) }
-    if (word.image != null) {
-        val picture = @Composable { WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight.dp)) }
+    val art = pictureOf(word)
+    if (art != null) {
+        val picture = @Composable { WordPicture(art, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight.dp)) }
         if (hero) Hero(behind = 64.dp) { head(); picture() } else picture()
         title()
     } else if (hero) Hero { head(); title() } else title()
@@ -219,10 +221,11 @@ internal fun Guide(text: String) = Text(text, Modifier.padding(bottom = 8.dp), c
 @Composable
 private fun MeaningPrompt(word: Word, end: HeroEnd, guide: @Composable () -> Unit) {
     val meaning = @Composable { Text(word.meanings.first(), color = colors.text, fontSize = 34.sp, lineHeight = 1.3.em, fontWeight = Semi) }
-    if (word.image == null) Hero(end = end) { guide(); meaning() } else {
+    val art = pictureOf(word)
+    if (art == null) Hero(end = end) { guide(); meaning() } else {
         Hero(behind = 48.dp) {
             guide()
-            WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(150.dp))
+            WordPicture(art, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(150.dp))
         }
         meaning()
     }

@@ -5,9 +5,15 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
+import java.io.File
+import java.io.InputStream
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.LocalDate
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -56,12 +62,19 @@ object WordBundle {
     const val LARGEST = 60_000_000
     private const val LARGEST_UNPACKED = 200_000_000L
 
-    fun write(file: WordFile, groups: List<ConfusableGroup>): ByteArray = ByteArrayOutputStream().also { out ->
+    fun write(file: WordFile, groups: List<ConfusableGroup>, art: Map<String, ByteArray> = emptyMap()): ByteArray = ByteArrayOutputStream().also { out ->
         ZipOutputStream(out).use { zip ->
             zip.setLevel(9)
-            for ((name, bytes) in WordPack.build(file, groups)) {
+            for ((name, bytes) in WordPack.build(file, groups, art)) {
                 // 같은 단어면 언제 만들어도 같은 파일이 되게 한다.
-                zip.putNextEntry(ZipEntry(name).apply { time = 315_532_800_000 + 86_400_000 })
+                zip.putNextEntry(ZipEntry(name).apply {
+                    time = 315_532_800_000 + 86_400_000
+                    if (name == WordPack.PICTURES) {
+                        method = ZipEntry.STORED
+                        size = bytes.size.toLong()
+                        crc = CRC32().apply { update(bytes) }.value
+                    }
+                })
                 zip.write(bytes)
             }
         }
@@ -92,14 +105,46 @@ object WordBundle {
                 files[entry.name] = out.toByteArray()
             }
         }
-        require(files.keys == WordPack.FILES.toSet()) { "빠진 파일이 있음: ${files.keys}" }
+        val format = files[WordPack.INDEX]?.let { ByteBuffer.wrap(it).getInt() } ?: throw IllegalArgumentException("목록이 없음")
+        require(files.keys.containsAll(WordPack.filesOf(format))) { "빠진 파일이 있음: ${files.keys}" }
         return files
+    }
+
+    /** 휴대폰에 받아 둔 파일을 연다. 통째로 메모리에 올리지 않고 쓸 때마다 필요한 만큼 읽는다. 지금 형식이 아니거나 온전하지 않으면 예외. 다 쓰면 [Opened.close]. */
+    fun open(file: File): Opened = Opened(ZipFile(file))
+
+    class Opened internal constructor(private val zip: ZipFile) : Closeable by zip {
+        val pack: WordPack = try {
+            require(WordPack.FILES.all { zip.getEntry(it) != null }) { "빠진 파일이 있음" }
+            require(WordPack.FILES.sumOf { zip.getEntry(it).size } <= LARGEST_UNPACKED) { "너무 큼" }
+            WordPack(object : WordFiles {
+                override fun read(name: String) = zip.getInputStream(zip.getEntry(name)).use { it.readBytes() }
+                override fun read(name: String, from: Int, length: Int) = zip.getInputStream(zip.getEntry(name)).use { it.readPart(from, length) }
+            })
+        } catch (e: Throwable) {
+            zip.close()
+            throw e
+        }
     }
 
     /** 묶음에 든 단어를 단어 파일의 모양으로. */
     fun toFile(pack: WordPack) = WordFile(pack.edition, pack.words.toList(), pack.dataVersion, "${pack.date}")
 
-    fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    /** 단어마다 그림의 내용. 그림이 바뀌었는지 볼 때 쓴다. */
+    fun artOf(pack: WordPack): Map<Int, ByteArray> = pack.words.mapNotNull { word -> pack.pictureBytes(word.id)?.let { word.id to it } }.toMap()
+
+    fun sha256(bytes: ByteArray): String = sha256(bytes.inputStream())
+
+    fun sha256(input: InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /**
      * [next]로 바꿔도 되는지. 문제가 없으면 null.
@@ -112,8 +157,9 @@ object WordBundle {
             if (word.word != old.word) return "${old.id}번의 표기가 다름"
             if (word.corrections.size < old.corrections.size) return "${old.id}번의 정정이 줄어듦"
         }
-        // 모든 단어가 읽히는지. 읽을 수 없으면 예외다.
+        // 모든 단어와 그림이 읽히는지. 읽을 수 없으면 예외다.
         for (word in next.words) if (word.word.isEmpty()) return "${word.id}번이 비어 있음"
+        next.readAllPictures()
         return null
     }
 }

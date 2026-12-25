@@ -27,6 +27,7 @@ import io.github.ares_wjd.nihongo.study.StudyConfig
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.applyCorrections
 import io.github.ares_wjd.nihongo.study.studyDayOf
+import io.github.ares_wjd.nihongo.words.WordPack
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -36,6 +37,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class NihongoApp : Application() {
     val graph by lazy { AppGraph(this) }
@@ -69,8 +72,18 @@ class AppGraph(
     val recognizer: KanaRecognizer by lazy { createRecognizer(context) }
 
     /** 지금 쓰는 단어. 새 단어를 받으면 [useNewWords]에서 바뀌므로, 한 가지 일을 하는 동안에는 한 번만 읽어 쓴다. */
-    val book: WordBook get() = opened ?: synchronized(this) { opened ?: WordBook(wordStore.open()).also { opened = it } }
+    val book: WordBook get() = opened ?: synchronized(this) { opened ?: WordBook(wordStore.open()).also(::use) }
     @Volatile private var opened: WordBook? = null
+    private val mutablePack = MutableStateFlow<WordPack?>(null)
+
+    /** 화면이 그림을 읽는 묶음. 아직 열지 않았으면 null이고, 여는 것은 [book]이 한다. */
+    val pack = mutablePack.asStateFlow()
+
+    private fun use(book: WordBook) {
+        opened = book
+        mutablePack.value = book.pack
+    }
+
     val store: RoomStudyStore by lazy { openStore(context).also {
         it.prepareFor(book.edition)
         applyCorrections(it, book, today())
@@ -93,7 +106,7 @@ class AppGraph(
         val next = WordBook(wordStore.open())
         next.pack.warmUp()
         val store = store
-        synchronized(this) { opened = next }
+        synchronized(this) { use(next) }
         applyCorrections(store, next, today())
     }
 

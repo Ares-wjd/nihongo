@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.pictures
 
+import io.github.ares_wjd.nihongo.words.WordArt
 import java.awt.geom.AffineTransform
 import java.awt.geom.Path2D
 import java.awt.geom.PathIterator
@@ -30,24 +31,26 @@ class Picture(val shapes: List<Shape>) {
         append("</svg>\n")
     }
 
-    /** 안드로이드 VectorDrawable. 색은 앱의 색 이름으로 쓴다. */
-    fun toVectorDrawable(): String = buildString {
-        append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-        append("<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->\n")
-        append("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n")
-        append("    android:width=\"96dp\"\n    android:height=\"96dp\"\n    android:viewportWidth=\"96\"\n    android:viewportHeight=\"96\">\n")
-        for (shape in shapes) {
-            append("    <path")
-            shape.fill?.let { append("\n        android:fillColor=\"@color/${it.resource}\"") }
-            shape.stroke?.let {
-                append("\n        android:strokeColor=\"@color/${it.resource}\"")
-                append("\n        android:strokeWidth=\"${number(shape.strokeWidth)}\"")
-                append("\n        android:strokeLineCap=\"round\"\n        android:strokeLineJoin=\"round\"")
+    /** 단어 묶음에 넣을 모양. 좌표는 소수 첫째 자리까지. */
+    fun toArt() = WordArt(shapes.map { shape ->
+        val steps = mutableListOf<WordArt.Step>()
+        val points = mutableListOf<Int>()
+        val c = DoubleArray(6)
+        val iterator = shape.path.getPathIterator(null)
+        while (!iterator.isDone) {
+            val step = when (iterator.currentSegment(c)) {
+                PathIterator.SEG_MOVETO -> WordArt.Step.MOVE
+                PathIterator.SEG_LINETO -> WordArt.Step.LINE
+                PathIterator.SEG_QUADTO -> WordArt.Step.QUAD
+                PathIterator.SEG_CUBICTO -> WordArt.Step.CUBIC
+                else -> WordArt.Step.CLOSE
             }
-            append("\n        android:pathData=\"${pathData(shape.path)}\" />\n")
+            steps += step
+            c.take(step.numbers).mapTo(points, ::tenths)
+            iterator.next()
         }
-        append("</vector>\n")
-    }
+        WordArt.Shape(shape.fill?.rgb, shape.stroke?.rgb, tenths(shape.strokeWidth), steps, points.toIntArray())
+    })
 
     companion object {
         private val ALLOWED = setOf("d", "fill", "stroke", "stroke-width")
@@ -68,6 +71,9 @@ class Picture(val shapes: List<Shape>) {
             require(shapes.all { it.fill != null || (it.stroke != null && it.strokeWidth > 0) }) { "색이 없는 path" }
             return Picture(shapes)
         }
+
+        /** SVG에 적는 것과 똑같이 반올림해 10배한 정수. */
+        private fun tenths(value: Double): Int = String.format(Locale.ROOT, "%.1f", value).toBigDecimal().movePointRight(1).toInt()
 
         private fun number(value: Double): String =
             String.format(Locale.ROOT, "%.1f", value).removeSuffix(".0").let { if (it == "-0") "0" else it }

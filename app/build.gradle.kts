@@ -68,6 +68,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // 그림 묶음에서 필요한 그림만 바로 읽을 수 있게 압축하지 않는다(WordPack.PICTURES).
+    androidResources {
+        noCompress += "pak"
+    }
     testOptions {
         // Robolectric(Room 테스트)이 리소스를 읽을 수 있게 함.
         unitTests.isIncludeAndroidResources = true

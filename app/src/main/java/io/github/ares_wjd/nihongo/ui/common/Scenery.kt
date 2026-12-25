@@ -161,7 +161,7 @@ fun TodayMark() {
         Scenery.NONE -> Unit
         Scenery.SKY -> Canvas(mark) { if (c.background.isDark()) moon(c) else sun(c) }
         Scenery.WAVES -> Box(mark.background(c.accent, CircleShape), Alignment.Center) { Text("今日", color = c.background, fontSize = with(LocalDensity.current) { 38.dp.toSp() }, fontWeight = Heavy) }
-        Scenery.JELLY -> Image(painterResource(R.drawable.pic_neko), null, mark)
+        Scenery.JELLY -> Image(painterResource(R.drawable.deco_cat), null, mark)
     }
 }
 

@@ -1,6 +1,6 @@
 package io.github.ares_wjd.nihongo.pictures
 
-/** 그림에 쓰는 색. 이름은 앱의 @color/pic_이름과 같다. */
+/** 그림에 쓰는 색. 색은 그림과 함께 단어 묶음에 담기므로 여기에 더하면 앱을 고치지 않고 쓸 수 있다. */
 enum class Palette(val hex: String, val inner: Boolean = false) {
     // 바깥용: 밝은 판과 어두운 판 모두에서 대비 2:1 이상
     BLUE("3F86D1"), DARK_BLUE("2F6DB0"), SKY("6AADD9"), RED("E4553F"), DARK_RED("B93A2A"),
@@ -12,7 +12,6 @@ enum class Palette(val hex: String, val inner: Boolean = false) {
     INK("2B3338", inner = true), LIGHT_YELLOW("FFD35C", inner = true);
 
     val rgb: Int = hex.toInt(16)
-    val resource: String get() = "pic_" + name.lowercase()
 
     companion object {
         const val LIGHT_BOARD = 0xF1F4F6

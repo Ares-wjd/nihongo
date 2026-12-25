@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.data
 
+import io.github.ares_wjd.nihongo.words.ArtFile
 import io.github.ares_wjd.nihongo.words.ConfusableGroup
 import io.github.ares_wjd.nihongo.words.WordBundle
 import io.github.ares_wjd.nihongo.words.WordFile
@@ -38,8 +39,8 @@ class WordServer : AutoCloseable {
     }
 
     /** [keep]은 지우지 않을 다른 파일. */
-    fun publish(file: WordFile, keep: String? = null, change: (WordManifest) -> WordManifest = { it }): WordManifest {
-        val bytes = WordBundle.write(file, GROUPS)
+    fun publish(file: WordFile, keep: String? = null, art: Map<String, ByteArray> = ART, change: (WordManifest) -> WordManifest = { it }): WordManifest {
+        val bytes = WordBundle.write(file, GROUPS, art)
         val manifest = change(WordManifest.of(bytes))
         files.keys.removeAll { it != keep }
         files[manifest.file] = bytes
@@ -52,6 +53,7 @@ class WordServer : AutoCloseable {
     companion object {
         /** 지금 저장소의 단어 자료. */
         val FILE: WordFile by lazy { WordJson.readWords(File("../words/data/words.json").readText()) }
+        val ART: Map<String, ByteArray> by lazy { ArtFile.read(File("../pictures/build/art/pictures.bin").readBytes()) }
         val GROUPS: List<ConfusableGroup> by lazy { WordJson.readGroups(File("../words/data/groups.json").readText()) }
     }
 }

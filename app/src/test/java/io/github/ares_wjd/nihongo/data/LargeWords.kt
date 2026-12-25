@@ -4,9 +4,11 @@ import io.github.ares_wjd.nihongo.words.ConfusableGroup
 import io.github.ares_wjd.nihongo.words.Edition
 import io.github.ares_wjd.nihongo.words.ExampleSource
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordArt
 import io.github.ares_wjd.nihongo.words.WordFile
 import io.github.ares_wjd.nihongo.words.WordJson
 import java.io.File
+import kotlin.random.Random
 
 /** 시험용으로만 만드는 큰 단어 파일. 실제 단어 앞에 글자를 붙여 서로 다른 단어로 늘린다. 앱에는 넣지 않는다. */
 object LargeWords {
@@ -17,6 +19,17 @@ object LargeWords {
     private val base by lazy { WordJson.readWords(source.resolve("words.json").readText()).words }
 
     fun make(count: Int) = WordFile(Edition.TRIAL, (0 until count).map { i -> grow(base[i % base.size], i / base.size, i + 1) })
+
+    /** [make]한 단어 앞에서부터 [pictures]개가 저마다 다른 그림을 갖게 한다. 실제 그림의 점을 조금씩 옮겨 만든다. */
+    fun draw(file: WordFile, pictures: Int): Pair<WordFile, Map<String, ByteArray>> {
+        val real = WordServer.ART.toSortedMap().values.map(WordArt::read)
+        val art = (0 until pictures).associate { i ->
+            val random = Random(i)
+            val shapes = real[i % real.size].shapes.map { WordArt.Shape(it.fill, it.stroke, it.strokeWidth, it.steps, IntArray(it.points.size) { n -> it.points[n] + random.nextInt(-9, 10) }) }
+            "pic_$i" to WordArt(shapes).toBytes()
+        }
+        return file.copy(words = file.words.mapIndexed { i, word -> word.copy(image = if (i < pictures) "pic_$i" else null) }) to art
+    }
 
     fun groups(count: Int): List<ConfusableGroup> = WordJson.readGroups(source.resolve("groups.json").readText()).let { groups ->
         (0 until count / base.size).flatMap { round -> groups.map { ConfusableGroup(it.distance, it.ids.map { id -> id + round * base.size }) } }

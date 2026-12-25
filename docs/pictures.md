@@ -23,15 +23,16 @@
 안쪽 전용(배경에 닿지 않게 바깥용 색으로 둘러쌈): 크림 F8E7C4, 유리 D3ECFA, 흰색 FFFFFF, 먹색 2B3338, 연노랑 FFD35C
 
 ## 파일
-- 원본 `art/pictures/pic_이름.svg`(path만). 앱에 넣는 `res/drawable/pic_이름.xml`과 `res/values/picture_colors.xml`은 스크립트가 만듦.
-- 이름은 읽는 법의 로마자 소문자. 긴 소리는 가나대로(コーヒー → koohii). 겹치면 `_2`.
-- 단어 파일의 `image` 칸에 확장자 없이 적음.
+- 원본 `art/pictures/pic_이름.svg`(path만). 빌드할 때 모양과 색을 함께 단어 묶음에 넣음(`docs/words.md` 묶음에 든 그림). 앱의 `res/drawable`에는 단어 그림이 없음.
+- 이름은 `pic_`와 영문 소문자, 숫자, `_`. 보통 읽는 법의 로마자로 짓지만(コーヒー → koohii) 달라도 됨.
+- 단어 파일의 `image` 칸에 확장자 없이 적음. 여러 단어가 같은 그림을 써도 되고(僕와 私) 묶음에는 한 번만 들어감.
+- 젤리 테마의 고양이(`res/drawable/deco_cat.xml`)는 화면 장식이라 앱에 따로 있음. `pic_neko`를 고쳐도 바뀌지 않음.
 
 ## 그림을 더하거나 고칠 때
 1. SVG를 그리고 `words.json`의 `image`에 이름을 적음.
-2. 크기를 맞추고 앱용으로 바꾼 뒤 검사(크기, 정한 색, 안쪽 전용 색, 단어와의 짝. CI에서도 돎).
+2. 크기를 맞춘 뒤 검사(크기, 정한 색, 안쪽 전용 색, 이름, 단어와의 짝. CI에서도 돎).
 ```bash
-./gradlew :pictures:buildPictures :pictures:checkPictures
+./gradlew :pictures:fitPictures :pictures:checkPictures
 ```
 3. 단어와 파일 이름을 모르는 하위 에이전트가 그림만 보고 뜻 맞히기. 첫째 답이 뜻과 같으면 통과.
 4. 다른 새 하위 에이전트가 기준 그림과 나란히 놓고 점검. 불합격은 팔이 떨어지거나 꺾임, 표정이 뜻과 다름, 크기나 화풍이 눈에 띄게 다름, 한 판에서 안 보임일 때만.
@@ -41,3 +42,6 @@
 ```bash
 ./gradlew :pictures:pictureSheet
 ```
+8. 그림만 더하거나 고쳤어도 `words.json`의 `dataVersion`과 날짜를 올림(올리지 않으면 검사가 실패). 정정이 아니므로 `corrections`는 그대로. 내보내기는 `docs/words.md`.
+- 새 색이 필요하면 `pictures` 모듈의 `Palette`에 더함. 색은 그림과 함께 담기므로 앱은 고치지 않아도 됨.
+

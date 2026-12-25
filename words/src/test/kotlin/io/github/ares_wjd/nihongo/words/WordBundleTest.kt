@@ -19,6 +19,7 @@ class WordBundleTest {
         val bytes = WordBundle.write(file, emptyList())
         assertArrayEquals(bytes, WordBundle.write(file, emptyList()))
         val files = WordBundle.unpack(bytes)
+        assertEquals(WordPack.FILES.toSet(), files.keys)
         for ((name, content) in WordPack.build(file, emptyList())) assertArrayEquals(name, content, files[name])
         val pack = WordBundle.open(bytes)
         assertEquals(file.words, pack.words)
@@ -114,7 +115,7 @@ class WordBundleTest {
         fun names(descriptor: kotlinx.serialization.descriptors.SerialDescriptor) = (0 until descriptor.elementsCount).joinToString(" ") { descriptor.getElementName(it) }
         assertEquals(
             listOf(
-                "형식 1", "id order word kana meanings synonyms pos topic importance example readingNote otherReadings polite cognate image hidden corrections",
+                "형식 2", "id order word kana meanings synonyms pos topic importance example readingNote otherReadings polite cognate image hidden corrections",
                 "ja ko start length source chunks", "start length kana ko base", "word kana ko", "number kinds", "ja kana ko",
                 "NOUN PRONOUN NUMERAL VERB_GODAN VERB_ICHIDAN VERB_IRREGULAR ADJECTIVE_I ADJECTIVE_NA ADVERB PRENOUN EXPRESSION",
             ),

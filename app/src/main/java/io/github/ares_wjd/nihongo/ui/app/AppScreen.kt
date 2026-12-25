@@ -36,6 +36,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
 import io.github.ares_wjd.nihongo.ui.common.Backdrop
 import io.github.ares_wjd.nihongo.ui.common.Line
+import io.github.ares_wjd.nihongo.ui.common.LocalWordPack
 import io.github.ares_wjd.nihongo.ui.common.Side
 import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.Title
@@ -86,6 +88,12 @@ private fun Context.installVoice() = open(Intent(TextToSpeech.Engine.ACTION_INST
 
 @Composable
 fun AppScreen(model: AppModel) {
+    val pack by model.graph.pack.collectAsState()
+    CompositionLocalProvider(LocalWordPack provides pack) { CurrentScreen(model) }
+}
+
+@Composable
+private fun CurrentScreen(model: AppModel) {
     val context = LocalContext.current
     val screens by model.screens.collectAsState()
     val today by model.today.collectAsState()

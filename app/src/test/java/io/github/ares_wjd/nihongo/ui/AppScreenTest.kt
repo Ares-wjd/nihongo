@@ -43,6 +43,7 @@ import io.github.ares_wjd.nihongo.ui.app.AppScreen
 import io.github.ares_wjd.nihongo.ui.app.Screen
 import io.github.ares_wjd.nihongo.ui.app.Tab
 import io.github.ares_wjd.nihongo.ui.app.duration
+import io.github.ares_wjd.nihongo.ui.common.LocalWordPack
 import io.github.ares_wjd.nihongo.ui.study.StudyActions
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
@@ -104,7 +105,7 @@ abstract class AppScreens {
         model = AppModel(app.graph)
         rule.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, this.fontScale)) {
+            CompositionLocalProvider(LocalDensity provides Density(density.density, this.fontScale), LocalWordPack provides app.graph.book.pack) {
                 NihongoTheme(theme, this.dark) {
                     val step = preview
                     if (step != null) StudyScreen(step, PreviewActions(app)) {} else model?.let { key(it) { AppScreen(it) } }

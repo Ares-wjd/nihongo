@@ -58,6 +58,7 @@ import io.github.ares_wjd.nihongo.ui.common.SubButton
 import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.WordPicture
 import io.github.ares_wjd.nihongo.ui.common.flatPanel
+import io.github.ares_wjd.nihongo.ui.common.pictureOf
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import kotlinx.coroutines.delay
@@ -140,7 +141,7 @@ internal fun WriteBody(state: StudyState.QuizStep, quiz: WriteQuiz, actions: Stu
             Hero {
                 KanaGuide(state.notice, "한 글자씩 쓰고 나온 글자를 누르세요")
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    WordPicture(quiz.word, Modifier.padding(end = 14.dp).size(60.dp))
+                    pictureOf(quiz.word)?.let { WordPicture(it, Modifier.padding(end = 14.dp).size(60.dp)) }
                     Text(quiz.word.meanings.first(), color = colors.text, fontSize = 26.sp, lineHeight = 1.25.em, fontWeight = Semi)
                 }
             }
