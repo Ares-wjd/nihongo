@@ -27,6 +27,17 @@ class WordFormsTest {
             listOf("帰る", "かえる", VERB_GODAN, "帰ります", "帰った", "帰らない", "かえります", "かえった", "かえらない"),
             listOf("見る", "みる", VERB_ICHIDAN, "見ます", "見た", "見ない", "みます", "みた", "みない"),
             listOf("寒い", "さむい", ADJECTIVE_I, "寒いです", "寒かった", "寒くない", "さむいです", "さむかった", "さむくない"),
+            listOf("出てくる", "でてくる", VERB_IRREGULAR, "出てきます", "出てきた", "出てこない", "でてきます", "でてきた", "でてこない"),
+            listOf("持って来る", "もってくる", VERB_IRREGULAR, "持って来ます", "持って来た", "持って来ない", "もってきます", "もってきた", "もってこない"),
+            listOf("勉強する", "べんきょうする", VERB_IRREGULAR, "勉強します", "勉強した", "勉強しない", "べんきょうします", "べんきょうした", "べんきょうしない"),
+            listOf("作る", "つくる", VERB_GODAN, "作ります", "作った", "作らない", "つくります", "つくった", "つくらない"),
+            listOf("連れていく", "つれていく", VERB_GODAN, "連れていきます", "連れていった", "連れていかない", "つれていきます", "つれていった", "つれていかない"),
+            listOf("いらっしゃる", "いらっしゃる", VERB_GODAN, "いらっしゃいます", "いらっしゃった", "いらっしゃらない", "いらっしゃいます", "いらっしゃった", "いらっしゃらない"),
+            listOf("仰る", "おっしゃる", VERB_GODAN, "仰います", "仰った", "仰らない", "おっしゃいます", "おっしゃった", "おっしゃらない"),
+            listOf("下さる", "くださる", VERB_GODAN, "下さいます", "下さった", "下さらない", "くださいます", "くださった", "くださらない"),
+            listOf("去る", "さる", VERB_GODAN, "去ります", "去った", "去らない", "さります", "さった", "さらない"),
+            listOf("かっこいい", "かっこいい", ADJECTIVE_I, "かっこいいです", "かっこよかった", "かっこよくない", "かっこいいです", "かっこよかった", "かっこよくない"),
+            listOf("可愛い", "かわいい", ADJECTIVE_I, "可愛いです", "可愛かった", "可愛くない", "かわいいです", "かわいかった", "かわいくない"),
             listOf("元気", "げんき", ADJECTIVE_NA, "元気です", "元気だった", "元気じゃない", "げんきです", "げんきだった", "げんきじゃない"),
         )
         for (row in expected) {
@@ -62,6 +73,19 @@ class WordFormsTest {
             "나쁘다 나빠 나빴다 나쁜 나쁠 나빠요 나쁩니다" to ADJECTIVE_I,
             "예쁘다 예뻐 예뻤다 예쁜 예쁠 예뻐요 예쁩니다" to ADJECTIVE_NA,
             "다르다 달라 달랐다 다른 다를 달라요 다릅니다" to VERB_GODAN,
+            "푸르다 푸르러 푸르렀다 푸른 푸를 푸르러요 푸릅니다" to ADJECTIVE_I,
+            "이르다 일러 일렀다 이른 이를 일러요 이릅니다" to ADJECTIVE_I,
+            "이르다 이르러 이르렀다 이르는 이를 이르러요 이릅니다" to VERB_GODAN,
+            "따르다 따라 따랐다 따르는 따를 따라요 따릅니다" to VERB_GODAN,
+            "비다 비어 비었다 비는 빌 비어요 빕니다" to VERB_GODAN,
+            "누비다 누벼 누볐다 누비는 누빌 누벼요 누빕니다" to VERB_GODAN,
+            "지다 져 졌다 지는 질 져요 집니다" to VERB_ICHIDAN,
+            "그렇다 그래 그랬다 그런 그럴 그래요 그렇습니다" to ADJECTIVE_I,
+            "하얗다 하얘 하얬다 하얀 하얄 하얘요 하얗습니다" to ADJECTIVE_I,
+            "누렇다 누레 누렜다 누런 누럴 누레요 누렇습니다" to ADJECTIVE_I,
+            "눕다 누워 누웠다 눕는 누울 누워요 눕습니다" to VERB_GODAN,
+            "좁다 좁아 좁았다 좁은 좁을 좁아요 좁습니다" to ADJECTIVE_I,
+            "아깝다 아까워 아까웠다 아까운 아까울 아까워요 아깝습니다" to ADJECTIVE_NA, // 목록에 없어도 형용사는 불규칙이다.
             "커다랗다 커다래 커다랬다 커다란 커다랄 커다래요 커다랗습니다" to ADJECTIVE_I,
             "좋다 좋아 좋았다 좋은 좋을 좋아요 좋습니다" to ADJECTIVE_I,
             "맛있다 맛있어 맛있었다 맛있는 맛있을 맛있어요 맛있습니다" to ADJECTIVE_I,
@@ -73,6 +97,10 @@ class WordFormsTest {
             assertEquals(cells.drop(1), listOf(k.casual, k.past[0], k.adnominal, k.future) + k.polite)
         }
         assertEquals("먹는다", korean("먹다", VERB_ICHIDAN).plain)
+        // 일본어의 품사와 한국어의 품사가 다른 말. 끝 글자만 같은 말(시원하다와 원하다, 오래되다와 되다)은 섞이지 않는다.
+        for (verb in listOf("원하다", "잘하다", "큰일 나다", "꽉 끼다", "잘 알다", "대충 하다", "기대되다", "아주 좋아하다", "부러워하다")) assertTrue(verb, korean(verb, ADJECTIVE_NA).plain != verb)
+        for (adjective in listOf("시원하다", "오래되다", "고되다", "맛나다", "못하다")) assertEquals(adjective, korean(adjective, ADJECTIVE_NA).plain)
+        for (adjective in listOf("필요하다", "피곤하다", "궁금하다", "따라 다르다")) assertEquals(adjective, korean(adjective, VERB_GODAN).plain)
         assertEquals("안다", korean("알다", VERB_GODAN).plain)
         assertEquals("크다", korean("크다", ADJECTIVE_I).plain)
         assertEquals(listOf("들었다", "들었어", "들은"), korean("듣다", VERB_GODAN).past)
@@ -101,15 +129,25 @@ class WordFormsTest {
         assertEquals("가능하다", negative("불가능하다", ADJECTIVE_NA).first())
         assertEquals(listOf("안 변하다", "안 변한다", "안 변해", "변하지 않다", "변하지 않는다", "변하지 않아"), negative("변하다", VERB_GODAN))
         assertEquals("안 원한다", negative("원하다", ADJECTIVE_I)[1])
+        assertEquals("안 정하다", negative("정하다", VERB_ICHIDAN).first())
+        assertEquals("답 안 하다", negative("답하다", VERB_ICHIDAN).first())
+        assertEquals("잘 못하다", negative("잘하다", ADJECTIVE_NA).first())
+        assertEquals("화 안 나다", negative("화나다", VERB_GODAN).first())
+        assertEquals("안 끝나다", negative("끝나다", VERB_GODAN).first())
+        assertEquals("안 부러워하다", negative("부러워하다", VERB_GODAN).first())
+        assertEquals("시험 안 해 보다", negative("시험해 보다", VERB_GODAN).first())
+        assertEquals("안 구해 주다", negative("구해 주다", VERB_ICHIDAN).first())
+        assertEquals("정말 좋아하지 않다", negative("정말 좋아하다", ADJECTIVE_NA).first())
+        assertEquals("오래되지 않다", negative("오래되다", ADJECTIVE_I).first())
         assertEquals(listOf("안 갖고 싶다", "안 갖고 싶어", "갖고 싶지 않다", "갖고 싶지 않아"), negative("갖고 싶다", ADJECTIVE_I))
     }
 
-    /** 1~300번 가운데 정식판에서 새로 들어온 동사와 형용사. 기대값은 코드와 따로 만들어 받은 것이라 코드에 맞춰 고치지 않는다. */
+    /** 정식판에서 새로 들어온 동사와 형용사. 단어를 붙일 때마다 받은 기대값을 뒤에 더한다. 기대값은 코드와 따로 만들어 받은 것이라 코드에 맞춰 고치지 않는다. */
     @Test
     fun `새로 들어온 단어의 활용형이 따로 만든 기대값과 같다`() {
         val expected = kotlinx.serialization.json.Json.decodeFromString<List<WordForms>>(java.io.File("src/test/resources/forms-expected.json").readText())
         val words = WordJson.readWords(java.io.File("data/words.json").readText()).words.associateBy { it.id }
-        assertEquals(28, expected.size)
+        assertTrue(expected.isNotEmpty() && expected.map { it.id }.toSet().size == expected.size)
         for (forms in expected) assertEquals(forms, FormBuilder.build(words.getValue(forms.id)))
     }
 

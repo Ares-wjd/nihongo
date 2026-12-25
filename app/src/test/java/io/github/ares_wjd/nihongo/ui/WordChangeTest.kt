@@ -214,7 +214,7 @@ class WordChangeTest : AppScreens() {
         check()
         save(added, today + 5, lapses = 2)
         val state = app.graph.store.state(added)!!
-        app.context.filesDir.resolve("words").listFiles()!!.single { it.name.startsWith("words-") }.writeBytes(ByteArray(10)) // 받은 파일이 깨졌다.
+        app.context.filesDir.resolve("words").listFiles()!!.filter { it.name.startsWith("words-") }.maxBy { it.name }.writeBytes(ByteArray(10)) // 받은 파일이 깨졌다.
         app = TestApp(before = app, wordAddress = server.address)
         model = AppModel(app.graph)
         rule.waitForIdle()

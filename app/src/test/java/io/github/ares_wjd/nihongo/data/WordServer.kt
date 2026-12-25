@@ -71,6 +71,9 @@ class WordServer : AutoCloseable {
     companion object {
         /** 지금 저장소의 단어 자료. */
         val FILE: WordFile by lazy { WordJson.readWords(File("../words/data/words.json").readText()) }
+
+        /** 단어가 쓰는 그림의 수. 여러 단어가 한 그림을 쓰기도 한다. */
+        val PICTURES: Int by lazy { FILE.words.mapNotNull { it.image }.distinct().size }
         val ART: Map<String, ByteArray> by lazy { ArtFile.read(File("../pictures/build/art/pictures.bin").readBytes()) }
         val GROUPS: List<ConfusableGroup> by lazy { WordJson.readGroups(File("../words/data/groups.json").readText()) }
     }

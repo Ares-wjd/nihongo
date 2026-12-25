@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo.study
 import io.github.ares_wjd.nihongo.words.ConfusableGroup
 import io.github.ares_wjd.nihongo.words.Example
 import io.github.ares_wjd.nihongo.words.MeaningJudge
+import io.github.ares_wjd.nihongo.words.MeaningText
 import io.github.ares_wjd.nihongo.words.PartOfSpeech
 import io.github.ares_wjd.nihongo.words.PartOfSpeech.NOUN
 import io.github.ares_wjd.nihongo.words.PartOfSpeech.VERB_GODAN
@@ -156,10 +157,30 @@ class QuizMakerTest {
     @Test
     fun `같은 뜻의 다른 단어도 틀린 답이 아니고 말만 같은 단어는 아니다`() {
         val mother = maker.make(Question(6, QuestionType.KANA_WRITE, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
-        assertEquals("お母さん(おかあさん)도 같은 뜻이에요. 이번에는 다른 단어로 써 보세요", mother.alternativeOf("おかあさん")!!.notice)
+        assertEquals("お母さん(おかあさん)도 '어머니'예요. 이번에는 다른 단어로 써 보세요", mother.alternativeOf("おかあさん")!!.notice)
         // はい의 "네"와 四의 "네"는 다른 말이다.
         assertEquals(null, writing("はい").alternativeOf("よん"))
         assertEquals(null, writing("四").alternativeOf("はい"))
+    }
+
+    @Test
+    fun `표기가 같고 읽기가 다른 단어는 보여 주는 뜻으로 가려진다`() {
+        val same = real.words.groupBy { it.word }.values.filter { it.size > 1 }
+        assertTrue(same.any { words -> words.map { it.kana }.toSet() == setOf("ぶん", "ふん") })
+        for (words in same) {
+            assertEquals(words.size, words.map { it.kana }.toSet().size)
+            assertEquals(words.size, words.map { MeaningText.normalize(it.meanings.first()) }.toSet().size)
+            for (word in words) for (type in listOf(QuestionType.KANA_BUILD, QuestionType.KANA_WRITE)) {
+                val quiz = realMaker.make(Question(word.id, type, Stage.REVIEW_4), { true }, Random(1)) as KanaQuiz
+                assertTrue(quiz.alternatives.none { other -> words.any { it.kana == other.kana } }) // 짝의 읽기는 그냥 틀린 답이다.
+            }
+        }
+    }
+
+    @Test
+    fun `한국어 글자만 같은 단어를 같은 뜻이라고 하지 않는다`() {
+        assertEquals("目(め)도 '눈'이에요. 이번에는 다른 단어로 써 보세요", writing("雪").alternativeOf("め")!!.notice)
+        assertEquals("車(くるま)도 '차'예요. 이번에는 다른 단어로 써 보세요", writing("お茶").alternativeOf("くるま")!!.notice)
     }
 
     @Test

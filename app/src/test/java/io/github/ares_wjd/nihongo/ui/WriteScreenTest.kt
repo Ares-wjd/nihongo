@@ -299,7 +299,7 @@ class WriteScreenTest : AppScreens() {
             if (word.word == "家") rule.saveScreen("write_picture")
 
             // 긴 안내가 나왔을 때
-            rule.runOnUiThread { preview = (preview as StudyState.QuizStep).copy(id = 1_000 + word.id, notice = "お母さん(おかあさん)도 같은 뜻이에요. 이번에는 다른 단어로 써 보세요") }
+            rule.runOnUiThread { preview = (preview as StudyState.QuizStep).copy(id = 1_000 + word.id, notice = "お母さん(おかあさん)도 '어머니'예요. 이번에는 다른 단어로 써 보세요") }
             rule.waitForIdle()
             for (text in listOf("확인", "모르겠어요")) rule.onNodeWithText(text).assertWholeOnScreen("${word.word} 안내 $text")
         }
