@@ -184,6 +184,13 @@ class AllScreensTest : AppScreens() {
         tap("구글 드라이브 연결")
         rule.onNodeWithText("연결 끊기").performScrollTo()
         shown("드라이브 기록 고르기", false)
+        tap("복습 규칙")
+        shown("복습 규칙", false)
+        tap("참고한 연구")
+        rule.onNodeWithText("이 앱이 정한 값이에요", substring = true).performScrollTo()
+        shown("복습 규칙(아래쪽, 연구를 펼쳤을 때)", false)
+        model!!.back()
+        rule.waitForIdle()
         tap("단어와 예문 출처")
         shown("출처", false)
 
@@ -233,7 +240,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(29, shots.size)
+        assertEquals(31, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 

@@ -21,6 +21,7 @@ import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.ink.KanaRecognizer
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
+import io.github.ares_wjd.nihongo.study.StudyConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,7 +58,7 @@ class FakeRecognizer(state: InkData = InkData.Missing) : KanaRecognizer {
 }
 
 /** 실제 단어 파일과 메모리 DB로 만든 앱. 시계는 직접 돌린다. */
-class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null, /** 파일 DB. 드라이브에 저장할 때 필요하다. */ file: Boolean = false) {
+class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null, /** 파일 DB. 드라이브에 저장할 때 필요하다. */ file: Boolean = false, config: StudyConfig = StudyConfig()) {
     val context: Context = ApplicationProvider.getApplicationContext()
     val speaker = FakeSpeaker(voice)
     val login = FakeLogin(Login.Failed)
@@ -68,7 +69,7 @@ class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 
     private val db: StudyDatabase = before?.db ?: if (file) Room.databaseBuilder(context, StudyDatabase::class.java, "test.db").allowMainThreadQueries().build() else Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
     val graph = AppGraph(
         context, worker = if (file) OTHER_THREAD else Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
-        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate,
+        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate, config = config,
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     fun close() {

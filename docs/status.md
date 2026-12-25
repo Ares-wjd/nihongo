@@ -60,6 +60,8 @@
   - 문구와 동작, DB는 그대로. `ui/common/Common.kt`에 직접 그린 부품이 모두 있음
   - APK 21.6MB → 26.1MB(글꼴 3개. 압축 전 약 5.9MB, `app/src/main/res/font`). 단어를 더해 글자가 빠지면 `tools/build-font.py`를 다시 실행
 
+- **복습 규칙 화면**(배포 전, `main`에만): 설정 → 복습 규칙. `study/ReviewRules`, `ui/app/RulesScreen`. 규칙을 바꾸면 숫자는 저절로 바뀌고, 문장은 `RulesScreen`에서 고침
+
 ## 다음 할 일
 - 사용자: v0.2.0 실기기 확인, Google Cloud 등록(`docs/drive.md`)
 - 가나 쓰기와 드라이브 저장이 든 다음 배포(사용자가 따로 말할 때만). 버전 규칙대로면 0.3.0

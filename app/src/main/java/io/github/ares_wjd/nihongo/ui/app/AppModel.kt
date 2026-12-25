@@ -9,7 +9,6 @@ import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.study.DaySummary
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Records
-import io.github.ares_wjd.nihongo.study.StudyConfig
 import io.github.ares_wjd.nihongo.study.StudySession
 import io.github.ares_wjd.nihongo.study.Today
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
@@ -39,6 +38,7 @@ sealed interface Screen {
     data object PracticeSetup : Screen
     data object RecordBook : Screen
     data class Detail(val wordId: Int) : Screen
+    data object Rules : Screen
     data object Credits : Screen
 }
 
@@ -229,6 +229,8 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         work { mutableRecords.value = graph.engine().records(graph.today()) }
     }
 
+    fun openRules() = push(Screen.Rules)
+
     fun openCredits() = push(Screen.Credits)
 
     fun search(query: String, tab: WordTab, topic: String?) {
@@ -273,7 +275,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         viewModelScope.launch(graph.worker + NonCancellable) { graph.store.saveMemo(id, text) }
     }
 
-    private fun isWrongNote(lapses: Int?) = (lapses ?: 0) >= CONFIG.wrongNoteLapses
+    private fun isWrongNote(lapses: Int?) = (lapses ?: 0) >= graph.config.wrongNoteLapses
 
     // ---- 드라이브
 
@@ -303,8 +305,6 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     }
 
     companion object {
-        private val CONFIG = StudyConfig()
-
         fun nextReview(dueDay: Long?, today: Long): String = when {
             dueDay == null -> "안 배움"
             dueDay <= today -> "오늘"
