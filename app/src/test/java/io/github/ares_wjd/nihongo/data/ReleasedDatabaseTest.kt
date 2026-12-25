@@ -6,6 +6,7 @@ import io.github.ares_wjd.nihongo.backup.ReleasedDatabase
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.ListeningMode
 import io.github.ares_wjd.nihongo.study.Stage
+import io.github.ares_wjd.nihongo.study.finish
 import io.github.ares_wjd.nihongo.words.Edition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +23,7 @@ class ReleasedDatabaseTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun `0_2_0에서 쌓은 기록이 업데이트 뒤에도 그대로다`() {
+    fun `0_2_0부터 0_4_2까지 쌓은 기록이 업데이트 뒤에도 그대로다`() {
         ReleasedDatabase.create(context.getDatabasePath("study.db"), "0.2.0")
         val store = RoomStudyStore(StudyDatabase.open(context))
         kotlin.concurrent.thread {
@@ -35,11 +36,17 @@ class ReleasedDatabaseTest {
                 val state = store.allStates().single()
                 check("단어 상태", state.wordId == 7 && state.stage == Stage.REVIEW_4 && state.dueDay == 20_010L && state.lapses == 4 && state.stability == 8.5)
                 check("답 기록", store.answers(20_000L..20_000L, AnswerSource.STUDY).single().let { it.wordId == 7 && it.correct && it.firstOfDay })
-                check("공부한 날", store.day(20_000)!!.scheduledReviews == 12)
+                check("공부한 날", store.day(20_000)!!.run { scheduledReviews == 12 && reviewLimit == 60 && finished == null })
+                // 0.4.2까지는 끝냈는지 적지 않았다. 지난날은 끝낸 것으로 본다.
+                val engine = io.github.ares_wjd.nihongo.study.StudyEngine(store, io.github.ares_wjd.nihongo.study.FakeCatalog(300), 10)
+                check("이번 주", engine.marks(19_999L..20_001L, today = 20_001) == mapOf(20_000L to io.github.ares_wjd.nihongo.study.DayMark.FINISHED))
                 check("듣기", store.listeningMode(20_000) == ListeningMode.LATER && store.postponed().single().wordId == 8)
                 check("쓴 답", store.unlistedAnswers().single().text == "쓴 말")
                 check("메모", store.memo(7) == "메모")
                 check("정정", store.relearnWords().single().run { wordId == 9 && meaning && !reading })
+                // 바꾼 구조에도 이어서 쓸 수 있다.
+                engine.startSession(20_020, kotlin.random.Random(1)).finish()
+                check("이어서 공부", store.day(20_020)!!.finished == true && store.answers(20_000L..20_000L, AnswerSource.STUDY).size == 1)
             }
         }.join()
         assertEquals(emptyList<String>(), problems)

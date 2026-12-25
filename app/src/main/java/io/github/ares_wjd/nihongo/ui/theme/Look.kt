@@ -39,7 +39,7 @@ data class AppColors(
     val grid: Color = Color.Transparent,
     val progress: Color = accent,
     val progressTrack: Color = panel,
-    /** 보기 네 개의 테두리와 턱, 이번 주 체크 칸. 비어 있으면 다른 판과 같다. */
+    /** 보기 네 개의 테두리와 턱, 이번 주의 체크한 칸. 비어 있으면 다른 판과 같다. */
     val options: List<Color> = emptyList(),
     /** [options] 위의 체크 */
     val onOption: Color = onAccent,

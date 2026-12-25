@@ -84,7 +84,7 @@ class ThemeScreensTest : AppScreens() {
         app.now += java.time.Duration.ofDays(4) // 금요일
         (31..75).forEach { save(it, today + 2 + it % 6, if (it % 2 == 0) Stage.REVIEW_2 else Stage.REVIEW_3) }
         repeat(29) { save(101 + it, today) }
-        listOf(1L, 2L, 4L).forEach { app.graph.store.saveDay(DayRecord(today - it, 10, 60)) }
+        for ((ago, finished) in listOf(1L to true, 2L to false, 4L to true)) app.graph.store.saveDay(DayRecord(today - ago, 10, 60, finished))
         open()
         shoot("01-today", "오늘")
         val book = app.graph.book
@@ -103,11 +103,11 @@ class ThemeScreensTest : AppScreens() {
         model!!.select(Tab.WORDS); shoot("11-words", "단어장")
         model!!.openWord(41); shoot("12-word")
         model!!.select(Tab.SETTINGS); shoot("13-settings", "설정")
-        model!!.home(); model!!.openRecords(); shoot("14-records")
+        model!!.home(); model!!.openRecords(); shoot("14-records", "기록")
         model!!.home(); model!!.openPractice(); shoot("15-practice")
         model!!.startMatch(TOPICS.toSet()); shoot("16-match")
         model!!.home(); model!!.openRules(); shoot("17-rules")
-        assertEquals(7 * AppTheme.entries.size, shots.size)
+        assertEquals(8 * AppTheme.entries.size, shots.size)
         sheet(shots, columns = 4).save(File("build/screens/themes.png"))
     }
 }

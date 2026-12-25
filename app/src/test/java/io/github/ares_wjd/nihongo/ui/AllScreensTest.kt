@@ -87,7 +87,7 @@ class AllScreensTest : AppScreens() {
         listOf(1 to "식사하다", 102 to "아무 말").forEach { (id, text) -> app.graph.store.addUnlisted(UnlistedAnswer(wordId = id, text = text, answeredAtMillis = app.now.toEpochMilli())) }
         app.graph.store.saveRelearn(RelearnWord(1, 1, meaning = true, reading = false, fromDay = today))
         save(41, today + 9, lapses = 5)
-        listOf(1L, 2L).forEach { app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - it, 10, 60)) }
+        listOf(1L, 2L).forEach { app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - it, 10, 60, finished = true)) }
         model!!.refresh()
         rule.waitForIdle()
         shown("오늘", false)

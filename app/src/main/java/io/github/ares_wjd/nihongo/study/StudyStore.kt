@@ -35,6 +35,8 @@ interface StudyStore {
     fun hasAnswer(wordId: Int, day: Long, source: AnswerSource): Boolean
 
     fun day(day: Long): DayRecord?
+
+    /** 같은 날이 있으면 바꾼다. */
     fun saveDay(record: DayRecord)
 
     /** [day]보다 앞서 공부한 날. 가까운 날부터 [count]개까지. */

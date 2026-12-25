@@ -393,6 +393,7 @@ class BackupTest {
         assertNull("${phone.state}", phone.state.problem)
         assertEquals(7, phone.store.allStates().single().wordId)
         assertEquals("메모", phone.store.memo(7))
+        assertEquals(DayRecord(20_000, 12, 60, finished = null), phone.store.day(20_000)) // 끝냈는지 적기 전의 날
         assertEquals(10, phone.settings.goalMinutes(DAY0)) // 없는 설정은 그대로
     }
 
@@ -454,7 +455,7 @@ class BackupTest {
         old.store.transaction {
             for (i in 1..5_500) old.store.addAnswer(AnswerLog(0, i.toLong(), DAY0 + i / 50, i % 200 + 1, QuestionType.KANA_WRITE, Stage.REVIEW_4, Rating.HARD, 9, 1, AnswerSource.STUDY, i % 3 == 0))
             for (id in 1..200) old.store.saveState(wordState(id, DAY0 + id))
-            for (d in 0L..110) old.store.saveDay(DayRecord(DAY0 + d, 3, 60))
+            for (d in 0L..110) old.store.saveDay(DayRecord(DAY0 + d, 3, 60, finished = listOf(true, false, null)[(d % 3).toInt()]))
         }
         old.backup.connect()
         val new = phone("new")

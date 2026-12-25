@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
+import io.github.ares_wjd.nihongo.study.DayMark
 import io.github.ares_wjd.nihongo.study.Extra
 import io.github.ares_wjd.nihongo.study.Today
 import io.github.ares_wjd.nihongo.ui.common.Chip
@@ -130,17 +133,17 @@ fun lockReason(extra: Extra): String = when (extra) {
     Extra.NoNewWords -> "새 단어를 모두 시작했어요."
 }
 
-/** 요일마다 막대 하나. 공부한 날은 진하고, 오늘 요일은 강조색이다. */
+/** 요일마다 오늘 몫을 끝냈는지. 색만이 아니라 모양(체크와 세모, 꽉 찬 막대와 반 막대)으로 가린다. */
 @Composable
 private fun Week(week: List<WeekDay>, modifier: Modifier) = Column(modifier) {
-    val count = week.count { it.studied }
+    val count = week.count { it.mark == DayMark.FINISHED }
     // 일주일에 이틀은 쉬어도 채운 것으로 본다.
-    Text(if (count >= 5) "이번 주를 채웠어요 (${count}일)" else "이번 주 공부한 날 ${count}일", color = colors.text, fontSize = 17.sp)
+    Text(if (count >= 5) "이번 주를 채웠어요 (${count}일)" else "이번 주 끝낸 날 ${count}일", color = colors.text, fontSize = 17.sp)
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         week.forEachIndexed { i, day -> Column(
-            Modifier.semantics(mergeDescendants = true) { contentDescription = "${day.name}요일 ${if (day.studied) "공부함" else "공부 안 함"}" }, horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.semantics(mergeDescendants = true) { contentDescription = "${day.name}요일 ${day.mark.label}" }, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (look.decorated) DayCheck(day.studied, i) else Spacer(Modifier.size(36.dp, 6.dp).background(if (day.studied) colors.text else colors.panel, RoundedCornerShape(3.dp)))
+            if (look.decorated) DayCheck(day.mark, i) else DayBar(day.mark)
             val marked = day.isToday && look.markChosen
             Text(
                 day.name, Modifier.padding(top = 6.dp).then(if (marked) Modifier.background(colors.accent, CircleShape).padding(horizontal = 7.dp) else Modifier),
@@ -150,12 +153,29 @@ private fun Week(week: List<WeekDay>, modifier: Modifier) = Column(modifier) {
     }
 }
 
-/** 공부한 날에 체크하는 칸. 보기마다 색이 있는 테마에서는 그 색을 차례로 쓴다. */
+private val DayMark.label
+    get() = when (this) {
+        DayMark.FINISHED -> "끝냄"
+        DayMark.STARTED -> "하다 멈춤"
+        DayMark.NONE -> "공부 안 함"
+    }
+
+/** 끝낸 날은 꽉 찬 막대, 못 끝낸 날은 왼쪽 반만 찬 막대. */
 @Composable
-private fun DayCheck(studied: Boolean, index: Int) {
+private fun DayBar(mark: DayMark) = Box(Modifier.size(36.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(colors.panel)) {
+    if (mark != DayMark.NONE) Spacer(Modifier.fillMaxHeight().fillMaxWidth(if (mark == DayMark.FINISHED) 1f else 0.5f).background(colors.text))
+}
+
+/** 끝낸 날은 체크한 칸, 못 끝낸 날은 빈 칸에 세모. 보기마다 색이 있는 테마에서는 체크한 칸에 그 색을 차례로 쓴다. */
+@Composable
+private fun DayCheck(mark: DayMark, index: Int) {
     val own = colors.options.takeIf { it.isNotEmpty() }?.let { it[index % it.size] }
-    Box(Modifier.size(34.dp).flatPanel(RoundedCornerShape(look.checkRadius), if (studied) own ?: colors.accent else colors.panel), Alignment.Center) {
-        if (studied) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.dp), tint = if (own != null) colors.onOption else colors.onAccent)
+    Box(Modifier.size(34.dp).flatPanel(RoundedCornerShape(look.checkRadius), if (mark == DayMark.FINISHED) own ?: colors.accent else colors.panel), Alignment.Center) {
+        when (mark) {
+            DayMark.FINISHED -> Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.dp), tint = if (own != null) colors.onOption else colors.onAccent)
+            DayMark.STARTED -> Icon(painterResource(R.drawable.ic_triangle), null, Modifier.size(22.dp), tint = colors.accent)
+            DayMark.NONE -> Unit
+        }
     }
 }
 

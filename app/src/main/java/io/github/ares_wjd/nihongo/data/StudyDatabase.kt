@@ -10,6 +10,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.ares_wjd.nihongo.backup.DamagedBackup
 import io.github.ares_wjd.nihongo.study.AnswerLog
 import io.github.ares_wjd.nihongo.study.AnswerSource
@@ -39,12 +41,17 @@ abstract class StudyDatabase : RoomDatabase() {
 
     companion object {
         /** 구조를 바꾸면 올리고 마이그레이션을 [build]에 넣는다. 드라이브에 저장된 옛 기록도 같은 마이그레이션으로 읽는다. */
-        const val VERSION = 1
+        const val VERSION = 2
+
+        /** 2: 오늘 몫을 끝낸 날인지 적는다. 이미 있던 날은 알 수 없으므로 비워 둔다. */
+        private val FROM_1 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE study_day ADD COLUMN finished INTEGER")
+        }
 
         fun open(context: Context): StudyDatabase =
             build(context, "study.db")
 
-        private fun build(context: Context, name: String) = Room.databaseBuilder(context, StudyDatabase::class.java, name).build()
+        private fun build(context: Context, name: String) = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(FROM_1).build()
 
         /** DB 폴더에 풀어 둔 기록을 연다. 온전하지 않으면 [DamagedBackup]. */
         fun openCopy(context: Context, file: File): StudyDatabase {
@@ -114,7 +121,7 @@ interface StudyDao {
     @Query("SELECT * FROM study_day WHERE day = :day")
     fun day(day: Long): DayRecord?
 
-    @Insert
+    @Upsert
     fun saveDay(record: DayRecord)
 
     @Query("SELECT * FROM study_day WHERE day < :day ORDER BY day DESC LIMIT :count")
