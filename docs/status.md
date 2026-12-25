@@ -107,6 +107,12 @@
   - `main` CI 통과 뒤 Release 실행 #5. 배포한 APK를 0.4.2와 비교: 서명 키 같음, versionCode 4 → 5, DB 버전 1 → 2. 32.8MB
   - 실기기에 설치해 보지는 못함
 
+- **그림을 단어 자료에 넣기**(배포 전, `main`에만): `WordArt`(그림의 모양), `WordPack`(형식 2), `ui/common/WordPicture` → `docs/words.md` 묶음에 든 그림, `docs/pictures.md`
+  - 전의 30장과 화면 사진 720장(네 테마, 밝음과 어두움, 카드와 답과 가나 쓰기)이 모두 똑같음
+  - `words/dist`는 옛 형식 그대로. **이 앱을 배포한 뒤** `./gradlew :words:publishWords`로 새 형식을 올릴 것
+  - 23,000장일 때의 문제와 방법은 `docs/words.md`에 적어 둠
+  - 실기기에서 볼 것: 그림이 뜨는 속도, 새 그림이 든 단어 받기
+
 ## 다음 할 일
 - 사용자: v0.5.2 실기기 확인(기록과 설정, 홈 화면 아이콘, 아이콘 바꾸기, 이번 주와 연속 일수, 기록 화면이 열리는 시간, 매일 알림), Google Cloud 등록(`docs/drive.md`)
 

@@ -5,7 +5,8 @@ object WordCheck {
     private val KANA = "[ぁ-ゖァ-ヺー]+".toRegex()
     private val IMPORTANCE = 0..6
 
-    fun check(file: WordFile, groups: List<ConfusableGroup>, previous: WordFile? = null): List<String> = buildList {
+    /** [art]와 [previousArt]는 지금과 이전 배포의 그림(이름 → 내용). 이전 것을 모르면 null. */
+    fun check(file: WordFile, groups: List<ConfusableGroup>, previous: WordFile? = null, art: Map<String, ByteArray> = emptyMap(), previousArt: Map<String, ByteArray>? = null): List<String> = buildList {
         val words = file.words
         val shown = words.filter { !it.hidden }
 
@@ -17,7 +18,7 @@ object WordCheck {
         }
 
         if (file.dataVersion < 0 || runCatching { java.time.LocalDate.parse(file.date) }.isFailure) add("단어 자료 번호나 날짜가 이상함(${file.dataVersion}, ${file.date})")
-        if (previous != null) addAll(numberNotRaised(previous, file))
+        if (previous != null) addAll(numberNotRaised(previous, file, previousArt?.let { samePictures(previous.pictures(it), file.pictures(art)) } ?: true))
 
         words.forEach { word -> problemsOf(word).forEach { add("${word.label}: $it") } }
         duplicates(shown) { it.word to it.kana }.forEach { add("단어 중복: ${it.joinToString { w -> w.label }}") }
@@ -41,20 +42,25 @@ object WordCheck {
         else listOf("다른 형태 자료가 단어 파일과 맞지 않음. ./gradlew :words:buildForms 를 실행할 것")
 
     /** 단어가 달라졌으면 번호도 커야 설치한 앱이 받는다. 정식판은 새로 센다. */
-    private fun numberNotRaised(previous: WordFile, file: WordFile): List<String> =
-        if (previous.edition != file.edition || file.dataVersion > previous.dataVersion || file.copy(date = previous.date, dataVersion = previous.dataVersion) == previous) emptyList()
-        else listOf("단어 자료가 바뀌었는데 번호(dataVersion ${file.dataVersion})가 이전(${previous.dataVersion})보다 크지 않음")
+    private fun numberNotRaised(previous: WordFile, file: WordFile, samePictures: Boolean): List<String> =
+        if (previous.edition != file.edition || file.dataVersion > previous.dataVersion || (samePictures && file.copy(date = previous.date, dataVersion = previous.dataVersion) == previous)) emptyList()
+        else listOf("단어 자료${if (samePictures) "가" else "의 그림이"} 바뀌었는데 번호(dataVersion ${file.dataVersion})가 이전(${previous.dataVersion})보다 크지 않음")
+
+    /** 단어마다 그림의 내용. */
+    private fun WordFile.pictures(art: Map<String, ByteArray>): Map<Int, ByteArray> = words.mapNotNull { word -> art[word.image]?.let { word.id to it } }.toMap()
+
+    private fun samePictures(before: Map<Int, ByteArray>, now: Map<Int, ByteArray>) = before.keys == now.keys && before.all { (id, picture) -> picture.contentEquals(now[id]) }
 
     /**
      * 이미 내보낸 단어([published], main의 words/dist)와 비교한다. 릴리스 없이 단어만 내보낸 것은 태그에 남지 않으므로 따로 본다.
-     * 받은 사람의 기록이 그 번호와 정정에 연결돼 있으므로 시험판이어도 번호와 표기를 바꿀 수 없다.
+     * 받은 사람의 기록이 그 번호와 정정에 연결돼 있으므로 시험판이어도 번호와 표기를 바꿀 수 없다. [publishedArt]는 그림이 없던 형식이면 null.
      */
-    fun checkAgainstPublished(published: WordFile, file: WordFile): List<String> =
+    fun checkAgainstPublished(published: WordFile, file: WordFile, art: Map<String, ByteArray> = emptyMap(), publishedArt: Map<Int, ByteArray>? = null): List<String> =
         if (published.edition != file.edition) emptyList()
-        else (numberNotRaised(published, file) + changesFrom(published, file) + missingCorrections(published, file)).distinct().map { "내보낸 단어(${published.dataVersion}번)와 비교: $it" }
+        else (numberNotRaised(published, file, publishedArt?.let { samePictures(it, file.pictures(art)) } ?: true) + changesFrom(published, file) + missingCorrections(published, file)).distinct().map { "내보낸 단어(${published.dataVersion}번)와 비교: $it" }
 
     /** 저장소에 올려 둔 받을 단어(words/dist의 안내표와 파일)가 온전한지. 번호가 [file]과 같으면 내용도 같아야 한다. */
-    fun checkPublished(file: WordFile, groups: List<ConfusableGroup>, manifest: String, read: (String) -> ByteArray?): List<String> = buildList {
+    fun checkPublished(file: WordFile, groups: List<ConfusableGroup>, manifest: String, art: Map<String, ByteArray> = emptyMap(), read: (String) -> ByteArray?): List<String> = buildList {
         val listed = runCatching { WordManifest.read(manifest) }.getOrElse { add("안내표를 읽을 수 없음(${it.message})"); return@buildList }
         val bytes = read(listed.file)
         if (bytes == null) { add("안내표의 단어 파일이 없음(${listed.file})"); return@buildList }
@@ -67,7 +73,7 @@ object WordCheck {
         if (real != listed) add("안내표가 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
         if (listed.dataVersion > file.dataVersion) add("올려 둔 단어 번호(${listed.dataVersion})가 단어 파일(${file.dataVersion})보다 큼")
         if (listed.dataVersion == file.dataVersion) {
-            val same = WordPack.build(file, groups).let { now -> WordBundle.unpack(bytes).all { (name, content) -> content.contentEquals(now[name]) } }
+            val same = WordPack.build(file, groups, art).let { now -> WordBundle.unpack(bytes).all { (name, content) -> content.contentEquals(now[name]) } }
             if (!same) add("올려 둔 단어가 같은 번호의 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
         }
     }

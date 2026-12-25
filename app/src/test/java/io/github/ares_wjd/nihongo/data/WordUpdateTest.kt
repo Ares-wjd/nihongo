@@ -13,7 +13,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +35,7 @@ class WordUpdateTest {
     @After
     fun stop() = server.close()
 
-    private fun store() = WordStore({ WordPack.of(own.words, WordServer.GROUPS, own.edition, own.dataVersion, own.date) }, folder)
+    private fun store() = WordStore({ WordPack.of(own.words, WordServer.GROUPS, own.edition, own.dataVersion, own.date, WordServer.ART) }, folder)
     private fun file(version: Int, edition: Edition = Edition.TRIAL, change: (List<Word>) -> List<Word> = { it }) = WordServer.FILE.copy(dataVersion = version, edition = edition, words = change(WordServer.FILE.words))
     private val added: (List<Word>) -> List<Word> = { words -> words + words[0].copy(id = words.size + 1, order = words.size + 1, word = "新しい語", kana = "あたらしいご") }
 
@@ -149,8 +152,8 @@ class WordUpdateTest {
     }
 
     /** 확인을 거치지 않고 받은 파일을 놓는다. */
-    private fun place(file: WordFile, name: String? = null): File {
-        val bytes = WordBundle.write(file, WordServer.GROUPS)
+    private fun place(file: WordFile, name: String? = null, art: Map<String, ByteArray> = WordServer.ART): File {
+        val bytes = WordBundle.write(file, WordServer.GROUPS, art)
         folder.mkdirs()
         return File(folder, name ?: "${file.dataVersion}-${WordBundle.sha256(bytes)}.zip").apply { writeBytes(bytes) }
     }
@@ -166,6 +169,43 @@ class WordUpdateTest {
         own = file(base + 5)
         assertEquals(base + 5, opened().dataVersion)
         assertEquals(0, folder.list()!!.size)
+    }
+
+    private fun pictured(id: Int, image: String): (List<Word>) -> List<Word> = { words -> words.map { if (it.id == id) it.copy(image = image) else it } }
+
+    @Test
+    fun `새 그림을 받고, 한 그림을 두 단어가 쓸 수 있다`() {
+        val plain = WordServer.FILE.words.first { it.image == null }.id
+        assertNull(opened().picture(plain))
+        server.publish(file(base + 1, change = pictured(plain, "pic_neko")))
+        assertEquals(WordUpdateState.Waiting, check())
+        val pack = opened() // 인터넷 없이 받아 둔 파일에서 읽는다.
+        val cat = pack.words.first { it.word == "猫" }
+        assertArrayEquals(WordServer.ART["pic_neko"], pack.pictureBytes(plain))
+        assertArrayEquals(pack.pictureBytes(plain), pack.pictureBytes(cat.id))
+        assertEquals(30, pack.pictureCount)
+        for (word in pack.words) assertEquals(word.word, word.image != null, pack.picture(word.id) != null)
+        assertEquals(cat, opened()[cat.id]) // 다시 열어도 같다.
+    }
+
+    @Test
+    fun `그림이 망가진 묶음은 받지 않고 쓰던 단어 그대로다`() {
+        val good = WordServer.ART.getValue("pic_neko")
+        for ((name, bytes) in mapOf("짧음" to good.copyOf(good.size - 3), "빈 그림" to ByteArray(0), "다른 내용" to ByteArray(200) { 77 }, "덧붙음" to good + 1)) {
+            server.publish(file(base + 1), art = WordServer.ART + ("pic_neko" to bytes))
+            assertEquals(name, WordUpdateState.Failed, check())
+            assertUnchanged(name)
+            assertNotNull(opened().run { picture(words.first { it.word == "猫" }.id) })
+        }
+    }
+
+    @Test
+    fun `0_5_2에서 받아 둔 옛 형식의 파일은 지우고 앱에 든 단어를 쓴다`() {
+        val old = javaClass.getResource("/released/words-0.5.2.zip")!!.readBytes()
+        folder.mkdirs()
+        File(folder, "2-${WordBundle.sha256(old)}.zip").writeBytes(old)
+        assertEquals(30, opened().pictureCount)
+        assertUnchanged()
     }
 
     @Test

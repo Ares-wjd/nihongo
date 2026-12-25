@@ -4,6 +4,7 @@ import io.github.ares_wjd.nihongo.words.Example
 import io.github.ares_wjd.nihongo.words.ExampleSource
 import io.github.ares_wjd.nihongo.words.PartOfSpeech
 import io.github.ares_wjd.nihongo.words.Word
+import io.github.ares_wjd.nihongo.words.WordArt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -80,20 +81,26 @@ class PictureTest {
     }
 
     @Test
-    fun `앱에 넣을 파일은 색 이름을 쓰고 선 끝이 둥글다`() {
-        val xml = picture("""<path d="M10 10L20 20" stroke="#2B3338" stroke-width="2.4"/>""").toVectorDrawable()
-        assertTrue("@color/pic_ink" in xml && "#" !in xml)
-        assertTrue("strokeLineCap=\"round\"" in xml && "strokeLineJoin=\"round\"" in xml && "strokeWidth=\"2.4\"" in xml)
-        assertTrue("pathData=\"M10 10L20 20\"" in xml)
+    fun `묶음에 넣을 모양은 원본의 점과 색 그대로다`() {
+        val art = WordArt.read(picture("""<path d="M10 10.04L20.06 20" stroke="#2B3338" stroke-width="2.4"/>""", """<path d="M1 2Q3 4 5 6C7 8 9 10 11 12Z" fill="#3F86D1"/>""").toArt().toBytes())
+        val (line, area) = art.shapes
+        assertEquals(listOf(null, 0x2B3338, 24), listOf(line.fill, line.stroke, line.strokeWidth))
+        assertEquals(listOf(100, 100, 201, 200), line.points.toList())
+        assertEquals(listOf(0x3F86D1, null), listOf(area.fill, area.stroke))
+        assertEquals(listOf(WordArt.Step.MOVE, WordArt.Step.QUAD, WordArt.Step.CUBIC, WordArt.Step.CLOSE), area.steps)
+        assertEquals((1..12).map { it * 10 }, area.points.toList())
     }
 
     @Test
-    fun `읽는 법의 로마자`() {
-        val expected = mapOf(
-            "たべる" to "taberu", "コーヒー" to "koohii", "びょういん" to "byouin", "がっこう" to "gakkou", "でんしゃ" to "densha",
-            "おちゃ" to "ocha", "ビール" to "biiru", "ほん" to "hon", "じゅう" to "juu", "ちょっと" to "chotto", "マッチ" to "matchi", "パーティー" to "paatii",
-        )
-        expected.forEach { (kana, romaji) -> assertEquals(romaji, Romaji.of(kana)) }
+    fun `원본 그림은 모두 바뀌고, 이전 배포의 그림은 못 읽으면 뺀다`() {
+        val sources = File("../art/pictures")
+        assertEquals(PictureFiles.svgsIn(sources).map { it.nameWithoutExtension }.toSet(), PictureFiles.convert(sources).onEach { WordArt.read(it.value) }.keys)
+        val folder = kotlin.io.path.createTempDirectory().toFile()
+        fun svg(name: String, color: String) = folder.resolve("$name.svg").writeText("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">${square(19, 58, color)}</svg>""")
+        svg("pic_a", "#3F86D1"); svg("pic_b", "#123456") // 지금은 쓰지 않는 색
+        assertEquals(setOf("pic_a"), PictureFiles.convert(folder, skipBroken = true).keys)
+        assertThrows(IllegalArgumentException::class.java) { PictureFiles.convert(folder) }
+        folder.deleteRecursively()
     }
 
     @Test
@@ -101,13 +108,13 @@ class PictureTest {
         fun word(id: Int, kana: String, image: String?) = Word(
             id, id, "語$id", kana, listOf("뜻$id"), pos = PartOfSpeech.NOUN, topic = "생활", importance = 3, example = Example("語", "뜻", 0, 1, ExampleSource.Own), image = image,
         )
-        val words = listOf(word(1, "はし", "pic_hashi"), word(2, "はし", "pic_hashi_2"), word(3, "いぬ", null))
-        val names = listOf("pic_hashi", "pic_hashi_2")
-        assertEquals(emptyList<String>(), PictureFiles.pairProblems(words, names, names))
-        assertProblem("원본 그림이 없음", PictureFiles.pairProblems(words, names.take(1), names))
-        assertProblem("앱에 넣을 그림이 없음", PictureFiles.pairProblems(words, names, names.take(1)))
-        assertProblem("단어 파일에 없음", PictureFiles.pairProblems(words, names + "pic_inu", names))
-        assertProblem("이름은 pic_inu", PictureFiles.pairProblems(listOf(word(3, "いぬ", "pic_dog")), listOf("pic_dog"), listOf("pic_dog")))
-        assertProblem("같은 그림", PictureFiles.pairProblems(words + word(4, "はし", "pic_hashi"), names, names))
+        val words = listOf(word(1, "はし", "pic_hashi"), word(2, "はし", "pic_bridge_2"), word(3, "いぬ", null))
+        val names = listOf("pic_hashi", "pic_bridge_2") // 이름은 읽는 법과 달라도 된다.
+        assertEquals(emptyList<String>(), PictureFiles.pairProblems(words, names))
+        assertEquals(emptyList<String>(), PictureFiles.pairProblems(words + word(4, "ぼく", "pic_hashi"), names)) // 같은 그림을 써도 된다.
+        assertProblem("원본 그림이 없음", PictureFiles.pairProblems(words, names.take(1)))
+        assertProblem("단어 파일에 없음", PictureFiles.pairProblems(words, names + "pic_inu"))
+        assertProblem("이름이 겹침", PictureFiles.pairProblems(words, names + "pic_Hashi"))
+        for (name in listOf("inu", "pic_犬", "pic_Inu", "pic_i nu")) assertProblem("이름은 pic_와", PictureFiles.pairProblems(words + word(5, "いぬ", name), names + name))
     }
 }

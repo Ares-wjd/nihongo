@@ -1,65 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- art/pictures의 원본에서 만든 파일. 직접 고치지 말고 ./gradlew :pictures:buildPictures 실행. -->
+<!-- 젤리 테마의 장식. 단어 그림(art/pictures/pic_neko.svg)과 따로 둔다. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp"
     android:height="96dp"
     android:viewportWidth="96"
     android:viewportHeight="96">
     <path
-        android:fillColor="@color/pic_orange"
-        android:strokeColor="@color/pic_orange"
+        android:fillColor="#EE7F2D"
+        android:strokeColor="#EE7F2D"
         android:strokeWidth="4.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M19.6 45L18.7 18.5L38.8 29.5Z" />
     <path
-        android:fillColor="@color/pic_orange"
-        android:strokeColor="@color/pic_orange"
+        android:fillColor="#EE7F2D"
+        android:strokeColor="#EE7F2D"
         android:strokeWidth="4.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M76.4 45L77.3 18.5L57.2 29.5Z" />
     <path
-        android:fillColor="@color/pic_skin"
+        android:fillColor="#DE9E73"
         android:pathData="M23.3 34.9L22.8 24.4L31.5 29.5Z" />
     <path
-        android:fillColor="@color/pic_skin"
+        android:fillColor="#DE9E73"
         android:pathData="M72.7 34.9L73.2 24.4L64.5 29.5Z" />
     <path
-        android:fillColor="@color/pic_orange"
+        android:fillColor="#EE7F2D"
         android:pathData="M48 25.8C68.2 25.8 81 37.7 81 54.2C81 70.7 66.3 79.8 48 79.8C29.7 79.8 15 70.7 15 54.2C15 37.7 27.8 25.8 48 25.8Z" />
     <path
-        android:strokeColor="@color/pic_dark_orange"
+        android:strokeColor="#CB5F16"
         android:strokeWidth="4.1"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M48 27.6L48 37.7M39.8 29L41.6 36.8M56.2 29L54.4 36.8" />
     <path
-        android:fillColor="@color/pic_light_yellow"
+        android:fillColor="#FFD35C"
         android:pathData="M27.8 51.4C27.8 55 30.3 57.8 33.3 57.8C36.4 57.8 38.8 55 38.8 51.4C38.8 47.9 36.4 45 33.3 45C30.3 45 27.8 47.9 27.8 51.4Z" />
     <path
-        android:fillColor="@color/pic_light_yellow"
+        android:fillColor="#FFD35C"
         android:pathData="M57.2 51.4C57.2 55 59.6 57.8 62.7 57.8C65.7 57.8 68.2 55 68.2 51.4C68.2 47.9 65.7 45 62.7 45C59.6 45 57.2 47.9 57.2 51.4Z" />
     <path
-        android:fillColor="@color/pic_ink"
+        android:fillColor="#2B3338"
         android:pathData="M31.2 51.4C31.2 53.3 31.6 55.1 32.3 56C32.9 57 33.7 57 34.4 56C35 55.1 35.5 53.3 35.5 51.4C35.5 49.5 35 47.8 34.4 46.8C33.7 45.9 32.9 45.9 32.3 46.8C31.6 47.8 31.2 49.5 31.2 51.4Z" />
     <path
-        android:fillColor="@color/pic_ink"
+        android:fillColor="#2B3338"
         android:pathData="M60.5 51.4C60.5 53.3 61 55.1 61.6 56C62.3 57 63.1 57 63.7 56C64.4 55.1 64.8 53.3 64.8 51.4C64.8 49.5 64.4 47.8 63.7 46.8C63.1 45.9 62.3 45.9 61.6 46.8C61 47.8 60.5 49.5 60.5 51.4Z" />
     <path
-        android:fillColor="@color/pic_cream"
+        android:fillColor="#F8E7C4"
         android:pathData="M48 59.7C52.6 56 63.6 59.7 61.7 67.9C59.9 74.3 50.7 74.3 48 71.6C45.3 74.3 36.1 74.3 34.3 67.9C32.4 59.7 43.4 56 48 59.7Z" />
     <path
-        android:fillColor="@color/pic_dark_red"
+        android:fillColor="#B93A2A"
         android:pathData="M43.9 60.1L52.1 60.1Q50.7 65.2 48 65.2Q45.3 65.2 43.9 60.1Z" />
     <path
-        android:strokeColor="@color/pic_ink"
+        android:strokeColor="#2B3338"
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M48 65.2L48 67.9M42.5 68.4Q45.3 71.6 48 68.4Q50.7 71.6 53.5 68.4" />
     <path
-        android:strokeColor="@color/pic_ink"
+        android:strokeColor="#2B3338"
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

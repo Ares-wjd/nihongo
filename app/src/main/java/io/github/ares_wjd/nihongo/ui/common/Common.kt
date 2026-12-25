@@ -1,7 +1,6 @@
 package io.github.ares_wjd.nihongo.ui.common
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,9 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -284,19 +281,6 @@ private fun WordBoxes(text: String, size: Int) = BoxWithConstraints(Modifier.fil
         },
     ) {
         for (c in text) Box(Modifier.size(cell), Alignment.Center) { Text("$c", Modifier.offset(y = -cell * 0.07f), color = colors.text, fontSize = font, lineHeight = 1.em, fontWeight = Semi, style = BaseText.copy(localeList = Japanese)) }
-    }
-}
-
-/** 단어 그림과 판. 그림이 없으면 아무것도 차지하지 않는다. */
-@Composable
-fun WordPicture(word: Word, modifier: Modifier) {
-    val name = word.image ?: return
-    val context = LocalContext.current
-    // 그림 이름은 단어 파일에 있어 미리 R로 쓸 수 없다. 짝은 테스트로 확인한다.
-    val id = remember(name) { context.resources.getIdentifier(name, "drawable", context.packageName) }
-    if (id == 0) return
-    BoxWithConstraints(modifier.clip(PanelShape).background(colors.picture).testTag("picture"), contentAlignment = Alignment.Center) {
-        Image(painterResource(id), contentDescription = null, Modifier.size(minOf(maxWidth, maxHeight) * 0.86f))
     }
 }
 

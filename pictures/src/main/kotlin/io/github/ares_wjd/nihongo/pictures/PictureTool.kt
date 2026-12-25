@@ -1,5 +1,6 @@
 package io.github.ares_wjd.nihongo.pictures
 
+import io.github.ares_wjd.nihongo.words.ArtFile
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordJson
 import java.awt.Color
@@ -13,33 +14,18 @@ import kotlin.system.exitProcess
 /** 저장소의 그림 파일들. */
 class PictureFiles(root: File) {
     val sources = root.resolve("art/pictures")
-    val drawables = root.resolve("app/src/main/res/drawable")
-    val colors = root.resolve("app/src/main/res/values/picture_colors.xml")
     val sheet = root.resolve("docs/pictures.png")
     private val wordFile = root.resolve("words/data/words.json")
 
     fun words(): List<Word> = WordJson.readWords(wordFile.readText()).words
-    fun svgs(): List<File> = pictures(sources, "svg")
-    fun xmls(): List<File> = pictures(drawables, "xml")
+    fun svgs(): List<File> = svgsIn(sources)
 
-    private fun pictures(folder: File, extension: String) =
-        folder.listFiles().orEmpty().filter { it.name.startsWith("pic_") && it.extension == extension }.sortedBy { it.name }
-
-    fun colorsXml() = Palette.entries.joinToString(
-        separator = "\n",
-        prefix = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- 단어 그림에 쓰는 색. pictures 모듈의 Palette에서 만든다. -->\n<resources>\n",
-        postfix = "\n</resources>\n",
-    ) { "    <color name=\"${it.resource}\">#${it.hex}</color>" }
-
-    /** 크기를 맞추고 앱에 넣을 파일로 바꾼다. */
-    fun build() {
-        drawables.mkdirs()
-        colors.writeText(colorsXml())
+    /** 크기를 맞춘다. */
+    fun fit() {
         for (svg in svgs()) {
             val before = Picture.read(svg)
             val after = Canvas.fit(before)
             if (after !== before) svg.writeText(after.toSvg())
-            drawables.resolve("${svg.nameWithoutExtension}.xml").writeText(Picture.read(svg).toVectorDrawable())
         }
     }
 
@@ -48,16 +34,14 @@ class PictureFiles(root: File) {
             val name = svg.nameWithoutExtension
             val picture = runCatching { Picture.read(svg) }.getOrElse { add("$name: ${it.message}"); null } ?: continue
             Canvas.problems(picture).forEach { add("$name: $it") }
-            val xml = drawables.resolve("$name.xml")
-            if (!xml.exists() || xml.readText() != picture.toVectorDrawable()) add("$name: 앱에 넣을 파일이 원본과 다름. ./gradlew :pictures:buildPictures 를 실행할 것")
         }
-        if (!colors.exists() || colors.readText() != colorsXml()) add("색 파일이 다름. ./gradlew :pictures:buildPictures 를 실행할 것")
-        addAll(pairProblems(words(), svgs().map { it.nameWithoutExtension }, xmls().map { it.nameWithoutExtension }))
+        addAll(pairProblems(words(), svgs().map { it.nameWithoutExtension }))
     }
 
     /** 뜻과 함께 밝은 판과 어두운 판에 모은다. */
     fun drawSheet() {
-        val entries = words().filter { it.image != null }.sortedBy { it.id }
+        // 그림 하나를 여러 단어가 쓰면 한 번만 그리고 이름을 나란히 적는다.
+        val entries = words().filter { it.image != null }.sortedBy { it.id }.groupBy { it.image!! }.toList()
         val columns = 6
         val cell = 150
         val rows = (entries.size + columns - 1) / columns
@@ -71,17 +55,17 @@ class PictureFiles(root: File) {
         for ((side, board) in listOf(Palette.LIGHT_BOARD, Palette.DARK_BOARD).withIndex()) {
             g.color = Color(board)
             g.fillRect(side * width, 0, width, height)
-            entries.forEachIndexed { i, word ->
+            entries.forEachIndexed { i, (image, words) ->
                 val x = side * width + i % columns * cell
                 val y = i / columns * (cell + 14)
                 val saved = g.transform
                 g.translate(x + 15.0, y + 8.0)
                 g.scale(1.25, 1.25)
-                g.draw(Picture.read(sources.resolve("${word.image}.svg")))
+                g.draw(Picture.read(sources.resolve("$image.svg")))
                 g.transform = saved
                 g.color = if (side == 0) Color(0x2B3338) else Color(0xE6EBEE)
                 g.font = Font(Font.SANS_SERIF, Font.PLAIN, 14)
-                val label = "${word.word} ${word.meanings.first().substringBefore('(')}"
+                val label = words.joinToString(", ") { "${it.word} ${it.meanings.first().substringBefore('(')}" }
                 g.drawString(label, x + (cell - g.fontMetrics.stringWidth(label)) / 2, y + cell - 4)
             }
         }
@@ -90,30 +74,39 @@ class PictureFiles(root: File) {
     }
 
     companion object {
-        /** 단어 파일의 그림 이름과 그림 파일이 서로 빠짐없이 짝인지, 이름이 읽는 법의 로마자인지. */
-        fun pairProblems(words: List<Word>, svgs: List<String>, xmls: List<String>): List<String> = buildList {
-            val named = words.filter { it.image != null }
-            val names = named.map { it.image!! }
-            names.groupBy { it }.filter { it.value.size > 1 }.keys.forEach { add("$it: 두 단어가 같은 그림을 씀") }
+        private val NAME = "pic_[a-z0-9_]+".toRegex()
+
+        fun svgsIn(folder: File): List<File> = folder.listFiles().orEmpty().filter { it.extension == "svg" }.sortedBy { it.name }
+
+        /** 단어 묶음에 넣을 모양으로 바꾼다. [skipBroken]이면 읽을 수 없는 그림은 뺀다(지금은 쓰지 않는 색이 든 이전 배포의 그림). */
+        fun convert(folder: File, skipBroken: Boolean = false): Map<String, ByteArray> = svgsIn(folder).mapNotNull { svg ->
+            val art = runCatching { Picture.read(svg).toArt().toBytes() }.getOrElse { if (skipBroken) null else throw IllegalArgumentException("${svg.name}: ${it.message}", it) }
+            art?.let { svg.nameWithoutExtension to it }
+        }.toMap()
+
+        /** 단어 파일의 그림 이름과 그림 파일이 서로 빠짐없이 짝인지. 여러 단어가 같은 그림을 써도 된다. */
+        fun pairProblems(words: List<Word>, svgs: List<String>): List<String> = buildList {
+            val names = words.mapNotNull { it.image }.distinct()
+            svgs.filterNot(NAME::matches).forEach { add("$it: 이름은 pic_와 영문 소문자, 숫자, _만 씀") }
+            svgs.groupBy { it.lowercase() }.values.filter { it.size > 1 }.forEach { add("${it.joinToString()}: 이름이 겹침") }
             (names - svgs.toSet()).forEach { add("$it: 단어 파일에 있지만 원본 그림이 없음") }
             (svgs - names.toSet()).forEach { add("$it: 원본 그림이 있지만 단어 파일에 없음") }
-            (names - xmls.toSet()).forEach { add("$it: 앱에 넣을 그림이 없음") }
-            (xmls - names.toSet()).forEach { add("$it: 앱에 그림이 있지만 단어 파일에 없음") }
-            for (word in named) {
-                val base = "pic_${Romaji.of(word.kana)}"
-                if (!Regex("$base(_[2-9])?").matches(word.image!!)) add("${word.image}: ${word.word}의 이름은 $base 여야 함")
-            }
         }
     }
 }
 
-/** 사용법: build | check | sheet <저장소 폴더> */
+/** 사용법: fit | check | sheet <저장소 폴더>, convert | convertPrevious <그림 폴더> <결과 파일> */
 fun main(args: Array<String>) {
-    val files = PictureFiles(File(args[1]))
+    val folder = File(args[1])
     when (args[0]) {
-        "build" -> files.build()
-        "sheet" -> files.drawSheet()
+        "fit" -> PictureFiles(folder).fit()
+        "sheet" -> PictureFiles(folder).drawSheet()
+        "convert", "convertPrevious" -> File(args[2]).run {
+            parentFile.mkdirs()
+            writeBytes(ArtFile.write(PictureFiles.convert(folder, skipBroken = args[0] == "convertPrevious")))
+        }
         "check" -> {
+            val files = PictureFiles(folder)
             val problems = files.problems()
             problems.forEach { System.err.println("틀림: $it") }
             if (problems.isNotEmpty()) exitProcess(1)

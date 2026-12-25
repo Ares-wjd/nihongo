@@ -1,6 +1,7 @@
 package io.github.ares_wjd.nihongo.ui
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -241,5 +242,54 @@ class WordChangeTest : AppScreens() {
         rule.waitForIdle()
         assertEquals("고친 뜻1", model!!.words.value!!.rows.first { it.word.id == 7 }.word.meanings.first())
         assertEquals(added, model!!.words.value!!.rows.size)
+    }
+
+    @Test
+    fun `그림이 없던 단어에 그림이 더해진 자료를 받으면 설치하지 않아도 보이고, 기록은 그대로다`() {
+        val plain = WordServer.FILE.words.first { it.image == null }.id
+        start()
+        save(plain, today + 5)
+        app.graph.store.saveMemo(plain, "메모")
+        open()
+        val states = app.graph.store.allStates()
+        fun show() { model!!.openWord(plain); rule.waitForIdle() }
+        show()
+        rule.onAllNodesWithTag("picture").assertCountEquals(0)
+        rule.saveScreen("picture_before")
+        server.publish(WordServer.FILE.copy(dataVersion = now + 1, words = WordServer.FILE.words.map { if (it.id == plain) it.copy(image = "pic_ie") else it }), keep = "latest")
+        model!!.home()
+        model!!.select(Tab.SETTINGS)
+        rule.waitForIdle()
+        check()
+        assertEquals(WordUpdateState.Changed(count), update)
+        show()
+        rule.onAllNodesWithTag("picture").assertCountEquals(1)
+        rule.saveScreen("picture_after")
+        assertEquals(states, app.graph.store.allStates()) // 복습 날짜와 시기
+        assertEquals(emptyList<Any>(), app.graph.store.relearnWords())
+        assertEquals("메모", app.graph.store.memo(plain))
+        server.close() // 인터넷 없이 다시 켜도
+        restart()
+        show()
+        rule.onAllNodesWithTag("picture").assertCountEquals(1)
+    }
+
+    @Test
+    fun `그림이 망가져 있으면 글자만 보여 준다`() {
+        // 확인을 거치지 않은 파일이 놓인 경우. 해시는 맞지만 그림을 그릴 수 없다.
+        val id = WordServer.FILE.words.first { it.image == "pic_neko" }.id
+        val bytes = io.github.ares_wjd.nihongo.words.WordBundle.write(WordServer.FILE.copy(dataVersion = now + 1), WordServer.GROUPS, WordServer.ART + ("pic_neko" to ByteArray(50) { 5 }))
+        val folder = java.io.File(app.context.filesDir, "words").apply { mkdirs() }
+        java.io.File(folder, "${now + 1}-${io.github.ares_wjd.nihongo.words.WordBundle.sha256(bytes)}.zip").writeBytes(bytes)
+        start()
+        open()
+        assertEquals(now + 1, app.graph.book.pack.dataVersion)
+        for ((word, pictures) in listOf(id to 0, 1 to 1)) {
+            model!!.openWord(word)
+            rule.waitForIdle()
+            rule.onAllNodesWithTag("picture").assertCountEquals(pictures)
+            rule.onNodeWithText(app.graph.book[word]!!.meanings.first()).assertExists()
+            model!!.home()
+        }
     }
 }
