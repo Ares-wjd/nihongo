@@ -30,11 +30,11 @@ class AndroidSpeaker(context: Context) : Speaker {
         true
     }.getOrDefault(false)
 
-    override fun speak(kana: String) {
+    override fun speak(text: String) {
         if (status.value != VoiceStatus.READY) return
         runCatching {
             tts.setSpeechRate(if (slow) SLOW_RATE else 1f)
-            tts.speak(kana, TextToSpeech.QUEUE_FLUSH, null, "word")
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word")
         }
     }
 

@@ -37,7 +37,7 @@ import kotlin.random.Random
 class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY) : Speaker {
     override val status = MutableStateFlow(voice)
     val spoken = mutableListOf<String>()
-    override fun speak(kana: String) { if (status.value == VoiceStatus.READY) spoken += kana }
+    override fun speak(text: String) { if (status.value == VoiceStatus.READY) spoken += text }
     override fun stop() = Unit
     var slowNow = false
     override fun setSlow(slow: Boolean) { slowNow = slow }

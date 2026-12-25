@@ -6,7 +6,10 @@ import org.junit.Test
 
 fun word(id: Int, topic: String = "동사", importance: Int = 3, hidden: Boolean = false) = Word(
     id = id, order = null, word = "語$id", kana = "ご", meanings = listOf("뜻$id"), pos = PartOfSpeech.NOUN, topic = topic,
-    importance = importance, hidden = hidden, example = Example("語${id}です。", "뜻입니다.", 0, 1 + "$id".length, ExampleSource.Own),
+    importance = importance, hidden = hidden, example = Example(
+        "語${id}です。", "뜻입니다.", 0, 1 + "$id".length, ExampleSource.Own,
+        listOf(listOf(ExamplePart(0, 1 + "$id".length, "ご", "뜻"), ExamplePart(1 + "$id".length, 2, ko = "~이에요"))),
+    ),
 )
 
 class WordOrderTest {

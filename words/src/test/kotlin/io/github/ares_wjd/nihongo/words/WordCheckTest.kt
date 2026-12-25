@@ -73,7 +73,7 @@ class WordCheckTest {
             val before = WordFile(edition, good)
             fun now(change: (Word) -> Word) = check(changed(4, change), edition, before)
             val meaning = { w: Word -> w.copy(meanings = listOf("다른 뜻")) }
-            val reading = { w: Word -> w.copy(kana = "べつ", example = w.example!!.copy(ja = "べつ", start = 0, length = 2)) }
+            val reading = { w: Word -> w.copy(kana = "べつ", example = Example("べつ", "뜻", 0, 2, ExampleSource.Own, listOf(listOf(ExamplePart(0, 2, ko = "뜻"))))) }
 
             assertProblem("뜻 정정이 없음", now(meaning))
             assertProblem("뜻 정정이 없음", now { meaning(it).copy(corrections = fix(CorrectionKind.READING)) })
@@ -93,6 +93,45 @@ class WordCheckTest {
         assertProblem("정정의 종류", check(changed(4) { it.copy(corrections = listOf(Correction(1, emptyList()))) }))
         // 정식판으로 바뀔 때는 기록을 비우므로 비교하지 않는다.
         assertEquals(emptyList<String>(), check(changed(4) { it.copy(meanings = listOf("다른 뜻")) }, Edition.RELEASE, WordFile(Edition.TRIAL, good)))
+    }
+
+    @Test
+    fun `예문의 덩어리가 문장, 읽기, 배우는 단어와 맞아야 한다`() {
+        val verb = word(1).copy(word = "食べる", kana = "たべる", meanings = listOf("먹다"), pos = PartOfSpeech.VERB_ICHIDAN)
+        val what = ExamplePart(0, 1, "なに", "무엇")
+        val ga = ExamplePart(1, 1, ko = "~이, ~가")
+        val eat = ExamplePart(2, 4, "たべたい", "먹고 싶다", BaseForm("食べる", "たべる", "먹다"))
+        val desuka = ExamplePart(6, 3, ko = "정중하게 묻는 말")
+        val example = Example("何が食べたいですか。", "뭐가 먹고 싶어요?", 2, 4, ExampleSource.Own, listOf(listOf(what, ga), listOf(eat, desuka)))
+        assertEquals("なにが たべたいですか", example.reading)
+        assertEquals(null, example.copy(ja = "これがいいですか。", chunks = listOf(listOf(ExamplePart(0, 2, ko = "이것")))).reading)
+
+        fun problems(vararg chunks: List<ExamplePart>) = check(WordOrder(emptyList()).renumber(listOf(verb.copy(example = example.copy(chunks = chunks.toList())))))
+        assertEquals(emptyList<String>(), problems(listOf(what, ga), listOf(eat, desuka)))
+        assertProblem("덩어리가 없거나", problems())
+        assertProblem("덩어리가 없거나", problems(listOf(what, ga), emptyList(), listOf(eat, desuka)))
+        assertProblem("'が'이 어느 말에도 없음", problems(listOf(what), listOf(eat, desuka)))
+        assertProblem("'ですか'이 어느 말에도 없음", problems(listOf(what, ga), listOf(eat)))
+        assertProblem("겹치거나", problems(listOf(what.copy(length = 2, kana = "なにが"), ga), listOf(eat, desuka)))
+        assertProblem("겹치거나", problems(listOf(eat, desuka), listOf(what, ga)))
+        assertProblem("문장 부호가 있음", problems(listOf(what, ga), listOf(eat, desuka.copy(length = 4))))
+        for (bad in listOf(null, "何", "たべた", "のみたい", "たべたい ")) assertProblem("예문의 가나", problems(listOf(what, ga), listOf(eat.copy(kana = bad), desuka)))
+        assertProblem("한자가 없는 말에", problems(listOf(what, ga.copy(kana = "が")), listOf(eat, desuka)))
+        assertProblem("뜻이 없거나", problems(listOf(what.copy(ko = "")), listOf(eat, desuka)))
+        assertProblem("뜻이 없거나", problems(listOf(what.copy(ko = "何")), listOf(eat, desuka)))
+        assertProblem("위치와 똑같은 말이 없음", problems(listOf(what, ga), listOf(ExamplePart(2, 7, "たべたいですか", "먹고 싶어요?"))))
+        assertProblem("사전형이 다름", problems(listOf(what, ga), listOf(eat.copy(base = null), desuka)))
+        for (ko in listOf("", "食う")) assertProblem("사전형에 뜻이 없거나", problems(listOf(what, ga), listOf(eat.copy(base = eat.base!!.copy(ko = ko)), desuka)))
+        assertProblem("사전형이 예문의 말과 같음", problems(listOf(what, ga), listOf(eat.copy(base = BaseForm("食べたい", "たべたい", "먹다")), desuka)))
+
+        // 활용하지 않는 말은 읽기가 단어의 가나나 다른 읽기여야 한다.
+        fun read(kana: String, others: List<String> = emptyList()) = check(
+            WordOrder(emptyList()).renumber(listOf(word(1).copy(word = "何", kana = "なに", otherReadings = others, example = example.copy(start = 0, length = 1, chunks = listOf(listOf(what.copy(kana = kana), ga), listOf(eat, desuka)))))),
+        )
+        assertEquals(emptyList<String>(), read("なに"))
+        assertProblem("배우는 단어의 읽기가 다름", read("なん"))
+        assertEquals(emptyList<String>(), read("なん", listOf("なん")))
+        assertProblem("사전형이 다름", problems(listOf(what, ga), listOf(eat.copy(base = BaseForm("食う", "くう", "먹다")), desuka)))
     }
 
     @Test

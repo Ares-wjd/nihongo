@@ -54,6 +54,7 @@ import io.github.ares_wjd.nihongo.ui.common.Note
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.Side
+import io.github.ares_wjd.nihongo.ui.study.ExampleActions
 import io.github.ares_wjd.nihongo.ui.study.WordDetails
 import io.github.ares_wjd.nihongo.ui.study.label
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
@@ -163,8 +164,8 @@ private fun copy(context: Context, text: String) =
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("내가 쓴 답", text))
 
 @Composable
-fun WordDetailScreen(detail: WordDetail, onSpeak: (Word) -> Unit, onMemo: (String) -> Unit) = ScreenBody(bottom = {}) {
-    WordDetails(detail.word, pictureHeight = 216) { onSpeak(detail.word) }
+fun WordDetailScreen(detail: WordDetail, examples: ExampleActions, onSpeak: (Word) -> Unit, onMemo: (String) -> Unit) = ScreenBody(bottom = {}) {
+    WordDetails(detail.word, pictureHeight = 216, examples) { onSpeak(detail.word) }
     Note("다음 복습: ${detail.next}", Modifier.padding(top = 14.dp))
     detail.memo?.let { saved ->
         var memo by rememberSaveable { mutableStateOf(saved) }

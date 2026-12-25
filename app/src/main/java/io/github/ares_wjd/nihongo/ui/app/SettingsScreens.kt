@@ -180,7 +180,7 @@ fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
                 Note("일본어 예문 ${borrowed.size}개는 Tatoeba에서 가져와 고치지 않고 썼어요. 라이선스는 CC BY 2.0 FR이에요.")
                 Link("Tatoeba 열기", { onOpen("https://tatoeba.org") })
                 Link("CC BY 2.0 FR 라이선스 열기", { onOpen("https://creativecommons.org/licenses/by/2.0/fr/") })
-                Note("한국어 번역과 직접 쓴 예문 ${own.size}개는 이 앱이 만든 것이에요.")
+                Note("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 ${own.size}개는 이 앱이 만든 것이에요.")
             }
         }
         item { Heading("이 앱이 직접 쓴 예문", Modifier.padding(top = 14.dp)) }

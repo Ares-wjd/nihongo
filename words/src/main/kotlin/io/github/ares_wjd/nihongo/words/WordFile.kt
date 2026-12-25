@@ -89,9 +89,27 @@ data class Word(
 
 /** [start]와 [length]는 [ja]에서 단어(활용형 포함)가 있는 위치. */
 @Serializable
-data class Example(val ja: String, val ko: String, val start: Int, val length: Int, val source: ExampleSource? = null) {
+data class Example(
+    val ja: String, val ko: String, val start: Int, val length: Int, val source: ExampleSource? = null,
+    /** 한국어 띄어쓰기처럼 나눈 덩어리와 그 안의 말. 문장 부호는 넣지 않는다. */
+    val chunks: List<List<ExamplePart>> = emptyList(),
+) {
+    /** 문장 전체의 가나. 덩어리 사이를 띄운다. 한자가 없는 문장은 없다. */
+    val reading: String? get() = if (ja.none(::isKanji)) null else chunks.joinToString(" ") { chunk -> chunk.joinToString("") { it.kana ?: textOf(it) } }.ifEmpty { null }
+
+    fun textOf(part: ExamplePart): String = ja.substring(part.start, part.start + part.length)
+
     val target: String? get() = if (start >= 0 && length > 0 && start + length <= ja.length) ja.substring(start, start + length) else null
 }
+
+/** 예문 속의 말 하나. [ko]는 그 문장에서 쓰인 뜻, [kana]는 한자가 있을 때만. */
+@Serializable
+data class ExamplePart(val start: Int, val length: Int, val kana: String? = null, val ko: String, /** 활용한 말의 사전형 */ val base: BaseForm? = null)
+
+@Serializable
+data class BaseForm(val word: String, val kana: String? = null, val ko: String)
+
+fun isKanji(c: Char): Boolean = c == '々' || Character.UnicodeScript.of(c.code) == Character.UnicodeScript.HAN
 
 /** 예문 출처. Tatoeba 문장은 CC BY 2.0 FR이라 작성자와 번호를 함께 보여 줘야 한다. */
 @Serializable
