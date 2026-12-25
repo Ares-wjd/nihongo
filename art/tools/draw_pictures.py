@@ -245,21 +245,6 @@ def pic_ashita(p):
     p.rect(58.8, 68, 40.4, 10.6, GREEN, 2)
 
 
-def pic_onegai(p):
-    with p.at(98, 44, .78, flip=True):
-        body(p, OTHER, 58)
-        head(p, "dot", "flat", dx=5, dy=1, who=OTHER)
-    with p.at(28, 42, 1):
-        body(p, bottom=47)
-        with p.at(0, 34, rot=11), p.at(0, -34):
-            head(p, "closed", "open", "worry", dx=5, dy=4)
-        arm(p, [(-14, 35), (-6, 46), (24, 42)], "none")
-        p.line([(17, 34), (27, 40)], DGREEN, 10.8)
-        with p.at(31, 38, .92, rot=14):
-            p.path("M0 -18C-4 -16 -6 -8 -7 2C-5 8 5 8 7 2C6 -8 4 -16 0 -18Z", SKIN, SKIN, 3)
-            p.line([(0, -15), (0, 5)], BROWN, 1.8)
-
-
 def gift(p, x, y, s=1):
     with p.at(x, y, s):
         p.curve("M0 -12C-12 -24 -14 -10 0 -12C12 -24 14 -10 0 -12", YELLOW, 3.4)
@@ -420,36 +405,6 @@ def pic_hajimemashite(p):
     p.curve("M50 75L56 75.4M50 78.6L56 79M51 82L55.4 82.2", BROWN, 1.5)
 
 
-def trophy(p, x, y, s=1):
-    with p.at(x, y, s):
-        p.curve("M-9 -10C-19 -11 -17 1 -7 1M9 -10C19 -11 17 1 7 1", YELLOW, 3.4)
-        p.path("M-10 -14L10 -14C10 0 6 6 0 6C-6 6 -10 0 -10 -14Z", YELLOW, YELLOW, 2)
-        p.line([(0, 6), (0, 13)], YELLOW, 5)
-        p.rect(-9, 12, 18, 6, BROWN, 2)
-        star(p, 0, -5.4, 5.4, LEMON)
-
-
-def pic_sugoi(p):
-    with p.at(88, 50, .8, flip=True):
-        body(p, OTHER, 52)
-        head(p, "dot", "smile", dx=4, who=OTHER)
-        arm(p, [(17, 34), (28, 38), (28, 24)], "fist", -90, OTHER)
-    trophy(p, 65, 47, 1.02)
-    with p.at(22, 46, .98):
-        body(p, bottom=48)
-        head(p, "star", "open", "up", dx=2)
-        sparkle(p, 25, -18, 5)
-        sparkle(p, -26, -14, 5)
-        arm(p, [(-18, 34), (-25, 46), (-6, 41)], "none")
-        arm(p, [(18, 34), (25, 46), (9, 41)], "none")
-        for f in (False, True):
-            with p.at(8, 43, rot=16, flip=False) if not f else p.at(-8, 43, rot=-16, flip=True):
-                p.line([(0, 2), (0, -7)], SKIN, 9)
-                p.line([(-2.6, -8), (-2.6, -12)], SKIN, 3.6)
-                p.line([(2, -8), (2, -12.4)], SKIN, 3.6)
-        p.curve("M0 26L0 21M-13 27L-17 22M13 27L17 22", ORANGE, 3)
-
-
 def pic_jikan(p):
     clock(p, 38, 38, 36, BLUE)
     with p.at(74, 66):
@@ -512,49 +467,6 @@ def chair(p, gray=False):
         p.line([(0, -28), (0, -8)], d, 4)
         p.line([(9, -28), (9, -8)], d, 4)
     p.rect(-21, -3, 42, 12, d, 5)
-
-
-def pic_iru(p):
-    with p.at(14, 60, .92):
-        chair(p, True)
-    for i in range(10):  # 빈자리: 사람이 있어야 할 자리의 점선
-        a = math.radians(36 * i)
-        p.line([(14 + 15 * math.cos(a), 6 + 15 * math.sin(a)), (14 + 15 * math.cos(a + .24), 6 + 15 * math.sin(a + .24))], GRAY, 3)
-    with p.at(70, 60, 1.16):
-        chair(p)
-    with p.at(70, 18, .92):
-        for f in (-1, 1):
-            p.line([(f * 9, 48), (f * 11, 56), (f * 11, 74)], NAVY, 13)
-            p.line([(f * 11, 81), (f * 15, 81)], BROWN, 8)
-        body(p, bottom=50)
-        head(p, "happy", "open")
-        arm(p, [(-18, 34), (-23, 46), (-13, 51)], "fist", 60)
-        arm(p, [(18, 34), (32, 36), (33, 14)], "palm", -86, thumb=-1)
-
-
-def pic_mou(p):
-    p.line([(-20, 28), (-20, 96)], DGRAY, 5)
-    p.oval(-20, 20, 12, 12, GRAY)
-    p.rect(-27, 14, 14, 10, DGRAY, 3)
-    with p.at(82, 28, .8):
-        p.rect(-22, 26, 9, 14, DGRAY, 3)
-        p.rect(13, 26, 9, 14, DGRAY, 3)
-        p.rect(-27, -34, 54, 66, YELLOW, 8)
-        p.rect(-20, -27, 40, 24, NAVY, 5)
-        p.rect(-17.5, -24.5, 35, 19, GLASS, 3)
-        p.rect(-27, 3, 54, 6, RED)
-        p.rect(-23, 13, 9, 9, DRED, 3)
-        p.rect(14, 13, 9, 9, DRED, 3)
-        p.rect(-9, 14, 18, 8, CREAM, 2)
-        p.rect(-29, 25, 58, 7, DGRAY, 3)
-    for x, y, r in ((77, 71, 6), (66, 77, 5), (57, 83, 4)):
-        p.oval(x, y, r, r, GRAY)
-    with p.at(16, 43, .84):
-        legs(p, 46, 12)
-        body(p, bottom=48)
-        head(p, "dot", "wavy", "worry", dx=6)
-        arm(p, [(-17, 34), (-25, 46), (-22, 52)], "fist", 90)
-        arm(p, [(16, 33), (32, 28)], "palm", -14, thumb=1)
 
 
 def pic_dou(p):
