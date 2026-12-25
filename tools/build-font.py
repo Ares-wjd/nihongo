@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""앱에 넣는 글꼴을 만든다: Pretendard JP에서 쓸 글자만 남기고 이름을 Nihongo Sans로 바꾼다.
+
+사용법(단어 파일에 새 글자가 생겨 테스트가 실패하면 다시 실행):
+    pip install fonttools==4.60.1
+    python3 tools/build-font.py
+
+원본은 공식 저장소(orioncactus/pretendard)의 고정한 태그에서만 받고 해시를 확인한다.
+"Pretendard"는 예약된 이름이라 고친 글꼴에는 쓸 수 없다(SIL OFL 1.1, 전문은 THIRD_PARTY_NOTICES.md).
+"""
+import hashlib
+import json
+import pathlib
+import urllib.request
+
+from fontTools import subset
+from fontTools.ttLib import TTFont
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SOURCE = "https://raw.githubusercontent.com/orioncactus/pretendard/v1.3.9/packages/pretendard-jp/dist/public/static/PretendardJP-%s.otf"
+FAMILY = "Nihongo Sans"
+WEIGHTS = {
+    "Regular": ("8e45c1999c941e8237e52c650c64667638cff1e50b9492c7b02ee1d380b7d06d", "nihongo_sans_regular"),
+    "SemiBold": ("7cd2b757bd8b8db79b4b87c3b402aa62aca666b55ff50ae0799e14ece1942314", "nihongo_sans_semibold"),
+    "ExtraBold": ("0e36574fc94ba635db62bb4277e828a08b146a81e47bcbd923b03183120f8751", "nihongo_sans_extrabold"),
+}
+
+
+def wanted():
+    """남길 글자."""
+    chars = set()
+    for first, last in [
+        (0x20, 0x7E), (0xA0, 0xFF),  # 영문, 숫자, 문장 부호
+        (0x2010, 0x2027), (0x2030, 0x203B), (0x20A9, 0x20A9), (0x2190, 0x2193), (0x2212, 0x2212),
+        (0x3000, 0x303F), (0x3040, 0x30FF), (0x31F0, 0x31FF),  # 일본어 문장 부호, 가나
+        (0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7A3),  # 한글 자모, 한글 전체
+        (0xFF01, 0xFF60), (0xFFE0, 0xFFE6),  # 전각
+    ]:
+        chars.update(range(first, last + 1))
+    # JIS X 0208의 16~47구가 제1수준 한자다.
+    for row in range(16, 48):
+        for cell in range(1, 95):
+            try:
+                chars.add(ord(bytes([row + 0xA0, cell + 0xA0]).decode("euc_jp")))
+            except UnicodeDecodeError:
+                pass
+    # 단어 파일에 나오는 글자는 수준과 상관없이 모두.
+    for word in json.loads((ROOT / "words/data/words.json").read_text("utf-8"))["words"]:
+        chars.update(map(ord, json.dumps(word, ensure_ascii=False)))
+    return chars
+
+
+def rename(font, style):
+    names = font["name"]
+    postscript = f"{FAMILY.replace(' ', '')}-{style.replace(' ', '')}"
+    version = names.getDebugName(5).split(";")[0]
+    values = {1: f"{FAMILY} {style}".replace(" Regular", ""), 2: "Regular", 3: f"{version};{postscript}", 4: f"{FAMILY} {style}", 6: postscript, 16: FAMILY, 17: style}
+    for record in list(names.names):
+        if record.nameID in values or record.nameID > 17:
+            names.removeNames(nameID=record.nameID)
+    for name_id, value in values.items():
+        names.setName(value, name_id, 3, 1, 0x409)
+    names.setName("Subset of an OFL font with its reserved name removed. See tools/build-font.py in the app repository.", 10, 3, 1, 0x409)
+    cff = font["CFF "].cff
+    cff.fontNames = [postscript]
+    top = cff.topDictIndex[0]
+    top.FullName, top.FamilyName = f"{FAMILY} {style}", FAMILY
+
+
+def main():
+    chars = wanted()
+    for style, (digest, output) in WEIGHTS.items():
+        data = urllib.request.urlopen(SOURCE % style.replace(" ", "")).read()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise SystemExit(f"{style}: 받은 파일이 정해 둔 것과 다름")
+        original = ROOT / "build/font" / f"{output}.otf"
+        original.parent.mkdir(parents=True, exist_ok=True)
+        original.write_bytes(data)
+
+        options = subset.Options()
+        # 한자는 늘 일본식 모양으로 쓰므로 언어에 따라 모양을 바꾸는 기능(locl)은 뺀다.
+        options.layout_features = ["kern", "mark", "mkmk", "ccmp"]
+        options.name_IDs = ["*"]
+        options.name_languages = [0x409]
+        options.notdef_outline = True
+        options.recalc_timestamp = False
+        options.drop_tables += ["GlyphOrder"]
+        font = subset.load_font(str(original), options)
+        subsetter = subset.Subsetter(options)
+        subsetter.populate(unicodes=chars)
+        subsetter.subset(font)
+        rename(font, style)
+        target = ROOT / "app/src/main/res/font" / f"{output}.otf"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        subset.save_font(font, str(target), options)
+        kept = set(TTFont(target).getBestCmap())
+        print(f"{target.name}: {target.stat().st_size // 1024}KB, 글자 {len(kept)}개")
+
+
+if __name__ == "__main__":
+    main()

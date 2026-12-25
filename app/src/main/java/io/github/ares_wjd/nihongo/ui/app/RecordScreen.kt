@@ -1,6 +1,7 @@
 package io.github.ares_wjd.nihongo.ui.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,13 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.study.Records
 import io.github.ares_wjd.nihongo.study.Stage
-import io.github.ares_wjd.nihongo.ui.common.Panel
+import io.github.ares_wjd.nihongo.ui.common.Heading
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import java.time.LocalDate
@@ -43,19 +43,19 @@ fun RecordScreen(records: Records) = ScreenBody(bottom = {}) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-    Text(title, Modifier.padding(bottom = 8.dp), color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    Panel { content() }
+private fun Section(title: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Heading(title, Modifier.padding(bottom = 4.dp))
+    content()
 }
 
 /** 이름, 막대, 값. 값을 늘 글로 적어 막대만으로 읽지 않게 한다. */
 @Composable
 private fun Bar(name: String, value: Int, most: Int, label: String) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(name, Modifier.widthIn(min = 92.dp), color = colors.subText, fontSize = 14.sp)
+    Text(name, Modifier.widthIn(min = 96.dp), color = colors.subText, fontSize = 15.sp)
     Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-        if (value > 0) Box(Modifier.fillMaxWidth(value.toFloat() / most).height(12.dp).background(colors.main, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
+        if (value > 0) Box(Modifier.fillMaxWidth(value.toFloat() / most).height(10.dp).background(colors.accent, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
     }
-    Text(label, Modifier.widthIn(min = 72.dp), color = colors.text, fontSize = 14.sp, textAlign = TextAlign.End)
+    Text(label, Modifier.widthIn(min = 72.dp), color = colors.text, fontSize = 15.sp, textAlign = TextAlign.End)
 }
 
 fun shortDate(day: Long): String = LocalDate.ofEpochDay(day).let { "${it.monthValue}/${it.dayOfMonth} (${"월화수목금토일"[it.dayOfWeek.value - 1]})" }

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 화면이 그려지기 전의 배경도 앱 배경색과 같게 한다. -->
-    <color name="window_background">#F7F9FA</color>
+    <color name="window_background">#FFFFFF</color>
+    <color name="icon_background">#1F5FBF</color>
     <style name="Theme.Nihongo" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>

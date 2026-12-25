@@ -1,13 +1,8 @@
 package io.github.ares_wjd.nihongo.ui.app
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,20 +11,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import io.github.ares_wjd.nihongo.backup.BackupState
 import io.github.ares_wjd.nihongo.backup.PhoneRecord
 import io.github.ares_wjd.nihongo.backup.Problem
 import io.github.ares_wjd.nihongo.backup.SavedRecord
 import io.github.ares_wjd.nihongo.backup.Work
 import io.github.ares_wjd.nihongo.ui.common.MainButton
-import io.github.ares_wjd.nihongo.ui.common.PanelButton
+import io.github.ares_wjd.nihongo.ui.common.Note
+import io.github.ares_wjd.nihongo.ui.common.NoticeDialog
+import io.github.ares_wjd.nihongo.ui.common.OptionButton
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import java.time.Instant
 import java.time.ZoneId
@@ -59,7 +54,7 @@ internal fun ColumnScope.BackupSection(state: BackupState, zone: ZoneId, actions
 
     val question = state.question
     if (question != null) {
-        Text("드라이브에 다른 휴대폰의 기록이 있어요", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("드라이브에 다른 휴대폰의 기록이 있어요", color = colors.text, fontSize = 17.sp, fontWeight = Semi)
         Compare(question.saved, question.phone, zone)
         if (question.saved.status == SavedRecord.Status.NEEDS_UPDATE) {
             Note(NEEDS_UPDATE)
@@ -85,32 +80,28 @@ internal fun ColumnScope.BackupSection(state: BackupState, zone: ZoneId, actions
 @Composable
 private fun ChoiceDialog(saved: List<SavedRecord>, phone: PhoneRecord, zone: ZoneId, actions: BackupActions) {
     var chosen by remember { mutableStateOf<SavedRecord?>(null) }
-    Dialog(actions::closeChoices) {
-        Surface(shape = RoundedCornerShape(24.dp), color = colors.background) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val picked = chosen
-                Text(if (picked == null) "어느 기록으로 되돌릴까요?" else "이 기록으로 바꿀까요?", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                if (picked != null) {
-                    Compare(picked, phone, zone)
-                    if (phone.words > 0) Note("지금 기록은 이 휴대폰에 하나 남겨 둬요.")
-                    MainButton("이어서 할게요", { actions.restore(picked) })
-                } else {
-                    if (saved.isEmpty()) Note("저장된 기록이 없어요.")
-                    for (record in saved) PanelButton({ chosen = record }, enabled = record.status == SavedRecord.Status.USABLE) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${timeText(record.savedAt, zone)}, 배운 단어 ${record.words}개", fontSize = 16.sp, textAlign = TextAlign.Center)
-                            val detail = when (record.status) {
-                                SavedRecord.Status.USABLE -> if (record.id == null) "되돌리기 전에 이 휴대폰에 남겨 둔 기록" else null
-                                SavedRecord.Status.NEEDS_UPDATE -> "앱을 업데이트해야 쓸 수 있어요"
-                                SavedRecord.Status.OTHER_EDITION -> "시험판의 기록이라 쓸 수 없어요"
-                            }
-                            detail?.let { Text(it, color = colors.subText, fontSize = 14.sp, textAlign = TextAlign.Center) }
-                        }
+    val picked = chosen
+    NoticeDialog(if (picked == null) "어느 기록으로 되돌릴까요?" else "이 기록으로 바꿀까요?", actions::closeChoices) {
+        if (picked != null) {
+            Compare(picked, phone, zone)
+            if (phone.words > 0) Note("지금 기록은 이 휴대폰에 하나 남겨 둬요.")
+            MainButton("이어서 할게요", { actions.restore(picked) }, Modifier.padding(top = 8.dp))
+        } else {
+            if (saved.isEmpty()) Note("저장된 기록이 없어요.")
+            for (record in saved) OptionButton({ chosen = record }, enabled = record.status == SavedRecord.Status.USABLE) {
+                Column {
+                    val usable = record.status == SavedRecord.Status.USABLE
+                    Text("${timeText(record.savedAt, zone)}\n배운 단어 ${record.words}개", color = if (usable) colors.text else colors.subText, fontSize = 17.sp, fontWeight = Semi)
+                    val detail = when (record.status) {
+                        SavedRecord.Status.USABLE -> if (record.id == null) "되돌리기 전에 이 휴대폰에 남겨 둔 기록" else null
+                        SavedRecord.Status.NEEDS_UPDATE -> "앱을 업데이트해야 쓸 수 있어요"
+                        SavedRecord.Status.OTHER_EDITION -> "시험판의 기록이라 쓸 수 없어요"
                     }
+                    detail?.let { Text(it, color = colors.subText, fontSize = 14.sp) }
                 }
-                QuietButton("그만두기", actions::closeChoices, Modifier.align(Alignment.CenterHorizontally))
             }
         }
+        QuietButton("그만두기", actions::closeChoices, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
