@@ -1,8 +1,10 @@
 package io.github.ares_wjd.nihongo.ui.app
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,7 +39,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +66,7 @@ import io.github.ares_wjd.nihongo.ui.theme.Heavy
 import io.github.ares_wjd.nihongo.ui.theme.Regular
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import java.io.File
+import java.time.LocalTime
 
 /** 열 화면이 기기에 없어도 앱이 꺼지지 않게 한다. */
 private fun Context.open(intent: Intent) {
@@ -182,16 +187,38 @@ private fun Settings(model: AppModel, context: Context) {
             runCatching { consent.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
         }
     }
+    val reminder by graph.reminder.state.collectAsState()
+    var denied by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        if (granted) graph.reminder.choose(on = true)
+    }
+    // 거절한 뒤 휴대폰 설정에서 허용하고 돌아오면 켜려던 대로 켠다.
+    LaunchedEffect(reminder.allowed) {
+        if (denied && reminder.allowed) {
+            denied = false
+            graph.reminder.choose(on = true)
+        }
+    }
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, theme, voice, ink, backup, update) {
+    val state = remember(changes, theme, voice, ink, backup, update, reminder, denied) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), graph.update.installed, update)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
         override fun chooseVoice(slow: Boolean) { graph.settings.slowVoice = slow; graph.speaker.setSlow(slow); changes++ }
         override fun chooseTheme(mode: ThemeMode) = graph.settings.chooseTheme(mode)
+        override fun chooseReminder(on: Boolean) = when {
+            !on -> { denied = false; graph.reminder.choose(on = false) }
+            // 안드로이드 13부터 묻는다. 그 전에는 처음부터 허용돼 있고, 껐으면 설정에서만 켤 수 있다.
+            reminder.allowed -> graph.reminder.choose(on = true)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> denied = true
+        }
+        override fun chooseReminderTime(time: LocalTime) = graph.reminder.choose(on = true, time)
+        override fun openNotificationSettings() = context.open(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
         override fun testVoice() = graph.speaker.speak("こんにちは")
         override fun installVoice() = context.installVoice()
         override fun downloadInk() = graph.recognizer.download()

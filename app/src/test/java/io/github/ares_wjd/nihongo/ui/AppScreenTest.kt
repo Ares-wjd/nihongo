@@ -91,6 +91,8 @@ abstract class AppScreens {
     protected fun open(dark: Boolean = false, fontScale: Float = 1f) {
         this.dark = dark
         this.fontScale = fontScale
+        // 창(Dialog)은 LocalDensity가 아니라 기기의 글자 크기를 따른다.
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
         model = AppModel(app.graph)
         rule.setContent {
             val density = LocalDensity.current
