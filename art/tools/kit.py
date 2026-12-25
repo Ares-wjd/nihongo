@@ -194,8 +194,9 @@ def palm(p, skin, thumb=1):
 
 def flat_hand(p, skin, thumb=1):
     """손바닥을 위로 해서 받치는 손."""
-    p.line([(2, 0), (12, 0)], skin, 6.4)
-    p.line([(5, -1), (7, -6.4)], skin, 3.6)
+    p.curve("M1 0Q8 3.4 15 -1.6", skin, 7)
+    if thumb > 0:
+        p.line([(5, 0), (9, -5)], skin, 3.6)
 
 
 def okay(p, skin, thumb=1):

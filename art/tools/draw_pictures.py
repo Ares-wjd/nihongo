@@ -14,7 +14,7 @@ def pic_nani(p):
     with p.at(24, 50, .82):
         body(p, bottom=52)
         head(p, "dot", "flat", "up", dx=4, dy=1, tilt=12)
-        arm(p, [(17, 33), (27, 46), (11, 27)], "fist", -100)
+        arm(p, [(-17, 34), (-12, 49), (7, 28)], "fist", -60)
         question(p, 4, -42, 1.05)
     p.path("M48 90C49 78 51 62 54 53C56 45 62 46 65 41C68 34 78 34 81 42C83 48 89 48 91 56C93 66 95 80 97 90"
            "C93 94 90 88 86 91C82 94 79 88 74 91C70 94 66 88 62 91C57 94 53 88 48 90Z", GRAY)
@@ -50,10 +50,10 @@ def pic_kore(p):
     with p.at(30, 34, 1):
         body(p)
         head(p, "dot", "smile", dx=5, dy=2)
-        arm(p, [(17, 33), (28, 48), (40, 38)], "flat", 0)
-        ball(p, 48, 24, 10.5)
-        arm(p, [(-17, 34), (-15, 49), (9, 40)], "point", -24)
-    ball(p, 100, 26, 5.5, gray=True)
+        arm(p, [(17, 33), (33, 48), (46, 39)], "flat", 0, thumb=-1)
+        ball(p, 55, 24.5, 11)
+        arm(p, [(-17, 34), (-17, 49), (7, 41)], "point", -22)
+    ball(p, 108, 24, 5.5, gray=True)
 
 
 def pic_ima(p):
@@ -132,13 +132,13 @@ def check(p, x, y, s, color=GREEN):
 
 
 def pic_dekiru(p):
-    arm(p, [(-17, 34), (-34, 44), (-20, 52)], "fist", 0)
     body(p)
     head(p, "dot", "grin", "sure")
-    p.line([(18, 33), (43, 35), (39, 9)], SKIN, 11.5)
-    p.oval(30, 26, 9.5, 8.5, SKIN)
-    p.curve("M24 22Q30 16.6 36 22", BROWN, 2)
-    p.line([(17, 32), (22, 33)], DGREEN, 13)
+    arm(p, [(-18, 33), (-36, 40), (-24, 49)], "fist", 30)
+    p.line([(18, 33), (42, 34), (39, 10)], SKIN, 10)
+    p.oval(31, 27.5, 7.5, 7, SKIN)
+    p.curve("M26 23.5Q31 18.6 36 23.5", BROWN, 2)
+    p.line([(17.5, 33), (23, 33.2)], DGREEN, 12)
     p.oval(38, 5, 7.4, 7.4, SKIN)
     p.curve("M34 4L42 4M34.6 7.6L41.4 7.6", BROWN, 1.5)
     check(p, -36, -8, 1.1)
@@ -148,8 +148,8 @@ def pic_daijoubu(p):
     for f in (-1, 1):
         p.line([(f * 10, 56), (f * 10, 80)], SKIN, 13)
         p.line([(f * 10, 86), (f * 15, 86)], BROWN, 8)
-    p.rect(-19, 48, 38, 16, NAVY, 4)
-    body(p, bottom=52)
+    p.rect(-22, 46, 44, 17, NAVY, 4)
+    body(p, bottom=50)
     with p.at(10, 73, rot=-28):
         p.line([(-6.5, 0), (6.5, 0)], RED, 9)
         p.line([(-6.5, 0), (6.5, 0)], CREAM, 5.6)
@@ -195,13 +195,13 @@ def pic_motto(p):
 def pic_chotto(p):
     p.line([(88, 80), (98, 90)], BLUE, 32)
     p.path("M58 42C68 34 86 42 91 60L96 78L80 93C70 92 62 86 60 78Z", SKIN, SKIN, 4)
-    p.curve("M66 43C56 20 36 17 22 35", SKIN, 13)
-    for y, x in ((53, 49), (62.5, 51), (72, 54)):
+    p.curve("M68 44C62 27 46 22 34 27L27 38", SKIN, 13)
+    for y, x in ((53, 52), (62.5, 54), (72, 57)):
         p.line([(74, y), (x, y)], SKIN, 10)
-    p.curve("M50 57.8L68 57.8M52 67.2L68 67.2", BROWN, 2)
-    p.curve("M78 80C56 92 34 84 24 63", SKIN, 13)
-    p.curve("M74 75.6Q62 80 50 78", BROWN, 2)
-    p.oval(17.5, 49.5, 4, 4, RED)
+    p.curve("M53 57.8L69 57.8M55 67.2L69 67.2", BROWN, 2)
+    p.curve("M78 80C62 90 46 84 38 76L29 62", SKIN, 13)
+    p.curve("M75 75.6Q64 80 54 77M33 20.6L36.6 26M34.6 80L39.6 76", BROWN, 2)
+    p.oval(27.6, 50, 3.2, 3.2, RED)
 
 
 def pic_namae(p):
@@ -246,14 +246,18 @@ def pic_ashita(p):
 
 
 def pic_onegai(p):
-    body(p)
-    with p.at(0, 6):
-        head(p, "closed", "flat", "worry", dy=5)
-    for f in (False, True):
-        with p.at(flip=f):
-            arm(p, [(18, 34), (27, 52), (7, 50)], "none")
-    p.path("M0 26C-4 28 -7 38 -8 48C-6 53 6 53 8 48C7 38 4 28 0 26Z", SKIN, SKIN, 3)
-    p.line([(0, 29), (0, 50)], BROWN, 1.8)
+    with p.at(98, 44, .78, flip=True):
+        body(p, OTHER, 58)
+        head(p, "dot", "flat", dx=5, dy=1, who=OTHER)
+    with p.at(28, 42, 1):
+        body(p, bottom=47)
+        with p.at(0, 34, rot=11), p.at(0, -34):
+            head(p, "closed", "open", "worry", dx=5, dy=4)
+        arm(p, [(-14, 35), (-6, 46), (24, 42)], "none")
+        p.line([(17, 34), (27, 40)], DGREEN, 10.8)
+        with p.at(31, 38, .92, rot=14):
+            p.path("M0 -18C-4 -16 -6 -8 -7 2C-5 8 5 8 7 2C6 -8 4 -16 0 -18Z", SKIN, SKIN, 3)
+            p.line([(0, -15), (0, 5)], BROWN, 1.8)
 
 
 def gift(p, x, y, s=1):
@@ -265,17 +269,17 @@ def gift(p, x, y, s=1):
 
 
 def pic_arigatou(p):
-    with p.at(80, 50, .82, flip=True):
+    with p.at(94, 50, .82, flip=True):
         body(p, OTHER, 52)
         head(p, "dot", "smile", dx=5, who=OTHER)
-        arm(p, [(17, 34), (32, 42)], "flat", 0, OTHER)
+        arm(p, [(17, 34), (30, 40)], "flat", 0, OTHER)
     with p.at(26, 48, .98):
         body(p, bottom=52)
         head(p, "happy", "open")
         gift(p, 0, 39, .95)
         arm(p, [(-18, 34), (-25, 49), (-7, 48)], "fist", 0)
         arm(p, [(18, 34), (25, 47), (9, 40)], "fist", 180)
-    heart(p, 56, 18, 9.5)
+    heart(p, 58, 20, 10.5)
 
 
 def oranges(n):
@@ -344,17 +348,15 @@ def pic_douzo(p):
 
 def pic_iie(p):
     body(p, bottom=58)
-    head(p, "closed", "frown", "worry")
+    head(p, "closed", "flat", dx=-6, dy=1)
     for f in (True, False):
         with p.at(flip=f):
-            p.line([(17, 34), (27, 55), (-17, 26)], GREEN, 15)
-            p.line([(17, 34), (27, 55), (-17, 26)], RED, 11)
-            with p.at(-18, 25, rot=-150):
+            p.line([(17, 35), (26, 55), (-15, 33)], GREEN, 15)
+            p.line([(17, 35), (26, 55), (-15, 33)], DGREEN, 10.8)
+            with p.at(-17, 32, rot=-150):
                 palm(p, SKIN, 1)
-            p.line([(-13, 28.6), (-14, 28)], RED, 11)
-    for f in (False, True):
-        with p.at(flip=f):
-            p.curve("M26 -12Q31 -2 26 8M34 -15Q41 -2 34 11", ORANGE, 3.4)
+            p.line([(-9, 36.6), (-12, 34.8)], DGREEN, 10.8)
+    arrow(p, -24, -33, 24, -33, ORANGE, 7, 10, both=True)
 
 
 def pic_sumimasen(p):
@@ -382,9 +384,9 @@ def pic_kudasai(p):
     apple(p, 71, 60, 9)
     with p.at(20, 48, .9):
         body(p, bottom=50)
-        head(p, "dot", "open", "up", dx=6, dy=0)
-        arm(p, [(16, 33), (31, 35)], "flat", -4)
-        arm(p, [(-14, 36), (-4, 50), (27, 46)], "flat", -4)
+        head(p, "dot", "open", dx=6)
+        arm(p, [(16, 33), (31, 35)], "flat", -6, thumb=-1)
+        arm(p, [(-14, 36), (-4, 50), (26, 47)], "flat", -6, thumb=-1)
 
 
 def islands(p, x, y, s):
@@ -440,12 +442,12 @@ def pic_sugoi(p):
         sparkle(p, -26, -14, 5)
         arm(p, [(-18, 34), (-25, 46), (-6, 41)], "none")
         arm(p, [(18, 34), (25, 46), (9, 41)], "none")
-        with p.at(-3, 42, 1.05, rot=-72):
-            palm(p, SKIN, -1)
-        with p.at(6, 42, .95, rot=-100):
-            p.oval(4, 0, 6, 6, SKIN)
-        p.curve("M-2 38L3 25", BROWN, 1.6)
-        p.curve("M-14 27L-18 23M17 27L21 23", ORANGE, 3)
+        for f in (False, True):
+            with p.at(8, 43, rot=16, flip=False) if not f else p.at(-8, 43, rot=-16, flip=True):
+                p.line([(0, 2), (0, -7)], SKIN, 9)
+                p.line([(-2.6, -8), (-2.6, -12)], SKIN, 3.6)
+                p.line([(2, -8), (2, -12.4)], SKIN, 3.6)
+        p.curve("M0 26L0 21M-13 27L-17 22M13 27L17 22", ORANGE, 3)
 
 
 def pic_jikan(p):
@@ -478,11 +480,11 @@ def pic_tsukuru(p):
     p.line([(79, 81), (79, 82)], BROWN, 4)
     with p.at(30, 34, 1):
         arm(p, [(-16, 35), (-10, 50), (17, 46)], "fist", 0)
-    with p.at(56, 18, 1, rot=38):
+    with p.at(64, 24, 1, rot=38):
         hammer(p)
     with p.at(30, 34, 1):
-        arm(p, [(17, 33), (34, 22), (28, -12)], "none")
-        p.oval(26, -16, 6.4, 6.4, SKIN)
+        arm(p, [(16, 34), (33, 30), (34, -6)], "none")
+        p.oval(34, -10, 6.4, 6.4, SKIN)
 
 
 def pic_yasui(p):
@@ -515,6 +517,9 @@ def chair(p, gray=False):
 def pic_iru(p):
     with p.at(14, 60, .92):
         chair(p, True)
+    for i in range(10):  # 빈자리: 사람이 있어야 할 자리의 점선
+        a = math.radians(36 * i)
+        p.line([(14 + 15 * math.cos(a), 6 + 15 * math.sin(a)), (14 + 15 * math.cos(a + .24), 6 + 15 * math.sin(a + .24))], GRAY, 3)
     with p.at(70, 60, 1.16):
         chair(p)
     with p.at(70, 18, .92):
@@ -522,14 +527,16 @@ def pic_iru(p):
             p.line([(f * 9, 48), (f * 11, 56), (f * 11, 74)], NAVY, 13)
             p.line([(f * 11, 81), (f * 15, 81)], BROWN, 8)
         body(p, bottom=50)
-        head(p, "dot", "smile")
-        for f in (False, True):
-            with p.at(flip=f):
-                arm(p, [(18, 34), (23, 46), (13, 51)], "fist", 120)
+        head(p, "happy", "open")
+        arm(p, [(-18, 34), (-23, 46), (-13, 51)], "fist", 60)
+        arm(p, [(18, 34), (32, 36), (33, 14)], "palm", -86, thumb=-1)
 
 
 def pic_mou(p):
-    with p.at(74, 34):
+    p.line([(-20, 28), (-20, 96)], DGRAY, 5)
+    p.oval(-20, 20, 12, 12, GRAY)
+    p.rect(-27, 14, 14, 10, DGRAY, 3)
+    with p.at(82, 28, .8):
         p.rect(-22, 26, 9, 14, DGRAY, 3)
         p.rect(13, 26, 9, 14, DGRAY, 3)
         p.rect(-27, -34, 54, 66, YELLOW, 8)
@@ -540,32 +547,32 @@ def pic_mou(p):
         p.rect(14, 13, 9, 9, DRED, 3)
         p.rect(-9, 14, 18, 8, CREAM, 2)
         p.rect(-29, 25, 58, 7, DGRAY, 3)
-    for x, y, r in ((52, 88, 6), (61, 84, 4.6), (43, 92, 4.4)):
+    for x, y, r in ((77, 71, 6), (66, 77, 5), (57, 83, 4)):
         p.oval(x, y, r, r, GRAY)
-    with p.at(8, 46, .84):
-        p.line([(-7, 46), (-22, 58), (-36, 54)], NAVY, 11)
-        p.line([(-38, 53), (-39, 59)], BROWN, 7)
-        p.line([(7, 46), (17, 58), (12, 72)], NAVY, 11)
-        p.line([(12, 76), (19, 76)], BROWN, 7)
+    with p.at(16, 43, .84):
+        legs(p, 46, 12)
         body(p, bottom=48)
-        head(p, "dot", "gasp", "worry", dx=6)
-        arm(p, [(-16, 34), (-32, 42), (-38, 30)], "fist", 0)
-        arm(p, [(16, 33), (34, 26)], "palm", -20, thumb=1)
+        head(p, "dot", "wavy", "worry", dx=6)
+        arm(p, [(-17, 34), (-25, 46), (-22, 52)], "fist", 90)
+        arm(p, [(16, 33), (32, 28)], "palm", -14, thumb=1)
 
 
 def pic_dou(p):
-    body(p, bottom=60)
-    head(p, "dot", "wavy", "worry", dy=3, tilt=-7)
-    for f in (False, True):
-        with p.at(flip=f):
-            p.line([(18, 34), (33, 50), (20, 47)], DGREEN, 10.8)
-    p.oval(0, 45, 17, 14, RED)
-    p.curve("M-14 40Q0 28 13 41M-15 47Q-2 36 14 50M-10 55Q-6 38 6 33M-2 58Q0 44 12 38M-14 43Q-4 56 10 54", DRED, 2)
-    p.curve("M8 57C18 64 26 54 32 62C36 68 26 70 27 64", RED, 2.6)
-    p.curve("M-10 56C-20 66 -28 56 -33 63C-36 68 -27 71 -28 65", RED, 2.6)
-    p.oval(18, 46, 6, 6, SKIN)
-    p.oval(-18, 46, 6, 6, SKIN)
-    question(p, 34, -10, 1.25)
+    with p.at(0, 0, 1):
+        body(p, bottom=60)
+        head(p, "dot", "wavy", "up", dx=5, dy=-1, tilt=9)
+        for f in (False, True):
+            with p.at(flip=f):
+                p.line([(18, 34), (31, 50), (20, 47)], DGREEN, 10.8)
+        p.oval(0, 45, 17, 14, RED)
+        p.curve("M-14 40Q0 28 13 41M-15 47Q-2 36 14 50M-10 55Q-6 38 6 33M-2 58Q0 44 12 38M-14 43Q-4 56 10 54", DRED, 2)
+        p.curve("M-10 56C-20 66 -28 56 -33 63C-36 68 -27 71 -28 65", RED, 2.6)
+        p.oval(18, 46, 6, 6, SKIN)
+        p.oval(-18, 46, 6, 6, SKIN)
+    question(p, 46, -4, 1.35)
+    arrow(p, 41, 46, 54, 46, ORANGE, 6, 8)
+    p.oval(74, 46, 13, 13, GRAY)  # 바라는 모양: 가지런히 감긴 실
+    p.curve("M64 40Q74 47 84 40M62.4 46Q74 54 85.6 46M65 53Q74 60 83 53", DGRAY, 2.2)
 
 
 def pic_yoku(p):
