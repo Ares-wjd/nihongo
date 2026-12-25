@@ -114,8 +114,8 @@ class WordBookTest {
     @Test
     fun `단어의 그림이 앱에 든 묶음에서 열린다`() {
         val pictured = words.filter { it.image != null }
-        assertEquals(30, pictured.size)
-        assertEquals(30, book.pack.pictureCount)
+        assertEquals(39, pictured.size)
+        assertEquals(39, book.pack.pictureCount)
         for (word in words) assertEquals(word.word, word.image != null, book.pack.picture(word.id) != null)
     }
 
