@@ -35,7 +35,10 @@ import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
+import io.github.ares_wjd.nihongo.study.MatchPick
+import io.github.ares_wjd.nihongo.study.MatchSide
 import io.github.ares_wjd.nihongo.study.QuestionType
+import io.github.ares_wjd.nihongo.words.TOPICS
 import io.github.ares_wjd.nihongo.study.RelearnWord
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingQuiz
@@ -150,6 +153,19 @@ class AllScreensTest : AppScreens() {
         assertTrue(model!!.screens.value.last() is Screen.PracticeDone)
         shown("자유 연습 끝", false)
         tap("마치기")
+        model!!.startMatch(TOPICS.toSet())
+        rule.waitForIdle()
+        model!!.match.value!!.board.words.take(3).let { (a, b) ->
+            for (pick in listOf(MatchPick(MatchSide.WORD, a), MatchPick(MatchSide.MEANING, a), MatchPick(MatchSide.WORD, b))) model!!.pickMatch(pick)
+            rule.waitForIdle()
+            shown("짝 맞추기", false)
+            model!!.pickMatch(MatchPick(MatchSide.WORD, b))
+        }
+        model!!.match.value!!.board.words.forEach { id -> MatchSide.entries.forEach { model!!.pickMatch(MatchPick(it, id)) } }
+        rule.waitForIdle()
+        shown("짝 맞추기(다 이었을 때)", false)
+        model!!.home()
+        rule.waitForIdle()
 
         tap("기록")
         shown("기록", false)
@@ -251,7 +267,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(34, shots.size)
+        assertEquals(36, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 

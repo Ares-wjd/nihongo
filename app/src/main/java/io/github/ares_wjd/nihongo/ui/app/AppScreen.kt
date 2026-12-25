@@ -123,7 +123,12 @@ fun AppScreen(model: AppModel) {
                 Screen.PracticeSetup -> {
                     TopBar("자유 연습", model)
                     val topics by model.topics.collectAsState()
-                    topics?.let { PracticeSetupScreen(it, model::startPractice) }
+                    topics?.let { PracticeSetupScreen(it, model::startPractice, model::startMatch) }
+                }
+                Screen.Match -> {
+                    TopBar("짝 맞추기", model)
+                    val match by model.match.collectAsState()
+                    match?.let { MatchScreen(it, model::pickMatch, model::clearWrong, model::nextMatch, model::home) }
                 }
                 Screen.RecordBook -> {
                     TopBar("기록", model)

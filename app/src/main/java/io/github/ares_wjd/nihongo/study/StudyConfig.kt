@@ -72,6 +72,9 @@ data class StudyConfig(
     val moreTiles: Double = 2.0,
     val moreTilesFrom: Stage = Stage.REVIEW_3,
 
+    // 짝 맞추기 한 판의 쌍 수
+    val matchPairs: Int = 5,
+
     // 가나 쓰기는 이 글자 수까지만
     val kanaWriteMaxLength: Int = 5,
 
