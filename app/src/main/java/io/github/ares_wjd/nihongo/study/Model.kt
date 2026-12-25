@@ -46,7 +46,7 @@ data class RelearnWord(
     val fromDay: Long,
 )
 
-/** 공부한 날의 시작 상태. 그날 첫 답을 할 때 한 번 쓴다. 공부하지 않은 날은 없다. */
+/** 공부한 날. 그날 첫 답을 할 때 시작 상태를 쓰고, 오늘 몫을 끝내면 [finished]만 고친다. 공부하지 않은 날은 없다. */
 @Entity(tableName = "study_day")
 data class DayRecord(
     @PrimaryKey val day: Long,
@@ -54,9 +54,14 @@ data class DayRecord(
     val scheduledReviews: Int,
     /** 그날의 하루 몫(목표 분 × 6). 목표를 바꿔도 지난날의 판단이 바뀌지 않게 함께 남긴다. */
     val reviewLimit: Int,
+    /** 오늘 몫을 한 번이라도 끝냈는지. null은 이 값을 적기 전(0.4.2까지)에 공부한 날이라 알 수 없다. */
+    val finished: Boolean? = false,
 ) {
     val isBusy: Boolean get() = scheduledReviews > reviewLimit
 }
+
+/** 이번 주 표시에 쓰는 하루의 결과. */
+enum class DayMark { NONE, STARTED, FINISHED }
 
 /** 이 기록이 시험판 번호에 연결된 것인지 정식판 번호에 연결된 것인지. 한 줄만 있다. */
 @Entity(tableName = "record_info")

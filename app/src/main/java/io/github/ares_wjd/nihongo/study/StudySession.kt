@@ -115,7 +115,11 @@ class StudySession internal constructor(
     /** 지금 풀 것. 넘기기 전에는 같은 것을 돌려준다. 끝났으면 null. */
     override fun next(): StudyItem? {
         while (current == null) {
-            val item = pick() ?: return null
+            val item = pick()
+            if (item == null) {
+                engine.finishIfDone(day) // 마지막 문제를 듣기로 남겨 두었을 때
+                return null
+            }
             if (item is Question && item.type == QuestionType.LISTENING_CHOICE && listeningMode == ListeningMode.LATER && !listeningOnly) {
                 postpone(checkNotNull(active))
             } else {
@@ -203,6 +207,13 @@ class StudySession internal constructor(
 
     /** 뜻 쓰기는 [MeaningTyping]이 준 점수로 답한다. */
     override fun answer(rating: Rating, durationMillis: Long, at: Instant): AnswerResult {
+        val result = record(rating, durationMillis, at)
+        // 마지막 답을 하는 순간 끝낸 날이 된다. 답 화면에서 앱을 꺼도 남는다.
+        if (remaining == 0) engine.finishIfDone(day)
+        return result
+    }
+
+    private fun record(rating: Rating, durationMillis: Long, at: Instant): AnswerResult {
         require(rating != Rating.EASY) { "EASY는 이미 알아요에서만 쓴다" }
         val question = current as? Question ?: error("문제가 아님: $current")
         if (question.source == AnswerSource.KNOWN_CHECK) return answerKnownCheck(question, rating, durationMillis, at)

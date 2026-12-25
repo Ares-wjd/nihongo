@@ -8,6 +8,7 @@ import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.data.WordBook
+import io.github.ares_wjd.nihongo.study.DayMark
 import io.github.ares_wjd.nihongo.study.DaySummary
 import io.github.ares_wjd.nihongo.study.MatchBoard
 import io.github.ares_wjd.nihongo.study.MatchGame
@@ -52,7 +53,7 @@ enum class StudyKind { TODAY, MORE_REVIEWS, EXTRA, LISTENING }
 
 data class TodayData(val today: Today, /** 월요일부터 */ val week: List<WeekDay>)
 
-data class WeekDay(val name: String, val studied: Boolean, val isToday: Boolean)
+data class WeekDay(val name: String, val mark: DayMark, val isToday: Boolean)
 
 /** 주제와 배운 단어 수(오늘 연습할 수 있는 것) */
 data class TopicCount(val topic: String, val words: Int)
@@ -274,10 +275,11 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         val day = graph.today()
         val engine = graph.engine()
         val monday = LocalDate.ofEpochDay(day).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
-        val studied = engine.studiedDays(monday..monday + 6)
+        val today = engine.today(day) // 끝낸 날인지가 여기서 정해지므로 먼저
+        val marks = engine.marks(monday..monday + 6, day)
         mutableToday.value = TodayData(
-            today = engine.today(day),
-            week = "월화수목금토일".mapIndexed { i, name -> WeekDay(name.toString(), monday + i in studied, monday + i == day) },
+            today = today,
+            week = "월화수목금토일".mapIndexed { i, name -> WeekDay(name.toString(), marks[monday + i] ?: DayMark.NONE, monday + i == day) },
         )
     }
 
@@ -295,7 +297,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     fun openRecords() {
         mutableRecords.value = null
         push(Screen.RecordBook)
-        work { mutableRecords.value = graph.engine().records(graph.today()) }
+        work { mutableRecords.value = graph.engine().records(graph.today(), laterGoalMinutes = graph.settings.chosenGoal) }
     }
 
     fun openRules() = push(Screen.Rules)

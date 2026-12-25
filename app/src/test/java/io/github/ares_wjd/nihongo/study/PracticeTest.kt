@@ -94,8 +94,8 @@ class PracticeTest {
         assertEquals(DayResult(DAY0 + 1, 0, 0), records.days[1])
         assertEquals(DayResult(DAY0, 10, 9), records.days[2])
         assertEquals(200, records.notStarted + records.stages.values.sum())
-        assertEquals((DAY0 + 3..DAY0 + 9).toList(), records.upcoming.map { it.first })
-        assertEquals(store.dueCounts(DAY0 + 3..DAY0 + 9).values.sum(), records.upcoming.sumOf { it.second })
-        assertEquals(setOf(DAY0, DAY0 + 2), engine.studiedDays(DAY0 - 3..DAY0 + 3))
+        assertEquals((DAY0 + 3..DAY0 + 9).toList(), records.upcoming.map { it.day })
+        assertEquals(store.dueCounts(DAY0 + 3..DAY0 + 9).values.sum(), records.upcoming.sumOf { it.scheduled })
+        assertEquals(mapOf(DAY0 to DayMark.FINISHED, DAY0 + 2 to DayMark.FINISHED), engine.marks(DAY0 - 3..DAY0 + 3, today = DAY0 + 2))
     }
 }

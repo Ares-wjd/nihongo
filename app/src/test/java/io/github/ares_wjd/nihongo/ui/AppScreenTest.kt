@@ -213,7 +213,7 @@ class AppScreenTest : AppScreens() {
         rule.saveScreen("app_done")
         tap("마치기")
         rule.onNodeWithText("오늘 완료").assertIsDisplayed()
-        rule.onNodeWithText("이번 주 공부한 날 1일").assertExists()
+        rule.onNodeWithText("이번 주 끝낸 날 1일").assertExists()
         assertNull(model!!.study)
         tap("새 단어 5개 더 하기")
         studyAll()
@@ -358,10 +358,38 @@ class AppScreenTest : AppScreens() {
     }
 
     @Test
+    fun `이번 주와 앞으로 7일은 화면 읽기로도 구분된다`() {
+        app.now += Duration.ofDays(3) // 목요일
+        val day = { ago: Int, finished: Boolean? -> app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - ago, 10, 60, finished)) }
+        day(3, true); day(2, false); day(1, null)
+        repeat(4) { save(101 + it, today + 2) }
+        open()
+        for (theme in io.github.ares_wjd.nihongo.data.AppTheme.entries) {
+            this.theme = theme
+            rule.waitForIdle()
+            rule.onNodeWithText("이번 주 끝낸 날 2일").assertExists()
+            for (text in listOf("월요일 끝냄", "화요일 하다 멈춤", "수요일 끝냄", "목요일 공부 안 함")) rule.onNodeWithContentDescription(text).assertExists()
+        }
+        tap("시작")
+        model!!.study!!.run { cardSeen(state.value) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("닫기").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("목요일 공부 안 함").assertExists() // 카드만 보고 닫았다.
+        model!!.openRecords()
+        rule.waitForIdle()
+        rule.onNodeWithText("연한 막대는 매일 오늘 몫을 끝낼 때 늘어날 복습이에요.").assertExists()
+        val soon = app.graph.engine().records(today).upcoming[1]
+        assertEquals(4, soon.scheduled)
+        assertTrue(soon.expected > 4)
+        rule.onNodeWithContentDescription("${io.github.ares_wjd.nihongo.ui.app.shortDate(today + 2)} 약 ${soon.expected}개, 이미 잡힌 복습 4개").assertExists()
+    }
+
+    @Test
     fun `화면을 그림으로 남긴다`() {
         repeat(24) { save(101 + it, today) }
         app.now += Duration.ofDays(3)
-        listOf(1L, 2L, 3L).forEach { app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - it, 10, 60)) }
+        listOf(1L, 2L, 3L).forEach { app.graph.store.saveDay(io.github.ares_wjd.nihongo.study.DayRecord(today - it, 10, 60, finished = true)) }
         open(dark = true)
         rule.saveScreen("app_today_dark")
         listOf(Tab.WORDS, Tab.SETTINGS).forEach { model!!.select(it); rule.waitForIdle(); rule.saveScreen("app_${it.name.lowercase()}_dark") }
