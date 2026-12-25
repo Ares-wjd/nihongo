@@ -50,6 +50,8 @@ data class Records(
     val stages: Map<Stage, Int>,
     val notStarted: Int,
     val upcoming: List<Upcoming>,
+    /** 가장 길었던 연속 학습 일수. 공부한 적이 없으면 0 */
+    val bestStreak: Int,
 )
 
 /** 하루 동안 공부한 결과. */
@@ -229,13 +231,28 @@ class StudyEngine(
             stages = Stage.entries.drop(1).associateWith { s -> states.count { it.stage == s } },
             notStarted = catalog.orderedIds.size - states.size,
             upcoming = Forecast(store, catalog, config).reviews(day, goalMinutes, laterGoalMinutes, ahead).mapIndexed { i, expected -> Upcoming(day + 1 + i, counts[day + 1 + i] ?: 0, expected) },
+            bestStreak = streak(day).best,
         )
     }
 
-    /** [days] 가운데 공부한 날의 결과. 공부하지 않은 날은 없다. 끝냈는지 적기 전에 공부한 날은 끝낸 것으로 보되, 아직 할 것이 남은 [today]는 아니다. */
-    fun marks(days: LongRange, today: Long): Map<Long, DayMark> =
-        store.daysBefore(days.last + 1, (days.last - days.first + 1).toInt()).filter { it.day in days }
-            .associate { it.day to if (it.finished ?: (it.day != today)) DayMark.FINISHED else DayMark.STARTED }
+    /** 연속 학습. 끝낸 날과 하다 멈춘 날을 모두 센다. 자유 연습만 한 날은 공부한 날이 아니다. */
+    fun streak(today: Long): Streak = Streak.of(store.daysBefore(today + 1, Int.MAX_VALUE).map { it.day }, today, config)
+
+    /**
+     * [days]의 하루하루. 공부하지 않은 날 가운데 [streak]에서 유지권을 쓴 날은 [DayMark.RESTED].
+     * 끝냈는지 적기 전에 공부한 날은 끝낸 것으로 보되, 아직 할 것이 남은 [today]는 아니다.
+     */
+    fun marks(days: LongRange, today: Long, streak: Streak = streak(today)): List<DayMark> {
+        val studied = store.daysBefore(days.last + 1, (days.last - days.first + 1).toInt()).associateBy { it.day }
+        return days.map { day ->
+            val record = studied[day]
+            when {
+                record != null -> if (record.finished ?: (day != today)) DayMark.FINISHED else DayMark.STARTED
+                day in streak.restedDays -> DayMark.RESTED
+                else -> DayMark.NONE
+            }
+        }
+    }
 
     fun answerPractice(wordId: Int, type: QuestionType, rating: Rating, durationMillis: Long, day: Long, at: Instant) =
         store.transaction {

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.ares_wjd.nihongo.backup.ReleasedDatabase
 import io.github.ares_wjd.nihongo.study.AnswerSource
+import io.github.ares_wjd.nihongo.study.DayMark
 import io.github.ares_wjd.nihongo.study.ListeningMode
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.finish
@@ -39,7 +40,7 @@ class ReleasedDatabaseTest {
                 check("공부한 날", store.day(20_000)!!.run { scheduledReviews == 12 && reviewLimit == 60 && finished == null })
                 // 0.4.2까지는 끝냈는지 적지 않았다. 지난날은 끝낸 것으로 본다.
                 val engine = io.github.ares_wjd.nihongo.study.StudyEngine(store, io.github.ares_wjd.nihongo.study.FakeCatalog(300), 10)
-                check("이번 주", engine.marks(19_999L..20_001L, today = 20_001) == mapOf(20_000L to io.github.ares_wjd.nihongo.study.DayMark.FINISHED))
+                check("이번 주", engine.marks(19_999L..20_001L, today = 20_001) == listOf(DayMark.NONE, DayMark.FINISHED, DayMark.NONE) && engine.streak(20_001).days == 1)
                 check("듣기", store.listeningMode(20_000) == ListeningMode.LATER && store.postponed().single().wordId == 8)
                 check("쓴 답", store.unlistedAnswers().single().text == "쓴 말")
                 check("메모", store.memo(7) == "메모")
