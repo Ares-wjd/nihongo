@@ -9,7 +9,7 @@ class WordCheckTest {
     private val good = WordOrder(emptyList()).renumber((1..12).map { word(it, TOPICS[it % TOPICS.size]) })
 
     private fun check(words: List<Word>, edition: Edition = Edition.TRIAL, previous: WordFile? = null, groups: List<ConfusableGroup> = emptyList()) =
-        WordCheck.check(WordFile(edition, words), groups, previous)
+        WordCheck.check(WordFile(edition, words, dataVersion = 2), groups, previous)
 
     private fun changed(id: Int, change: (Word) -> Word) = good.map { if (it.id == id) change(it) else it }
 

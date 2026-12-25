@@ -32,6 +32,7 @@ import io.github.ares_wjd.nihongo.backup.BackupState
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.remind.ReminderState
@@ -51,12 +52,16 @@ import io.github.ares_wjd.nihongo.words.ExampleSource
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordPack
 import java.io.File
+import java.time.LocalDate
 import java.time.ZoneId
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState,
+    val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
 )
+
+/** 지금 쓰는 단어 자료를 만든 날과 단어 수. */
+data class WordsInfo(val date: LocalDate, val count: Int)
 
 interface SettingsActions : BackupActions, ReminderActions {
     fun chooseGoal(minutes: Int)
@@ -101,9 +106,10 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
             Note("쓴 글씨는 저장하거나 보내지 않아요. 인식에 쓰는 구글 ML Kit는 기기 정보와 사용 통계를 구글에 보내요.")
         }
         Section("구글 드라이브 저장") { BackupSection(state.backup, state.zone, actions) }
-        Section("앱 업데이트") {
-            Note("지금 버전 ${state.version}")
-            Update(state.update, actions)
+        Section("업데이트") {
+            Note("앱 버전 ${state.version}")
+            state.words?.run { Note("단어 자료 ${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일, ${count}개") }
+            Update(state.update, state.wordUpdate, actions)
         }
         Column {
             LinkRow("복습 규칙", actions::openRules)
@@ -149,24 +155,40 @@ private fun InkButton(state: InkData, actions: SettingsActions) = when (state) {
     }
 }
 
-/** 결과는 버튼 아래 글로만 알린다. */
+/** 버튼 하나가 앱과 단어를 함께 확인한다. 결과는 버튼 아래 글로만 알린다. */
 @Composable
-private fun Update(state: UpdateState, actions: SettingsActions) {
-    val busy = state is UpdateState.Checking || state is UpdateState.Downloading
-    SubButton("새 버전 확인", actions::checkUpdate, enabled = !busy)
-    when (state) {
-        UpdateState.Idle -> Unit
-        UpdateState.Checking -> Note("확인하는 중이에요.")
-        UpdateState.UpToDate -> Note("최신이에요.")
-        is UpdateState.Available -> SubButton("새 버전 받기 (${state.release.version})", { actions.download(state.release) })
-        is UpdateState.Downloading -> Note(state.progress?.let { "내려받는 중 ${(it * 100).toInt()}%" } ?: "내려받는 중")
-        is UpdateState.Ready -> SubButton("설치하기 (${state.version})", { actions.install(state.apk) })
-        is UpdateState.Failed -> {
-            Note(if (state.release == null) "확인하지 못했어요." else "내려받지 못했어요.")
-            QuietButton("다시 시도", { state.release?.let(actions::download) ?: actions.checkUpdate() })
+private fun Update(app: UpdateState, words: WordUpdateState, actions: SettingsActions) {
+    val checking = app is UpdateState.Checking || words == WordUpdateState.Checking
+    SubButton("업데이트 확인", actions::checkUpdate, enabled = !checking && app !is UpdateState.Downloading && words !is WordUpdateState.Downloading)
+    when {
+        checking -> Note("확인하는 중이에요.")
+        app is UpdateState.Available -> SubButton("새 버전 받기 (${app.release.version})", { actions.download(app.release) })
+        app is UpdateState.Downloading -> Note(app.progress?.let { "내려받는 중 ${percent(it)}" } ?: "내려받는 중")
+        app is UpdateState.Ready -> SubButton("설치하기 (${app.version})", { actions.install(app.apk) })
+        app is UpdateState.Failed && app.release != null -> {
+            Note("내려받지 못했어요.")
+            QuietButton("다시 시도", { actions.download(app.release) })
+        }
+        // 여기부터는 앱이 최신이거나 앱만 확인하지 못한 때다.
+        else -> {
+            if (app is UpdateState.Failed && words != WordUpdateState.Failed) Note("앱의 새 버전은 확인하지 못했어요.")
+            when (words) {
+                WordUpdateState.Idle, WordUpdateState.Checking -> Unit
+                WordUpdateState.UpToDate -> Note(if (app is UpdateState.Failed) "단어는 최신이에요." else "최신이에요.")
+                is WordUpdateState.Downloading -> Note("새 단어를 받는 중 ${percent(words.progress)}")
+                WordUpdateState.Waiting -> Note("새 단어를 받았어요. 하던 공부가 끝나면 바뀌어요.")
+                is WordUpdateState.Changed -> Note("새 단어로 바꿨어요. 이제 ${words.words}개예요.")
+                WordUpdateState.NeedsApp -> Note("새 단어를 쓰려면 앱을 먼저 업데이트해야 해요.")
+                WordUpdateState.Failed -> {
+                    Note(if (app is UpdateState.Failed) "확인하지 못했어요." else "단어를 받지 못했어요. 쓰던 단어는 그대로예요.")
+                    QuietButton("다시 시도", actions::checkUpdate)
+                }
+            }
         }
     }
 }
+
+private fun percent(progress: Float) = "${(progress * 100).toInt()}%"
 
 /** 단어와 예문의 출처. [notices]는 THIRD_PARTY_NOTICES.md의 내용. */
 @Composable

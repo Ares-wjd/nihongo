@@ -21,6 +21,9 @@ import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.ink.KanaRecognizer
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
+import io.github.ares_wjd.nihongo.data.AppUpdate
+import io.github.ares_wjd.nihongo.data.WordStore
+import io.github.ares_wjd.nihongo.data.WordUpdate
 import io.github.ares_wjd.nihongo.study.StudyConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +62,7 @@ class FakeRecognizer(state: InkData = InkData.Missing) : KanaRecognizer {
 }
 
 /** 실제 단어 파일과 메모리 DB로 만든 앱. 시계는 직접 돌린다. */
-class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null, /** 파일 DB. 드라이브에 저장할 때 필요하다. */ file: Boolean = false, config: StudyConfig = StudyConfig()) {
+class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null, /** 파일 DB. 드라이브에 저장할 때 필요하다. */ file: Boolean = false, config: StudyConfig = StudyConfig(), /** 받을 단어를 올려 둔 곳 */ wordAddress: String = "http://127.0.0.1:1", /** 앱의 최신 릴리스 */ appAddress: String = "http://127.0.0.1:1/latest") {
     val context: Context = ApplicationProvider.getApplicationContext()
     val speaker = FakeSpeaker(voice)
     val login = FakeLogin(Login.Failed)
@@ -68,9 +71,10 @@ class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 
     var now: Instant = before?.now ?: Instant.parse("2027-01-04T10:00:00Z")
     var elapsed = 0L
     private val db: StudyDatabase = before?.db ?: if (file) Room.databaseBuilder(context, StudyDatabase::class.java, "test.db").allowMainThreadQueries().build() else Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build()
+    private val words = WordStore(context)
     val graph = AppGraph(
         context, worker = if (file) OTHER_THREAD else Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
-        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate, config = config,
+        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate, config = config, wordStore = words, wordUpdate = WordUpdate(words, wordAddress), update = AppUpdate(context, appAddress),
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     fun close() {
