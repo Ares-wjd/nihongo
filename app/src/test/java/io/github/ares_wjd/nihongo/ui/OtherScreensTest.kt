@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import io.github.ares_wjd.nihongo.data.WordServer
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
 import io.github.ares_wjd.nihongo.ui.app.sourceLines
 import io.github.ares_wjd.nihongo.words.ExampleSource
@@ -47,9 +48,11 @@ class OtherScreensTest : AppScreens() {
             rule.waitForIdle()
             return model!!.words.value!!.rows.map { it.word.word }
         }
-        assertEquals(listOf("電話"), found("でんわ"))
-        assertEquals(listOf("ホテル"), found("ほてる")) // 히라가나로도 찾는다.
-        assertEquals(listOf("学校"), found("학교"))
+        val all = WordServer.FILE.words
+        fun reads(kana: String) = all.filter { kana in it.kana }.map { it.word }
+        assertEquals(reads("でんわ").also { assertTrue("電話" in it) }, found("でんわ"))
+        assertEquals(reads("ホテル").also { assertTrue("ホテル" in it) }, found("ほてる")) // 히라가나로도 찾는다.
+        assertEquals(all.filter { w -> w.meanings.any { "학교" in it } }.map { it.word }.also { assertTrue("学校" in it) }, found("학교"))
         assertTrue(found("없는말").isEmpty())
         rule.onNodeWithText("찾는 단어가 없어요").assertExists()
         found("")
@@ -139,11 +142,13 @@ class OtherScreensTest : AppScreens() {
         assertEquals(plain(sources.replace(address, "").replace("(?m)^- ".toRegex(), "").replace(" / ", " ")), plain(lines.joinToString("") { it.first }))
         assertEquals(8, lines.count { it.second != null })
         shows("CC BY 2.0 FR 라이선스 열기")
-        shows("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 6개는 이 앱이 만든 것이에요.")
+        val own = WordServer.FILE.words.count { it.example!!.source !is ExampleSource.Tatoeba }
+        assertTrue(own > 0)
+        shows("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 ${own}개는 이 앱이 만든 것이에요.")
         val notices = app.context.assets.open("notices.md").bufferedReader().use { it.readText() }
         assertTrue("py-fsrs" in notices && "MIT License" in notices && "Permission is hereby granted" in notices)
         assertTrue("Copyright (c) 2022-4, Adam Nohejl\nAll rights reserved.\n" in notices && "Neither the name of the copyright holder" in notices && "BSD 3-Clause" in notices)
-        assertEquals(294, app.graph.book.words.count { it.example!!.source is ExampleSource.Tatoeba })
+        assertEquals(own, app.graph.book.words.count { it.example!!.source !is ExampleSource.Tatoeba })
     }
 
     @Test

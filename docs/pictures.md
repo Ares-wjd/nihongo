@@ -26,7 +26,7 @@
 - 원본 `art/pictures/pic_이름.svg`(path만). 빌드할 때 모양과 색을 함께 단어 묶음에 넣음(`docs/words.md` 묶음에 든 그림). 앱의 `res/drawable`에는 단어 그림이 없음.
 - 이름은 `pic_`와 영문 소문자, 숫자, `_`. 보통 읽는 법의 로마자로 짓지만(コーヒー → koohii) 달라도 됨.
 - 단어 파일의 `image` 칸에 확장자 없이 적음. 여러 단어가 같은 그림을 써도 되고(僕와 私) 묶음에는 한 번만 들어감.
-- `art/waiting/finished-pictures.json`: 검사를 마쳤지만 단어가 아직 앱에 없는 그림 323장. 단어가 앱에 들어갈 때 form과 kana로 맞춰(order는 앱의 번호와 다름) svg를 `art/pictures/`로 옮겨 씀. 파일이 크니 스크립트로만 다룸.
+- `art/waiting/finished-pictures.json`: 검사를 마쳤지만 단어가 아직 앱에 없는 그림 119장. 단어가 앱에 들어갈 때 form과 kana로 맞춰(order는 앱의 번호와 다름) svg를 `art/pictures/`로 옮겨 씀. 파일이 크니 스크립트로만 다룸.
 - `art/no-picture.csv`: 그림 없이 확정된 단어. 여기 있는 단어는 그림 없이 확정된 것이니 다시 그리거나 검토하지 말고, 새로 확정되면 한 줄 더할 것. 앱에는 보이지 않음.
 - 어느 단어도 쓰지 않게 된 그림은 지우지 않고 `art/waiting/`으로 옮김.
 - 젤리 테마의 고양이(`res/drawable/deco_cat.xml`)는 화면 장식이라 앱에 따로 있음. `pic_neko`를 고쳐도 바뀌지 않음.

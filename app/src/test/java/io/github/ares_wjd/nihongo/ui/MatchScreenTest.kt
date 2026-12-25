@@ -104,7 +104,8 @@ class MatchScreenTest : AppScreens() {
 
     @Test
     fun `뜻이나 비슷한말이 겹치는 단어는 한 판에 없고 배운 단어만 나온다`() {
-        val learned = (1..300).filter { it % 3 != 0 }
+        val every = app.graph.book.orderedIds
+        val learned = every.filter { it % 3 != 0 }
         learned.forEach { save(it, today + 5) }
         save(1, today) // 오늘 복습이 남은 단어
         open()
@@ -119,7 +120,7 @@ class MatchScreenTest : AppScreens() {
             model!!.nextMatch()
         }
         // 네(はい)와 넷(四)처럼 겹치는 짝이 자료에 정말 있다.
-        assertTrue((1..300).any { a -> (1 until a).any { b -> app.graph.book.judge.sharesMeaning(a, b) } })
+        assertTrue(every.any { a -> (1 until a).any { b -> app.graph.book.judge.sharesMeaning(a, b) } })
     }
 
     @Test

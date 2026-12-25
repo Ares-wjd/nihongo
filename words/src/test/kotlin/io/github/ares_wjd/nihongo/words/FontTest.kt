@@ -88,12 +88,13 @@ class FontTest {
         assertEquals(setOf("zen_maru_gothic_medium", "zen_maru_gothic_bold", "klee_one_semibold", "gowun_batang_regular", "gowun_batang_bold", "jua_regular"), themed.keys)
         val source = File("../app/src/main/java").walk().filter { it.extension == "kt" }.joinToString("") { it.readText() }
         val shown = "\"([^\"\\n]*)\"".toRegex().findAll(source).joinToString("") { it.groupValues[1] }.filterNot { it in "丨亻丿∠√" }
+        val lookMissing = Regex("missing = \"([^\"]+)\"").findAll(source).single().groupValues[1].map { "$it" }.toSet()
         val all = listOf("words.json", "forms.json").joinToString("") { File("data/$it").readText() } + shown
         for ((name, font) in themed) {
             val japanese = name.startsWith("zen") || name.startsWith("klee")
             val mine = all.filter { isJapanese(it.code) == japanese }
-            // Jua에 없는 두 글자는 기본 글꼴로 쓴다. 단어가 늘어 다른 글자가 나오면 ui/theme/Look.kt의 missing과 여기에 더한다.
-            assertEquals(name, if (name == "jua_regular") listOf("·", "`") else emptyList(), missing(font, mine).sorted().reversed())
+            // Jua에 없는 글자는 기본 글꼴로 쓴다. 단어가 늘어 다른 글자가 나오면 ui/theme/Look.kt의 missing에 더한다.
+            assertEquals(name, if (name == "jua_regular") lookMissing else emptySet(), missing(font, mine).toSet())
         }
     }
 

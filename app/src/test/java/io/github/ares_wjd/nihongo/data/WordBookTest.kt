@@ -62,9 +62,10 @@ class WordBookTest {
     }
 
     @Test
-    fun `정식판 300개는 두 번호가 같고 순서대로 나온다`() {
+    fun `정식판 단어는 파일의 것이 모두 있고 두 번호가 같으며 순서대로 나온다`() {
         assertEquals(Edition.RELEASE, book.edition)
-        assertEquals((1..300).toList(), book.orderedIds)
+        assertEquals(WordServer.FILE.words, words)
+        assertEquals((1..words.size).toList(), book.orderedIds)
         assertTrue(words.all { it.id == it.order })
         val first = StudyEngine(store, book, 10).startSession(DAY0, Random(1)).finish().filterIsInstance<Card>().map { it.wordId }
         assertEquals((1..10).toList(), first)
@@ -113,8 +114,8 @@ class WordBookTest {
     @Test
     fun `단어의 그림이 앱에 든 묶음에서 열린다`() {
         val pictured = words.filter { it.image != null }
-        assertEquals(148, pictured.size)
-        assertEquals(143, book.pack.pictureCount) // やる와 する, 母와 お母さん, 父와 お父さん, 考える와 思う, 子와 子供는 같은 그림
+        assertTrue(pictured.size > WordServer.PICTURES) // 母와 お母さん처럼 같은 그림을 쓰는 단어가 있다.
+        assertEquals(WordServer.PICTURES, book.pack.pictureCount)
         for (word in words) assertEquals(word.word, word.image != null, book.pack.picture(word.id) != null)
     }
 
@@ -125,12 +126,13 @@ class WordBookTest {
         val answers = store.answers(allDays, AnswerSource.STUDY)
         assertEquals((1..50).toList(), states.map { it.wordId }.sorted())
 
-        val added = words.single { it.word == "食べる" }.copy(id = 301, order = 301, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 단어"), importance = 6, topic = "생활")
+        val next = words.size + 1
+        val added = words.single { it.word == "食べる" }.copy(id = next, order = next, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 단어"), importance = 6, topic = "생활")
         val updated = words + added // 중요도가 높아도 앞으로 오지 않는다.
         assertTrue(WordCheck.check(WordFile(Edition.RELEASE, updated), book.pack.groups).all { "예문 위치" in it || "배우는 단어의 사전형" in it }) // 빌려 온 예문이라 이것만 걸린다.
 
         val engine = StudyEngine(store, WordBook(WordPack.of(updated, book.pack.groups)), 10)
-        assertEquals((1..301).toList(), WordBook(WordPack.of(updated, book.pack.groups)).orderedIds)
+        assertEquals((1..next).toList(), WordBook(WordPack.of(updated, book.pack.groups)).orderedIds)
         assertEquals(51, engine.plan(last + 1).newWords.first())
         assertEquals(states, store.allStates())
         assertEquals(answers, store.answers(allDays, AnswerSource.STUDY))
@@ -142,16 +144,18 @@ class WordBookTest {
     fun `인정 뜻만 늘면 기록과 복습 날짜가 그대로이고, 뜻을 정정하면 그 단어만 되돌린다`() {
         val last = learn(20)
         val states = store.allStates()
-        fun open(change: (Word) -> Word) = WordBook(WordPack.of(words.map { if (it.id == 9) change(it) else it }, book.pack.groups)).also { applyCorrections(store, it, last + 1) }
+        // 고치기 전의 뜻이 다른 단어의 정답이기도 하면 채점이 그 단어를 가리키므로, 그렇지 않은 단어로 본다.
+        val target = words.take(20).first { w -> words.none { it.id != w.id && w.meanings.first() in it.meanings + it.synonyms } }
+        fun open(change: (Word) -> Word) = WordBook(WordPack.of(words.map { if (it.id == target.id) change(it) else it }, book.pack.groups)).also { applyCorrections(store, it, last + 1) }
 
         val wider = open { it.copy(meanings = it.meanings + "새로 안 뜻") }
         assertEquals(states, store.allStates())
-        assertEquals(Verdict.Correct, wider.judge.judge(9, "새로 안 뜻"))
+        assertEquals(Verdict.Correct, wider.judge.judge(target.id, "새로 안 뜻"))
 
         val fixed = open { it.copy(meanings = listOf("고친 뜻"), corrections = listOf(Correction(1, listOf(CorrectionKind.MEANING)))) }
-        assertEquals(states.filter { it.wordId != 9 }, store.allStates())
-        assertEquals(9, StudyEngine(store, fixed, 10).plan(last + 1).newWords.first())
-        assertEquals(Verdict.Unlisted, fixed.judge.judge(9, words.single { it.id == 9 }.meanings.first()))
+        assertEquals(states.filter { it.wordId != target.id }, store.allStates())
+        assertEquals(target.id, StudyEngine(store, fixed, 10).plan(last + 1).newWords.first())
+        assertEquals(Verdict.Unlisted, fixed.judge.judge(target.id, target.meanings.first()))
     }
 
     @Test

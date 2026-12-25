@@ -1,6 +1,8 @@
 package io.github.ares_wjd.nihongo.study
 
+import io.github.ares_wjd.nihongo.words.Hangul
 import io.github.ares_wjd.nihongo.words.MeaningJudge
+import io.github.ares_wjd.nihongo.words.MeaningText
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.words.WordPack
 import kotlin.math.ceil
@@ -24,7 +26,7 @@ sealed interface KanaQuiz : Quiz {
 /** 정답은 아니지만 틀린 것도 아닌 답. [notice]로 알리고 벌점 없이 다시 쓰게 한다. */
 data class Alternative(val kana: String, val notice: String)
 
-/** [written]이 다른 읽기이거나 같은 뜻의 다른 단어인지. 정답이면 null. */
+/** [written]이 다른 읽기이거나 한국어 뜻이 같은 다른 단어인지. 정답이면 null. */
 fun KanaQuiz.alternativeOf(written: String): Alternative? = when {
     written == word.kana -> null
     else -> alternatives.firstOrNull { it.kana == written }
@@ -55,9 +57,13 @@ class QuizMaker(private val pack: WordPack, private val judge: MeaningJudge, pri
         }
     }
 
-    private fun alternatives(word: Word): List<Alternative> =
-        word.otherReadings.map { Alternative(it, "${it}도 맞아요. 이번에는 다른 읽기로 써 보세요") } +
-            pack.sameMeaning(word.id).map { Alternative(it.kana, "${if (it.word == it.kana) it.kana else "${it.word}(${it.kana})"}도 같은 뜻이에요. 이번에는 다른 단어로 써 보세요") }
+    private fun alternatives(word: Word): List<Alternative> {
+        // 方(분, 사람)와 分(분, 시간)처럼 한국어 글자만 같은 말도 있어 "같은 뜻"이라고 하지 않고 그 글자를 보여 준다.
+        val meaning = MeaningText.withoutNote(word.meanings.first())
+        val also = "도 '$meaning'${if (Hangul.endsWithConsonant(meaning)) "이에요" else "예요"}. 이번에는 다른 단어로 써 보세요"
+        return word.otherReadings.map { Alternative(it, "${it}도 맞아요. 이번에는 다른 읽기로 써 보세요") } +
+            pack.sameMeaning(word.id).map { Alternative(it.kana, (if (it.word == it.kana) it.kana else "${it.word}(${it.kana})") + also) }
+    }
 
     private fun wrongOptions(word: Word, question: Question, learned: (Int) -> Boolean, random: Random): List<Word> {
         val similarIds = pack.groups.filter { word.id in it.ids }.flatMap { it.ids }.toSet()

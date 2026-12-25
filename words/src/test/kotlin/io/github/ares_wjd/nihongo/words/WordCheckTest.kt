@@ -161,12 +161,17 @@ class WordCheckTest {
             listOf("来ました", "来る", "くる", PartOfSpeech.VERB_IRREGULAR), listOf("よくない", "いい", "いい", PartOfSpeech.ADJECTIVE_I),
             listOf("入れすぎた", "入れる", "いれる", PartOfSpeech.VERB_ICHIDAN), listOf("飲みすぎた", "飲む", "のむ", PartOfSpeech.VERB_GODAN),
             listOf("高すぎる", "高い", "たかい", PartOfSpeech.ADJECTIVE_I), listOf("きれい", "きれい", "きれい", PartOfSpeech.ADJECTIVE_NA),
+            listOf("増えちゃった", "増える", "ふえる", PartOfSpeech.VERB_ICHIDAN), listOf("飲んじゃった", "飲む", "のむ", PartOfSpeech.VERB_GODAN),
+            listOf("忘れちゃって", "忘れる", "わすれる", PartOfSpeech.VERB_ICHIDAN), listOf("読んじゃいました", "読む", "よむ", PartOfSpeech.VERB_GODAN),
+            listOf("出てきた", "出てくる", "でてくる", PartOfSpeech.VERB_IRREGULAR), listOf("かっこよかった", "かっこいい", "かっこいい", PartOfSpeech.ADJECTIVE_I),
+            listOf("いらっしゃいます", "いらっしゃる", "いらっしゃる", PartOfSpeech.VERB_GODAN), listOf("連れていって", "連れていく", "つれていく", PartOfSpeech.VERB_GODAN),
         )
         val wrong = listOf(
             listOf("食べ物", "食べる", "たべる", PartOfSpeech.VERB_ICHIDAN), listOf("行いて", "行く", "いく", PartOfSpeech.VERB_GODAN),
             listOf("書って", "書く", "かく", PartOfSpeech.VERB_GODAN), listOf("読んて", "読む", "よむ", PartOfSpeech.VERB_GODAN),
             listOf("何か", "何", "なに", PartOfSpeech.PRONOUN), listOf("高", "高い", "たかい", PartOfSpeech.ADJECTIVE_I),
             listOf("飲みます", "食べる", "たべる", PartOfSpeech.VERB_ICHIDAN),
+            listOf("飲んちゃった", "飲む", "のむ", PartOfSpeech.VERB_GODAN), listOf("かっこいかった", "かっこいい", "かっこいい", PartOfSpeech.ADJECTIVE_I),
         )
         for ((text, w, k, p) in right) assertTrue("$text", fits(text as String, w as String, k as String, p as PartOfSpeech))
         for ((text, w, k, p) in wrong) assertFalse("$text", fits(text as String, w as String, k as String, p as PartOfSpeech))

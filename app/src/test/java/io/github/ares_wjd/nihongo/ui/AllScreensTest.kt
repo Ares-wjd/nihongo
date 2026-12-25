@@ -34,6 +34,7 @@ import io.github.ares_wjd.nihongo.backup.BackupFile
 import io.github.ares_wjd.nihongo.backup.FakeDrive
 import io.github.ares_wjd.nihongo.backup.Login
 import io.github.ares_wjd.nihongo.data.AppTheme
+import io.github.ares_wjd.nihongo.data.WordServer
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.BuildQuiz
@@ -371,7 +372,7 @@ class AllScreensTest : AppScreens() {
     fun `뜻을 묻는 문제에서는 답하기 전에 그림이 나오지 않는다`() {
         // 그림이 있는 단어만 복습으로 낸다.
         val pictured = app.graph.book.orderedIds.filter { app.graph.book[it]!!.image != null }
-        assertEquals(148, pictured.size)
+        assertEquals(WordServer.FILE.words.filter { it.image != null }.map { it.id }, pictured)
         pictured.filter { it > 12 }.forEach { save(it, today) } // 앞 번호는 새 단어로 나온다.
         open()
         tap("시작")

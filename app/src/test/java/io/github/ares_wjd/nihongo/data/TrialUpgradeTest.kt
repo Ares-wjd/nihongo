@@ -55,7 +55,7 @@ class TrialUpgradeTest {
             store.allStates(), AnswerSource.entries.flatMap { store.answers(0L..90_000L, it) }, store.daysBefore(90_000, 1_000), store.postponed(), store.unlistedAnswers(), store.relearnWords(),
         )
         elsewhere {
-            assertEquals(Edition.RELEASE to 300, app.book.edition to app.book.orderedIds.size)
+            assertEquals(Edition.RELEASE to WordServer.FILE.words.size, app.book.edition to app.book.orderedIds.size)
             assertEquals(emptyList<Any>(), everything(app.store).flatten())
             assertEquals("", app.store.memo(7))
             assertEquals(emptyList<File>(), received.listFiles()!!.toList()) // 받아 둔 시험판 단어

@@ -4,8 +4,8 @@ package io.github.ares_wjd.nihongo.words
 object Inflection {
     private const val MASU = "(ます|ました|ません|ませんでした|ましょう|まして|たい|たく|たかった|なさい|ながら|すぎる|すぎます|すぎた)?"
     private const val NAI = "(ない|ないで|なかった|なく|なくて|なければ|せる|せて|れる|れて)"
-    private const val TE = "(て|た|たら|たり|ちゃ|ちゃう)"
-    private const val DE = "(で|だ|だら|だり|じゃ|じゃう)"
+    private const val TE = "(て|た|たら|たり|ちゃ|ちゃう|ちゃった|ちゃって|ちゃいました)"
+    private const val DE = "(で|だ|だら|だり|じゃ|じゃう|じゃった|じゃって|じゃいました)"
     private const val I_ADJECTIVE =
         "(い|く|くて|くない|くなかった|かった|かったら|ければ|そう|すぎ|すぎる|すぎます|すぎた)"
 
@@ -23,11 +23,11 @@ object Inflection {
 
     private fun patterns(word: Word): List<Regex> = listOf(word.word, word.kana).distinct().mapNotNull { base ->
         when (word.pos) {
-            PartOfSpeech.VERB_GODAN -> godan(base)
+            PartOfSpeech.VERB_GODAN -> godan(base)?.let { if (Irregular.isHonorific(word.kana)) "$it|${base.dropLast(1)}い($MASU)" else it }
             PartOfSpeech.VERB_ICHIDAN -> base.stem("る")?.let { "$it($MASU|$NAI|$TE|よう|ろ|れば|られる|られて|られません)" }
             PartOfSpeech.VERB_IRREGULAR -> irregular(base)
-            // いい는 よくない, よかった처럼 활용한다.
-            PartOfSpeech.ADJECTIVE_I -> if (base == "いい") "よ$I_ADJECTIVE" else base.stem("い")?.let { "$it$I_ADJECTIVE" }
+            // いい, かっこいい는 よくない, かっこよかった처럼 활용한다.
+            PartOfSpeech.ADJECTIVE_I -> if (Irregular.isGood(base)) base.dropLast(2) + "よ$I_ADJECTIVE" else base.stem("い")?.let { "$it$I_ADJECTIVE" }
             else -> null
         }?.toRegex()
     }
@@ -36,7 +36,7 @@ object Inflection {
         val row = GODAN[base.last()] ?: return null
         val (a, i, e, o) = row.columns.toList()
         // 行く만 い가 아니라 っ로 바뀐다.
-        val sound = if (base == "行く" || base == "いく") "っ" else row.sound
+        val sound = if (Irregular.isGo(base)) "っ" else row.sound
         return "${base.dropLast(1)}($a$NAI|$i$MASU|$e(る|ば|ます|ない|て)?|${o}う|$sound${row.te})"
     }
 

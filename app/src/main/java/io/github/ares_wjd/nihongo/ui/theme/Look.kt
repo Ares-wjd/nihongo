@@ -173,7 +173,7 @@ private val Jelly = Look(
         menu = Color(0xFF241A3C), ledge = Color(0xFF443366), buttonLedge = Color(0xFF7D5BD0), progressTrack = Color(0xFF443366),
         options = listOf(0xFFFF8F75, 0xFFFFD061, 0xFF55D0AC, 0xFF6DB6FF).map(::Color), onOption = Color(0xFF1D1530), scenery = listOf(Color(0xFF38285C)),
     ),
-    fonts = AppFonts(Jua, japanese = ZenMaru, missing = "·`"), buttonRadius = 20.dp, chipRadius = 20.dp, panelRadius = 20.dp, ledge = 6.dp, scenery = Scenery.JELLY, markChosen = true,
+    fonts = AppFonts(Jua, japanese = ZenMaru, missing = "·`얬"), buttonRadius = 20.dp, chipRadius = 20.dp, panelRadius = 20.dp, ledge = 6.dp, scenery = Scenery.JELLY, markChosen = true,
 )
 
 val AppTheme.look: Look

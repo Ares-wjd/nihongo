@@ -56,11 +56,7 @@ enum class JapaneseForm {
             PAST -> "なかった" to "なかった"
             NEGATIVE -> null
         }
-        if (word == "来る") return when (this) {
-            POLITE -> "来ます" to "きます"
-            PAST -> "来た" to "きた"
-            NEGATIVE -> "来ない" to "こない"
-        }
+        if (pos == PartOfSpeech.VERB_GODAN && this == POLITE && Irregular.isHonorific(kana)) return word.dropLast(1) + "います" to kana.dropLast(1) + "います"
         return change(word, pos) to change(kana, pos)
     }
 
@@ -69,11 +65,14 @@ enum class JapaneseForm {
         return when (pos) {
             PartOfSpeech.VERB_GODAN -> godan(text)
             PartOfSpeech.VERB_ICHIDAN -> stem + pick("ます", "た", "ない")
-            PartOfSpeech.VERB_IRREGULAR -> {
-                require(text.endsWith("する")) { "활용을 정하지 않은 말: $text" }
-                text.dropLast(2) + pick("します", "した", "しない")
+            // 出てくる처럼 する, くる로 끝나는 말도 같게 활용한다.
+            PartOfSpeech.VERB_IRREGULAR -> when {
+                text.endsWith("する") -> text.dropLast(2) + pick("します", "した", "しない")
+                text.endsWith("来る") -> stem + pick("ます", "た", "ない")
+                text.endsWith("くる") -> text.dropLast(2) + pick("きます", "きた", "こない")
+                else -> error("활용을 정하지 않은 말: $text")
             }
-            PartOfSpeech.ADJECTIVE_I -> if (text == "いい") pick("いいです", "よかった", "よくない") else stem + pick("いです", "かった", "くない")
+            PartOfSpeech.ADJECTIVE_I -> if (Irregular.isGood(text)) text.dropLast(2) + pick("いいです", "よかった", "よくない") else stem + pick("いです", "かった", "くない")
             PartOfSpeech.ADJECTIVE_NA -> text + pick("です", "だった", "じゃない")
             else -> error("활용하지 않는 말: $text")
         }
@@ -83,7 +82,7 @@ enum class JapaneseForm {
         if (text == "ある") return pick("あります", "あった", "ない")
         val stem = text.dropLast(1)
         val (i, past, a) = GODAN.getValue(text.last())
-        return stem + pick("${i}ます", if (text.endsWith("行く") || text == "いく") "った" else past, "${a}ない")
+        return stem + pick("${i}ます", if (Irregular.isGo(text)) "った" else past, "${a}ない")
     }
 
     private fun pick(polite: String, past: String, negative: String) = when (this) {
@@ -99,6 +98,18 @@ enum class JapaneseForm {
             'く' to Triple("き", "いた", "か"), 'ぐ' to Triple("ぎ", "いだ", "が"), 'す' to Triple("し", "した", "さ"),
         )
     }
+}
+
+/** 끝소리는 같지만 다르게 활용하는 일본어. 앞에 다른 말이 붙어도 같다. */
+internal object Irregular {
+    /** いい, かっこいい → よかった, かっこよかった. かわいい는 かわい에 い가 붙은 말이라 아니다. */
+    fun isGood(text: String) = text.endsWith("いい") && !text.endsWith("かわいい")
+
+    /** 行く, 連れていく → 行った, 連れていった */
+    fun isGo(text: String) = text.endsWith("行く") || text.endsWith("いく")
+
+    /** いらっしゃる, おっしゃる, くださる, なさる, ござる → いらっしゃいます. 한자로 적은 말(仰る)도 알도록 가나로 본다. */
+    fun isHonorific(kana: String) = listOf("しゃる", "くださる", "なさる", "ござる").any(kana::endsWith)
 }
 
 object MeaningText {

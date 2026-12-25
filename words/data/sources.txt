@@ -2,7 +2,7 @@
 - JMdict/EDICT: Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0. https://www.edrdg.org/edrdg/licence.html
 - 한국어기초사전: 국립국어원, CC BY-SA 2.0 KR. https://krdict.korean.go.kr
 - JLPT 급수(추정): Jonathan Waller's JLPT Resources, CC BY. https://www.tanos.co.uk/jlpt/ / stephenmk, yomitan-jlpt-vocab, CC BY-SA 4.0. https://github.com/stephenmk/yomitan-jlpt-vocab
-- 빈도: RealPersonaChat, CC BY-SA 4.0. https://github.com/nu-dialogue/real-persona-chat / TUBELEX, Copyright (c) 2022-4 Adam Nohejl, BSD 3-Clause. https://github.com/naist-nlp/tubelex
+- 빈도: RealPersonaChat, CC BY-SA 4.0. https://github.com/nu-dialogue/real-persona-chat / TUBELEX, Copyright (c) 2022-4, Adam Nohejl, BSD 3-Clause. https://github.com/naist-nlp/tubelex
 - 예문: Tatoeba, CC BY 2.0 FR. https://tatoeba.org (문장마다 쓴 사람 표시)
 공식 JLPT 목록이 아니며 급수는 추정입니다.
 - 빈도(순서): wordfreq 3.1.1, 자료 CC BY-SA 4.0. https://github.com/rspeer/wordfreq

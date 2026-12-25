@@ -40,6 +40,9 @@ class WordUpdateTest {
     private fun file(version: Int, edition: Edition = Edition.RELEASE, change: (List<Word>) -> List<Word> = { it }) = WordServer.FILE.copy(dataVersion = version, edition = edition, words = change(WordServer.FILE.words))
     private val added: (List<Word>) -> List<Word> = { words -> words + words.single { it.word == "食べる" }.copy(id = words.size + 1, order = words.size + 1, word = "新しい語", kana = "あたらしいご") }
 
+    /** 앱에 든 것에 없어 받아야 하는 조각의 이름. */
+    private fun fresh(manifest: WordManifest) = manifest.chunks.map { it.file } - WordPack.build(own, WordServer.GROUPS, WordServer.ART).keys
+
     private fun check(address: String = server.address): WordUpdateState {
         val store = store()
         return WordUpdate(store, address).let { runBlocking { it.check { store.open() } }; it.state.value }
@@ -71,15 +74,38 @@ class WordUpdateTest {
         assertEquals(2, folder.list()!!.size) // 안내표와 바뀐 단어 조각
         assertEquals(WordUpdateState.UpToDate, check())
 
-        server.publish(file(base + 3) { words -> added(words).map { if (it.id == 7) it.copy(synonyms = listOf("새 말")) else it } }) // 또 받으면 앞의 것은 지운다.
+        val next = server.publish(file(base + 3) { words -> added(words).map { if (it.id == 7) it.copy(synonyms = listOf("새 말")) else it } }) // 또 받으면 앞의 것은 지운다.
         assertEquals(WordUpdateState.Waiting, check())
         assertEquals(base + 3, opened().dataVersion)
-        assertEquals(2, folder.list()!!.size)
+        assertEquals(1 + fresh(next).size, folder.list()!!.size)
+    }
+
+    @Test
+    fun `지금 단어에서 하나를 고치면 그 조각만, 뒤에 붙이면 마지막 조각만 받는다`() {
+        val count = WordServer.FILE.words.size
+        val firsts = (1..count step WordPack.CHUNK_WORDS).toList()
+        for ((i, first) in firsts.withIndex()) {
+            val id = minOf(first + 100, count)
+            val edited = file(base + 1 + i) { words -> words.map { if (it.id == id) it.copy(synonyms = it.synonyms + "더한 말") else it } }
+            server.publish(edited)
+            server.asked.clear()
+            assertEquals(WordUpdateState.Waiting, check())
+            assertEquals(listOf("words-%05d".format(first)), server.chunks.map { it.substringBeforeLast('-') })
+            val pack = opened()
+            assertEquals(edited.words, pack.words)
+            for (word in edited.words) assertArrayEquals(word.word, word.image?.let(WordServer.ART::getValue), pack.pictureBytes(word.id))
+        }
+        server.publish(file(base + 100, change = added))
+        server.asked.clear()
+        assertEquals(WordUpdateState.Waiting, check())
+        assertTrue("${server.chunks}", server.chunks.first().startsWith("words-%05d".format(count / WordPack.CHUNK_WORDS * WordPack.CHUNK_WORDS + 1)))
+        assertTrue("${server.chunks}", server.chunks.count { it.startsWith("words-") } == 1 && server.chunks.size <= 2) // 붙인 단어의 그림이 있으면 그림 조각도
+        assertEquals(count + 1, opened().size)
     }
 
     @Test
     fun `해시나 크기, 내용이 안내표와 다르면 쓰던 단어 그대로다`() {
-        fun chunk(change: (io.github.ares_wjd.nihongo.words.WordChunk) -> io.github.ares_wjd.nihongo.words.WordChunk): (WordManifest) -> WordManifest = { m -> m.copy(chunks = m.chunks.map { if (it.kind == ChunkKind.WORDS) change(it) else it }) }
+        fun chunk(change: (io.github.ares_wjd.nihongo.words.WordChunk) -> io.github.ares_wjd.nihongo.words.WordChunk): (WordManifest) -> WordManifest = { m -> m.of(ChunkKind.WORDS).last().let { last -> m.copy(chunks = m.chunks.map { if (it == last) change(it) else it }) } }
         val wrong = mapOf<String, (WordManifest) -> WordManifest>(
             "해시" to chunk { it.copy(sha256 = "0".repeat(64)) },
             "크기" to chunk { it.copy(size = it.size + 1) },
@@ -92,7 +118,7 @@ class WordUpdateTest {
         )
         for ((name, change) in wrong) {
             val manifest = server.publish(file(base + 1, change = added), change = change)
-            if (name == "구간") server.files[manifest.of(ChunkKind.WORDS).single().file] = server.files.entries.first { it.key.startsWith("words-") }.value
+            if (name == "구간") server.files[manifest.of(ChunkKind.WORDS).last().file] = server.files.entries.filter { it.key.startsWith("words-") }.maxBy { it.key }.value
             assertEquals(name, WordUpdateState.Failed, check())
             assertUnchanged(name)
         }
@@ -132,7 +158,7 @@ class WordUpdateTest {
     @Test
     fun `받다가 끊기거나 인터넷이 없으면 그대로고, 다시 하면 된다`() {
         val manifest = server.publish(file(base + 1, change = added))
-        val chunk = manifest.of(ChunkKind.WORDS).single()
+        val chunk = manifest.of(ChunkKind.WORDS).last()
         for (at in listOf(0, 1, chunk.size / 2, chunk.size - 1)) {
             server.cutAt = 1 to at
             assertEquals("$at", WordUpdateState.Failed, check())
@@ -179,8 +205,8 @@ class WordUpdateTest {
 
     private fun place(file: WordFile, name: (String) -> String = { it }): File = placeWords(folder, file, name = name)
 
-    /** 받아 둔 단어 조각. */
-    private fun chunk() = folder.listFiles()!!.single { it.name.startsWith("words-") }
+    /** 받아 둔 조각 가운데 [id]번 단어가 든 것. */
+    private fun chunk(id: Int) = folder.listFiles()!!.filter { it.name.startsWith("words-") && it.name.split("-")[1].toInt() <= id }.maxBy { it.name }
 
     @Test
     fun `앱을 업데이트해 앱에 든 단어가 같거나 새로우면 받은 파일을 지운다`() {
@@ -207,7 +233,7 @@ class WordUpdateTest {
         val cat = pack.words.first { it.word == "猫" }
         assertArrayEquals(WordServer.ART["pic_neko"], pack.pictureBytes(plain))
         assertArrayEquals(pack.pictureBytes(plain), pack.pictureBytes(cat.id))
-        assertEquals(143, pack.pictureCount)
+        assertEquals(WordServer.PICTURES, pack.pictureCount)
         for (word in pack.words) assertEquals(word.word, word.image != null, pack.picture(word.id) != null)
         assertEquals(cat, opened()[cat.id]) // 다시 열어도 같다.
     }
@@ -228,7 +254,7 @@ class WordUpdateTest {
         val old = javaClass.getResource("/released/words-0.5.2.zip")!!.readBytes()
         folder.mkdirs()
         File(folder, "2-${WordBundle.sha256(old)}.zip").writeBytes(old)
-        assertEquals(143, opened().pictureCount)
+        assertEquals(WordServer.PICTURES, opened().pictureCount)
         assertUnchanged()
     }
 
@@ -236,13 +262,13 @@ class WordUpdateTest {
     fun `받은 파일이 깨졌거나 판이 다르면 앱에 든 단어를 쓴다`() {
         val damage = mapOf<String, (File) -> Unit>(
             "빈 파일" to { it.writeBytes(ByteArray(0)) },
-            "잘린 파일" to { it.writeBytes(it.readBytes().copyOf(3_000)) },
-            "한 바이트" to { file -> file.writeBytes(file.readBytes().also { it[9_000] = (it[9_000] + 1).toByte() }) },
+            "잘린 파일" to { it.writeBytes(it.readBytes().let { bytes -> bytes.copyOf(bytes.size / 3) }) },
+            "한 바이트" to { file -> file.writeBytes(file.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }) },
             "없는 파일" to { it.delete() },
         )
         for ((name, harm) in damage) {
             place(file(base + 1, change = added))
-            harm(chunk())
+            harm(chunk(WordServer.FILE.words.size + 1))
             assertEquals(name, base, opened().dataVersion)
             assertEquals(name, listOf("json"), folder.listFiles()!!.map { it.extension }) // 깨진 조각만 지운다.
             folder.deleteRecursively()
@@ -259,7 +285,7 @@ class WordUpdateTest {
         assertUnchanged("이름이 다른 파일")
         // 깨진 것과 온전한 것이 함께 있으면 온전한 것.
         place(file(base + 2) { words -> added(words).map { if (it.id == 7) it.copy(synonyms = listOf("새 말")) else it } })
-        damage.getValue("한 바이트")(chunk())
+        damage.getValue("한 바이트")(chunk(7))
         place(file(base + 1, change = added))
         assertEquals(base + 1, opened().dataVersion)
         assertEquals(2, folder.list()!!.size)
