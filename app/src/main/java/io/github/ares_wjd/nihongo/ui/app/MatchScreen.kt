@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -34,6 +33,8 @@ import io.github.ares_wjd.nihongo.ui.common.MainButton
 import io.github.ares_wjd.nihongo.ui.common.NumberRow
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.common.Text
+import io.github.ares_wjd.nihongo.ui.common.panel
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import kotlinx.coroutines.delay
@@ -90,11 +91,12 @@ private fun Cell(board: MatchBoard, pick: MatchPick, onPick: (MatchPick) -> Unit
     val (back, ink) = when {
         picked -> colors.accent to colors.onAccent
         wrong -> colors.wrongPanel to colors.wrong
-        else -> colors.gray to colors.text
+        else -> colors.panel to colors.text
     }
     Column(
-        modifier.alpha(if (matched) 0.35f else 1f).heightIn(min = 62.dp).clip(ButtonShape).background(back)
+        modifier.alpha(if (matched) 0.35f else 1f).heightIn(min = 62.dp).clip(ButtonShape)
             .selectable(picked, enabled = !matched, role = Role.Button) { onPick(pick) }.semantics { if (matched) stateDescription = "이음" else if (wrong) stateDescription = "짝이 아님" }
+            .then(if (picked || wrong) Modifier.panel(color = back, border = 0.dp) else Modifier.panel())
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) { content(ink) }

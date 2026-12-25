@@ -33,7 +33,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,16 +49,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.backup.SavedRecord
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
+import io.github.ares_wjd.nihongo.ui.common.Backdrop
 import io.github.ares_wjd.nihongo.ui.common.Line
 import io.github.ares_wjd.nihongo.ui.common.Side
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.common.Title
 import io.github.ares_wjd.nihongo.ui.study.GraphExamples
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
@@ -65,6 +70,7 @@ import io.github.ares_wjd.nihongo.ui.study.VoiceNotice
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
 import io.github.ares_wjd.nihongo.ui.theme.Regular
 import io.github.ares_wjd.nihongo.ui.theme.colors
+import io.github.ares_wjd.nihongo.ui.theme.look
 import java.io.File
 import java.time.LocalTime
 
@@ -99,7 +105,7 @@ fun AppScreen(model: AppModel) {
     if (screen is Screen.Main) {
         // 자판이 열려 있으면 메뉴를 숨기고 그만큼을 목록에 쓴다.
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        Column(Modifier.fillMaxSize().background(colors.background).then(if (typing) Modifier.imePadding() else Modifier)) {
+        Backdrop { Column(Modifier.fillMaxSize().then(if (typing) Modifier.imePadding() else Modifier)) {
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 when (screen.tab) {
                     Tab.TODAY -> today?.let { TodayScreen(it, model::startStudy, model::openPractice, model::openRecords) }
@@ -112,10 +118,10 @@ fun AppScreen(model: AppModel) {
                 }
             }
             if (!typing) TabBar(screen.tab, model::select)
-        }
+        } }
         return
     }
-    Box(Modifier.fillMaxSize().background(colors.background)) {
+    Backdrop {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
                 is Screen.DayDone -> today?.let { DayDoneScreen(screen, it.today, model::startStudy, model::openPractice, model::home) }
@@ -155,20 +161,32 @@ fun AppScreen(model: AppModel) {
     }
 }
 
-/** 아래 메뉴. 글자만 있고, 고른 것은 굵은 글자와 위쪽 막대로 알린다. */
+/** 아래 메뉴. 고른 것은 굵은 글자로, 그리고 위쪽 막대나 아이콘 색으로 알린다. */
 @Composable
-private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Column(Modifier.background(colors.background).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Column(Modifier.background(colors.menu).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
     Line()
     Row(Modifier.fillMaxWidth().selectableGroup()) {
         for (tab in Tab.entries) Box(Modifier.weight(1f).heightIn(min = 58.dp).selectable(selected == tab, role = Role.Tab) { onSelect(tab) }) {
-            if (selected == tab) Spacer(Modifier.align(Alignment.TopCenter).size(22.dp, 4.dp).background(colors.text))
-            Text(
-                tab.title, Modifier.align(Alignment.Center).padding(vertical = 12.dp), color = if (selected == tab) colors.text else colors.subText,
-                fontSize = 17.sp, fontWeight = if (selected == tab) Heavy else Regular,
-            )
+            val weight = if (selected == tab) Heavy else Regular
+            if (look.decorated) Column(Modifier.align(Alignment.Center).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val color = if (selected == tab) colors.accent else colors.subText
+                val marked = selected == tab && look.markChosen
+                Box(if (marked) Modifier.background(colors.accent, CircleShape).padding(horizontal = 12.dp) else Modifier) { Icon(painterResource(tab.icon), null, tint = if (marked) colors.onAccent else color) }
+                Text(tab.title, color = color, fontSize = 14.sp, fontWeight = weight)
+            } else {
+                if (selected == tab) Spacer(Modifier.align(Alignment.TopCenter).size(22.dp, 4.dp).background(colors.text))
+                Text(tab.title, Modifier.align(Alignment.Center).padding(vertical = 12.dp), color = if (selected == tab) colors.text else colors.subText, fontSize = 17.sp, fontWeight = weight)
+            }
         }
     }
 }
+
+private val Tab.icon: Int
+    get() = when (this) {
+        Tab.TODAY -> R.drawable.ic_today
+        Tab.WORDS -> R.drawable.ic_words
+        Tab.SETTINGS -> R.drawable.ic_settings
+    }
 
 @Composable
 private fun TopBar(title: String, model: AppModel) = Column(Modifier.fillMaxWidth()) {
@@ -182,6 +200,7 @@ private fun Settings(model: AppModel, context: Context) {
     val graph = model.graph
     val voice by graph.speaker.status.collectAsState()
     val theme by graph.settings.theme.collectAsState()
+    val look by graph.settings.look.collectAsState()
     val update by graph.update.state.collectAsState()
     val info by model.wordsInfo.collectAsState()
     val wordUpdate by graph.wordUpdate.state.collectAsState()
@@ -209,13 +228,14 @@ private fun Settings(model: AppModel, context: Context) {
     }
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, theme, voice, ink, backup, update, info, wordUpdate, reminder, denied) {
+    val state = remember(changes, theme, look, voice, ink, backup, update, info, wordUpdate, reminder, denied) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), look, theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
         override fun chooseVoice(slow: Boolean) { graph.settings.slowVoice = slow; graph.speaker.setSlow(slow); changes++ }
+        override fun chooseLook(theme: AppTheme) = graph.settings.chooseLook(theme)
         override fun chooseTheme(mode: ThemeMode) = graph.settings.chooseTheme(mode)
         override fun chooseReminder(on: Boolean) = when {
             !on -> { denied = false; graph.reminder.choose(on = false) }

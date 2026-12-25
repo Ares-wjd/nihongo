@@ -1,5 +1,10 @@
 package io.github.ares_wjd.nihongo.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -18,15 +23,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.data.AppUpdate
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
-import io.github.ares_wjd.nihongo.study.KanaCandidates
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.BuildQuiz
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
+import io.github.ares_wjd.nihongo.study.KanaCandidates
 import io.github.ares_wjd.nihongo.study.QuestionType
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.TypingQuiz
@@ -40,9 +46,10 @@ import io.github.ares_wjd.nihongo.ui.app.duration
 import io.github.ares_wjd.nihongo.ui.study.StudyActions
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
+import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
 import io.github.ares_wjd.nihongo.words.Example
 import io.github.ares_wjd.nihongo.words.Word
-import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,7 +61,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 /** 문제 하나만 볼 때. 후보만 앱처럼 찾는다. */
 private class PreviewActions(private val app: TestApp) : StudyActions {
@@ -85,6 +91,7 @@ abstract class AppScreens {
     protected var preview by mutableStateOf<StudyState?>(null)
     protected var dark by mutableStateOf(false)
     protected var fontScale by mutableStateOf(1f)
+    protected var theme by mutableStateOf(AppTheme.SKY)
 
     @After
     fun close() = app.close()
@@ -98,13 +105,35 @@ abstract class AppScreens {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, this.fontScale)) {
-                NihongoTheme(this.dark) {
+                NihongoTheme(theme, this.dark) {
                     val step = preview
                     if (step != null) StudyScreen(step, PreviewActions(app)) {} else model?.let { key(it) { AppScreen(it) } }
                 }
             }
         }
         rule.waitForIdle()
+    }
+
+    /** 이름마다 밝음과 어두움을 나란히 둔 모음 사진. */
+    protected fun sheet(shots: List<Pair<String, List<Bitmap>>>, columns: Int = 6): Bitmap {
+        val (w, h, gap, title) = listOf(270, 555, 14, 34)
+        val rows = (shots.size + columns - 1) / columns
+        val sheet = Bitmap.createBitmap(columns * (2 * w + 3 * gap), rows * (h + title + gap) + gap, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { drawColor(android.graphics.Color.rgb(176, 184, 190)) }
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 21f; color = android.graphics.Color.BLACK }
+        val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        shots.forEachIndexed { i, (name, pair) ->
+            val x = i % columns * (2 * w + 3 * gap) + gap
+            val y = i / columns * (h + title + gap)
+            canvas.drawText(name, x.toFloat(), y + 26f, text)
+            pair.forEachIndexed { n, shot ->
+                // 반으로 두 번 줄여야 글자가 뭉개지지 않는다.
+                val half = Bitmap.createScaledBitmap(shot, shot.width / 2, shot.height / 2, true)
+                val left = (x + n * (w + gap)).toFloat()
+                canvas.drawBitmap(half, Rect(0, 0, half.width, half.height), RectF(left, (y + title).toFloat(), left + w, (y + title + h).toFloat()), smooth)
+            }
+        }
+        return sheet
     }
 
     /** 앱을 강제로 껐다가 같은 기록으로 다시 연다. */

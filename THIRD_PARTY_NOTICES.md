@@ -46,6 +46,14 @@ ML Kit와 함께 들어오는 라이브러리:
 ## Google Play services Auth 22.0.0
 구글 드라이브 연결에 씀. play-services-auth 22.0.0과 함께 들어오는 play-services-auth-base 18.0.10, play-services-auth-api-phone 18.0.2, play-services-fido 20.0.1은 Android Software Development Kit License(https://developer.android.com/studio/terms), kotlinx-coroutines-play-services 1.8.0은 Apache License 2.0.
 
+## 테마 글꼴
+google/fonts(https://github.com/google/fonts 의 `ofl`)에서 받아 쓸 글자만 남긴 글꼴(`tools/build-font.py`). 예약된 이름이 없어 이름은 그대로. 모두 SIL Open Font License 1.1을 따르며(전문은 아래 Nihongo Sans 절에 있음), 글꼴만 따로 팔 수 없음.
+
+- Zen Maru Gothic: Copyright 2021 The Zen Maru Gothic Project Authors (https://github.com/googlefonts/zen-marugothic)
+- Klee One: Copyright 2020 The Klee Project Authors (https://github.com/fontworks-fonts/Klee)
+- Gowun Batang: Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang)
+- Jua: Copyright 2018 The Jua Project Authors
+
 ## 글꼴 Nihongo Sans
 Pretendard JP 1.309(공식 저장소 https://github.com/orioncactus/pretendard 의 v1.3.9)에서 쓸 글자만 남기고, 예약된 이름을 Nihongo Sans로 바꾼 글꼴(`tools/build-font.py`). 원래 글꼴과 같은 SIL Open Font License 1.1을 따르며, 글꼴만 따로 팔 수 없음.
 

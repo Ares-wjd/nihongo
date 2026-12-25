@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import io.github.ares_wjd.nihongo.study.Records
 import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.ui.common.Heading
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import java.time.LocalDate
 

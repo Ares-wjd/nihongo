@@ -14,6 +14,9 @@ import java.time.LocalTime
 /** 화면 모드. [SYSTEM]은 휴대폰 설정을 따른다. */
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
+/** 화면의 색과 모양. 배치와 문구는 모두 같다. 값은 ui/theme/Look.kt. */
+enum class AppTheme(val title: String) { PLAIN("여백"), SKY("하늘"), PAPER("종이"), JELLY("젤리") }
+
 /** 기기에만 두는 설정. */
 class Settings(context: Context, private val config: StudyConfig = StudyConfig()) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -56,6 +59,16 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
     fun chooseTheme(mode: ThemeMode) {
         prefs.edit().putString("theme", mode.name).apply()
         mutableTheme.value = mode
+    }
+
+    private val mutableLook = MutableStateFlow(AppTheme.entries.firstOrNull { it.name == prefs.getString("look", null) } ?: AppTheme.SKY)
+
+    /** 테마. 고른 적이 없으면 하늘. 화면 모드와 따로 고른다. */
+    val look = mutableLook.asStateFlow()
+
+    fun chooseLook(theme: AppTheme) {
+        prefs.edit().putString("look", theme.name).apply()
+        mutableLook.value = theme
     }
 
     var slowVoice: Boolean

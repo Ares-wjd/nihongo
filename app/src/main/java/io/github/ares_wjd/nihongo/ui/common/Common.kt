@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,23 +32,33 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -59,9 +70,12 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.ui.theme.BaseText
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
+import io.github.ares_wjd.nihongo.ui.theme.OnPanel
 import io.github.ares_wjd.nihongo.ui.theme.Regular
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors
+import io.github.ares_wjd.nihongo.ui.theme.dress
+import io.github.ares_wjd.nihongo.ui.theme.look
 import io.github.ares_wjd.nihongo.words.Word
 
 /** 글꼴에 없는 한자도 일본식 모양으로 나오게 한다. */
@@ -71,13 +85,23 @@ val Japanese = LocaleList("ja-JP")
 val Side = 24.dp
 
 /** 버튼, 보기, 입력칸 */
-val ButtonShape = RoundedCornerShape(16.dp)
+val ButtonShape: Shape @Composable @ReadOnlyComposable get() = RoundedCornerShape(look.buttonRadius)
 
 /** 고르는 칸, 주제, 가나 한 글자 */
-val ChipShape = RoundedCornerShape(12.dp)
+val ChipShape: Shape @Composable @ReadOnlyComposable get() = RoundedCornerShape(look.chipRadius)
 
 /** 그림 판, 창 */
-val PanelShape = RoundedCornerShape(20.dp)
+val PanelShape: Shape @Composable @ReadOnlyComposable get() = RoundedCornerShape(look.panelRadius)
+
+/** 납작한 판. 테마에 테두리가 있으면 두른다. */
+@Composable
+fun Modifier.flatPanel(shape: Shape = ButtonShape, color: Color = colors.panel, edge: Color = colors.edge, border: Dp = look.border): Modifier =
+    clip(shape).background(color).then(if (border > 0.dp) Modifier.border(border, edge, shape) else Modifier)
+
+/** 버튼과 보기의 판. 테마에 턱이 있으면 아래에 붙인다. 턱은 높이 안에 들어 배치가 바뀌지 않는다. */
+@Composable
+fun Modifier.panel(shape: Shape = ButtonShape, color: Color = colors.panel, ledge: Color = colors.ledge, edge: Color = colors.edge, border: Dp = look.border): Modifier =
+    (if (look.ledge > 0.dp) background(ledge, shape).padding(bottom = look.ledge) else this).flatPanel(shape, color, edge, border)
 
 /**
  * 위에 내용, 아래에 버튼. 다 들어가지 않으면(큰 글자, 작은 화면, 자판) 통째로 스크롤된다.
@@ -121,26 +145,37 @@ fun Line(modifier: Modifier = Modifier) = Spacer(modifier.fillMaxWidth().height(
 
 @Composable
 fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = Pressable(
-    onClick, modifier.fillMaxWidth(), if (enabled) colors.button else colors.gray, enabled, minHeight = 58.dp,
+    onClick, modifier.fillMaxWidth(), main = enabled, enabled, minHeight = 58.dp,
 ) { Text(text, color = if (enabled) colors.onButton else colors.subText, fontSize = 18.sp, fontWeight = Semi, textAlign = TextAlign.Center) }
 
 @Composable
 fun SubButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, minHeight: Dp = 58.dp) = Pressable(
-    onClick, modifier.fillMaxWidth(), colors.gray, enabled, minHeight,
+    onClick, modifier.fillMaxWidth(), main = false, enabled, minHeight,
 ) { Text(text, color = if (enabled) colors.text else colors.subText, fontSize = 18.sp, fontWeight = Semi, textAlign = TextAlign.Center) }
 
+/** 턱까지 모두 눌리도록 판보다 먼저 붙인다. */
 @Composable
-private fun Pressable(onClick: () -> Unit, modifier: Modifier, color: Color, enabled: Boolean, minHeight: Dp, content: @Composable BoxScope.() -> Unit) = Box(
-    modifier.heightIn(min = minHeight).clip(ButtonShape).background(color).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
-    contentAlignment = Alignment.Center, content = content,
-)
+private fun Modifier.pressable(enabled: Boolean, onClick: () -> Unit): Modifier = clip(ButtonShape).clickable(enabled, role = Role.Button, onClick = onClick)
 
-/** 고르는 보기 한 줄. 왼쪽 맞춤. */
 @Composable
-fun OptionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable BoxScope.() -> Unit) = Box(
-    modifier.fillMaxWidth().heightIn(min = 62.dp).clip(ButtonShape).background(colors.gray).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
-    contentAlignment = Alignment.CenterStart, content = content,
-)
+private fun Pressable(onClick: () -> Unit, modifier: Modifier, main: Boolean, enabled: Boolean, minHeight: Dp, content: @Composable BoxScope.() -> Unit) = OnPanel {
+    Box(
+        modifier.heightIn(min = minHeight).pressable(enabled, onClick).then(if (main) Modifier.panel(color = colors.button, ledge = colors.buttonLedge, border = 0.dp) else Modifier.panel())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center, content = content,
+    )
+}
+
+/** 고르는 보기 한 줄. 왼쪽 맞춤. [index]는 보기 몇 번째인지로, 보기마다 색이 다른 테마에서 쓴다. */
+@Composable
+fun OptionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, index: Int? = null, content: @Composable BoxScope.() -> Unit) = OnPanel {
+    val own = index?.let { colors.options.getOrNull(it % colors.options.size.coerceAtLeast(1)) }
+    Box(
+        modifier.fillMaxWidth().heightIn(min = 62.dp).pressable(enabled, onClick).then(if (own == null) Modifier.panel() else Modifier.panel(ledge = own, edge = own, border = 2.dp))
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart, content = content,
+    )
+}
 
 /** 글자만 있는 버튼. 누르는 높이는 48dp 이상. */
 @Composable
@@ -148,9 +183,17 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     modifier.heightIn(min = 48.dp).clip(ChipShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center,
 ) { Text(text, color = colors.subText, fontSize = 17.sp, textAlign = TextAlign.Center) }
 
-/** 다른 화면으로 가는 줄. 위에 가는 줄이 있다. */
+/** 다른 화면으로 가는 줄. 테마에 따라 위에 가는 줄이 있거나, 판 위에 [icon]과 함께 놓인다. */
 @Composable
-fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) = if (look.decorated) {
+    Row(
+        modifier.padding(bottom = 8.dp).fillMaxWidth().heightIn(min = 54.dp).pressable(true, onClick).panel().padding(horizontal = 18.dp, vertical = 6.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, tint = colors.accent)
+        Text(text, color = colors.text, fontSize = 18.sp, fontWeight = Semi)
+    }
+} else Column(modifier) {
     Line()
     Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
         Text(text, color = colors.text, fontSize = 18.sp, fontWeight = Semi)
@@ -173,7 +216,7 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, enabled
     modifier.heightIn(min = 48.dp).selectable(selected, enabled = enabled, role = role, onClick = onClick).padding(vertical = (48.dp - height) / 2), contentAlignment = Alignment.Center, propagateMinConstraints = false,
 ) {
     Box(
-        (if (modifier == Modifier) Modifier else Modifier.fillMaxWidth()).heightIn(min = height).clip(ChipShape).background(if (selected) colors.accent else colors.gray).padding(horizontal = if (modifier == Modifier) 20.dp else 4.dp, vertical = 4.dp),
+        (if (modifier == Modifier) Modifier else Modifier.fillMaxWidth()).heightIn(min = height).then(if (selected) Modifier.flatPanel(ChipShape, colors.accent, border = 0.dp) else Modifier.flatPanel(ChipShape)).padding(horizontal = if (modifier == Modifier) 20.dp else 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         val color = when { selected -> colors.onAccent; enabled -> colors.text; else -> colors.subText.copy(alpha = 0.6f) }
@@ -187,9 +230,14 @@ fun ActionIcon(@DrawableRes icon: Int, description: String, onClick: () -> Unit,
 ) { Icon(painterResource(icon), null, tint = tint) }
 
 @Composable
-fun SoundButton(onClick: () -> Unit, modifier: Modifier = Modifier, description: String = "소리 듣기", size: Dp = 48.dp) = Box(
-    modifier.size(size).clip(CircleShape).background(colors.gray).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center,
-) { Icon(painterResource(R.drawable.ic_sound), null, Modifier.size(size / 2), tint = colors.accent) }
+fun SoundButton(onClick: () -> Unit, modifier: Modifier = Modifier, description: String = "소리 듣기", size: Dp = 48.dp) {
+    val face = colors.panel
+    OnPanel {
+        Box(
+            modifier.size(size).flatPanel(if (look.roundSound) CircleShape else ButtonShape, face).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_sound), null, Modifier.size(size / 2), tint = colors.accent) }
+    }
+}
 
 /** 일본어 한 줄. 길면 화면 폭에 맞게 줄인다: min([size], 쓸 수 있는 폭 / 글자 수). */
 @Composable
@@ -205,7 +253,7 @@ fun JapaneseText(text: String, modifier: Modifier = Modifier, size: Int = 20, co
 /** 표기, 그 아래 가나와 소리 버튼 한 줄. 가나 단어는 한 번만 쓴다. */
 @Composable
 fun WordTitle(word: Word, size: Int, kanaSize: Int, onSpeak: () -> Unit) = Column {
-    FitJapanese(word.word, size)
+    if (look.boxedWords && word.word.length <= MOST_BOXES) WordBoxes(word.word, size) else FitJapanese(word.word, size)
     if (word.kana == word.word) {
         SoundButton(onSpeak, Modifier.padding(top = 2.dp))
     } else BoxWithConstraints {
@@ -215,6 +263,27 @@ fun WordTitle(word: Word, size: Int, kanaSize: Int, onSpeak: () -> Unit) = Colum
             Text(word.kana, color = colors.subText, fontSize = fitted, maxLines = 1, softWrap = false, style = BaseText.copy(localeList = Japanese))
             SoundButton(onSpeak)
         }
+    }
+}
+
+/** 원고지 칸은 여섯 글자까지. 더 길면 칸 없이 쓴다. */
+private const val MOST_BOXES = 6
+
+/** 원고지 칸에 한 글자씩. 칸이 폭을 넘으면 칸을 줄인다. 화면 읽기에는 한 단어로 들린다. */
+@Composable
+private fun WordBoxes(text: String, size: Int) = BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    val cell = with(LocalDensity.current) { minOf(size.sp.toDp() * 1.28f, (maxWidth - 2.dp) / text.length) }
+    // 일본어 글꼴의 글자는 줄 상자의 가운데보다 조금 아래에 놓여 그만큼 올린다.
+    val font = with(LocalDensity.current) { (cell * 0.78f).toSp() }
+    val grid = colors.grid
+    Row(
+        Modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }.drawBehind {
+            val line = 1.dp.toPx()
+            drawRect(grid, style = Stroke(line))
+            for (i in 1 until text.length) drawLine(grid, Offset(cell.toPx() * i, 0f), Offset(cell.toPx() * i, this.size.height), line)
+        },
+    ) {
+        for (c in text) Box(Modifier.size(cell), Alignment.Center) { Text("$c", Modifier.offset(y = -cell * 0.07f), color = colors.text, fontSize = font, lineHeight = 1.em, fontWeight = Semi, style = BaseText.copy(localeList = Japanese)) }
     }
 }
 
@@ -238,9 +307,9 @@ fun InputBox(
     options: KeyboardOptions = KeyboardOptions.Default, actions: KeyboardActions = KeyboardActions.Default, end: (@Composable () -> Unit)? = null,
 ) = BasicTextField(
     value, onChange, modifier.fillMaxWidth(), singleLine = lines == 1, minLines = lines, keyboardOptions = options, keyboardActions = actions,
-    textStyle = BaseText.merge(TextStyle(color = colors.text, fontSize = size.sp, localeList = Japanese)), cursorBrush = SolidColor(colors.accent),
+    textStyle = BaseText.merge(TextStyle(color = colors.text, fontSize = size.sp, localeList = Japanese)), cursorBrush = SolidColor(colors.accent), visualTransformation = rememberDress(),
     decorationBox = { field ->
-        Row(Modifier.heightIn(min = minHeight).clip(ButtonShape).background(colors.gray).padding(start = 20.dp, end = if (end == null) 20.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = minHeight).flatPanel().padding(start = 20.dp, end = if (end == null) 20.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 if (value.isEmpty() && hint.isNotEmpty()) Text(hint, color = colors.subText, fontSize = size.sp)
                 field()
@@ -250,9 +319,16 @@ fun InputBox(
     },
 )
 
+/** 쓰는 글에도 테마의 일본어 글꼴을 붙인다. */
+@Composable
+private fun rememberDress(): VisualTransformation {
+    val fonts = look.fonts
+    return remember(fonts) { VisualTransformation { TransformedText(fonts.dress(it), OffsetMapping.Identity) } }
+}
+
 /** 안내 창. 제목과 내용은 왼쪽 맞춤. 어두울 때 뒤 화면과 구분되도록 창에만 가는 테두리를 둔다. */
 @Composable
-fun NoticeDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+fun NoticeDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) { OnPanel {
     Column(
         Modifier.padding(horizontal = Side).widthIn(max = 440.dp).fillMaxWidth().clip(PanelShape).background(colors.background).border(1.dp, colors.line, PanelShape).verticalScroll(rememberScrollState()).padding(Side),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -260,7 +336,7 @@ fun NoticeDialog(title: String, onClose: () -> Unit, content: @Composable Column
         Text(title, Modifier.padding(bottom = 8.dp), color = colors.text, fontSize = 20.sp, fontWeight = Heavy)
         content()
     }
-}
+} }
 
 /** 나란히 놓는 버튼. 글자가 커서 한쪽만 두 줄이 되어도 높이가 같다. 안의 버튼에는 weight와 fillMaxHeight를 준다. */
 @Composable

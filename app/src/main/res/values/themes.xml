@@ -1,9 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 화면이 그려지기 전의 배경도 앱 배경색과 같게 한다. -->
-    <color name="window_background">#FFFFFF</color>
+    <!-- 화면이 그려지기 전의 배경도 앱 배경색과 같게 한다. 테마마다의 색은 ui/theme/Look.kt와 같아야 한다. -->
+    <color name="background_plain">#FFFFFF</color>
+    <color name="background_sky">#EAF3FE</color>
+    <color name="background_paper">#FAF3E4</color>
+    <color name="background_jelly">#FFF6EC</color>
     <color name="icon_background">#1F5FBF</color>
     <style name="Theme.Nihongo" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:windowBackground">@color/background_sky</item>
+    </style>
+    <!-- 앱을 여는 순간의 배경. 고른 테마를 MainActivity가 휴대폰에 알려 둔다(안드로이드 12부터). -->
+    <style name="Theme.Nihongo.Plain">
+        <item name="android:windowBackground">@color/background_plain</item>
+    </style>
+    <style name="Theme.Nihongo.Sky">
+        <item name="android:windowBackground">@color/background_sky</item>
+    </style>
+    <style name="Theme.Nihongo.Paper">
+        <item name="android:windowBackground">@color/background_paper</item>
+    </style>
+    <style name="Theme.Nihongo.Jelly">
+        <item name="android:windowBackground">@color/background_jelly</item>
     </style>
 </resources>

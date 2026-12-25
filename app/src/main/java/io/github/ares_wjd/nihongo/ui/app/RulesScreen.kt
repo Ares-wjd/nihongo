@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +48,7 @@ import io.github.ares_wjd.nihongo.ui.common.Line
 import io.github.ares_wjd.nihongo.ui.common.Note
 import io.github.ares_wjd.nihongo.ui.common.NumberRow
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.theme.BaseText
 import io.github.ares_wjd.nihongo.ui.theme.Semi
 import io.github.ares_wjd.nihongo.ui.theme.colors

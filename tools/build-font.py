@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""앱에 넣는 글꼴을 만든다: Pretendard JP에서 쓸 글자만 남기고 이름을 Nihongo Sans로 바꾼다.
+"""앱에 넣는 글꼴을 만든다: 쓸 글자만 남기고, 이름이 예약된 글꼴은 이름을 바꾼다.
+
+- 기본 글꼴 Nihongo Sans: Pretendard JP. 한글과 일본어 모두.
+- 테마 글꼴: Zen Maru Gothic(일본어), Gowun Batang(한글), Klee One(일본어), Jua(한글). 맡은 글자만 남긴다.
 
 사용법(단어 파일에 새 글자가 생겨 테스트가 실패하면 다시 실행):
     pip install fonttools==4.60.1
     python3 tools/build-font.py
 
-원본은 공식 저장소(orioncactus/pretendard)의 고정한 태그에서만 받고 해시를 확인한다.
+원본은 공식 저장소(orioncactus/pretendard의 고정한 태그, google/fonts의 ofl)에서만 받고 해시를 확인한다.
 "Pretendard"는 예약된 이름이라 고친 글꼴에는 쓸 수 없다(SIL OFL 1.1, 전문은 THIRD_PARTY_NOTICES.md).
 """
 import hashlib
@@ -24,6 +27,28 @@ WEIGHTS = {
     "SemiBold": ("7cd2b757bd8b8db79b4b87c3b402aa62aca666b55ff50ae0799e14ece1942314", "nihongo_sans_semibold"),
     "ExtraBold": ("0e36574fc94ba635db62bb4277e828a08b146a81e47bcbd923b03183120f8751", "nihongo_sans_extrabold"),
 }
+
+THEME_SOURCE = "https://raw.githubusercontent.com/google/fonts/main/ofl/%s"
+THEME_FONTS = {  # 원본: (해시, 만들 파일, 맡은 글자)
+    "zenmarugothic/ZenMaruGothic-Medium.ttf": ("3cfdb98a13571ede17fcc769f5093a97c38b80a7b9b2ab754a26b4d822092b3b", "zen_maru_gothic_medium", "japanese"),
+    "zenmarugothic/ZenMaruGothic-Bold.ttf": ("fe24426b9c8b5523a0146a8235c8674eccf0493af354a53ec895c3596d9eb745", "zen_maru_gothic_bold", "japanese"),
+    "kleeone/KleeOne-SemiBold.ttf": ("b031ec426c23ca1143ef1f7d58bee7a79efe119ed654152f121c922202b303fd", "klee_one_semibold", "japanese"),
+    "gowunbatang/GowunBatang-Regular.ttf": ("466c593e7147412e748af4856d5ad14709b5a860bdf62b9c2546f2c5874e9849", "gowun_batang_regular", "korean"),
+    "gowunbatang/GowunBatang-Bold.ttf": ("dbfcaa646e5831e7478524924f02906f550285a5050699b4e38c9950b3ec4b94", "gowun_batang_bold", "korean"),
+    "jua/Jua-Regular.ttf": ("769677aef240bfc3b9965f2b50748075bff885e6c6992fc591a3fb268279f898", "jua_regular", "korean"),
+}
+
+
+def is_japanese(char):
+    """일본어 글꼴이 맡는 글자. 앱의 ui/theme/Fonts.kt와 같아야 한다."""
+    return 0x3001 <= char <= 0x30FF or 0x31F0 <= char <= 0x31FF or 0x3400 <= char <= 0x9FFF or 0xFF01 <= char <= 0xFF60
+
+
+def download(url, digest):
+    data = urllib.request.urlopen(url).read()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise SystemExit(f"{url}: 받은 파일이 정해 둔 것과 다름")
+    return data
 
 
 def wanted():
@@ -67,34 +92,37 @@ def rename(font, style):
     top.FullName, top.FamilyName = f"{FAMILY} {style}", FAMILY
 
 
+def reduce(data, chars, target, change=lambda font: None, hinting=False):
+    """[chars]만 남긴 글꼴을 [target]에 쓴다."""
+    original = ROOT / "build/font" / target
+    original.parent.mkdir(parents=True, exist_ok=True)
+    original.write_bytes(data)
+    options = subset.Options()
+    # 한자는 늘 일본식 모양으로 쓰므로 언어에 따라 모양을 바꾸는 기능(locl)은 뺀다.
+    options.layout_features = ["kern", "mark", "mkmk", "ccmp"]
+    options.name_IDs = ["*"]
+    options.name_languages = [0x409]
+    options.notdef_outline = True
+    options.recalc_timestamp = False
+    options.hinting = hinting
+    font = subset.load_font(str(original), options)
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=chars)
+    subsetter.subset(font)
+    change(font)
+    path = ROOT / "app/src/main/res/font" / target
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subset.save_font(font, str(path), options)
+    print(f"{target}: {path.stat().st_size // 1024}KB, 글자 {len(TTFont(path).getBestCmap())}개")
+
+
 def main():
     chars = wanted()
     for style, (digest, output) in WEIGHTS.items():
-        data = urllib.request.urlopen(SOURCE % style.replace(" ", "")).read()
-        if hashlib.sha256(data).hexdigest() != digest:
-            raise SystemExit(f"{style}: 받은 파일이 정해 둔 것과 다름")
-        original = ROOT / "build/font" / f"{output}.otf"
-        original.parent.mkdir(parents=True, exist_ok=True)
-        original.write_bytes(data)
-
-        options = subset.Options()
-        # 한자는 늘 일본식 모양으로 쓰므로 언어에 따라 모양을 바꾸는 기능(locl)은 뺀다.
-        options.layout_features = ["kern", "mark", "mkmk", "ccmp"]
-        options.name_IDs = ["*"]
-        options.name_languages = [0x409]
-        options.notdef_outline = True
-        options.recalc_timestamp = False
-        options.drop_tables += ["GlyphOrder"]
-        font = subset.load_font(str(original), options)
-        subsetter = subset.Subsetter(options)
-        subsetter.populate(unicodes=chars)
-        subsetter.subset(font)
-        rename(font, style)
-        target = ROOT / "app/src/main/res/font" / f"{output}.otf"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        subset.save_font(font, str(target), options)
-        kept = set(TTFont(target).getBestCmap())
-        print(f"{target.name}: {target.stat().st_size // 1024}KB, 글자 {len(kept)}개")
+        reduce(download(SOURCE % style, digest), chars, f"{output}.otf", lambda font: rename(font, style), hinting=True)
+    parts = {"japanese": {c for c in chars if is_japanese(c)}, "korean": {c for c in chars if not is_japanese(c)}}
+    for source, (digest, output, part) in THEME_FONTS.items():
+        reduce(download(THEME_SOURCE % source, digest), parts[part], f"{output}.ttf")
 
 
 if __name__ == "__main__":

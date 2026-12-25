@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.ChoiceQuiz
 import io.github.ares_wjd.nihongo.ui.study.ExampleActions
@@ -260,7 +261,7 @@ class ExampleTest : AppScreens() {
             override fun exampleOpened() = Unit
         }
         val tester = StateRestorationTester(rule)
-        tester.setContent { NihongoTheme(false) { Column { ExampleSection(word, actions) } } }
+        tester.setContent { NihongoTheme(AppTheme.SKY, false) { Column { ExampleSection(word, actions) } } }
         rule.onNodeWithText(hint).assertExists()
         chunk("何が").performClick()
         tester.emulateSavedInstanceStateRestore()

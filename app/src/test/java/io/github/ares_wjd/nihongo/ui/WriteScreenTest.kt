@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.BuildQuiz
@@ -281,7 +282,9 @@ class WriteScreenTest : AppScreens() {
         val pictured = app.graph.book.words.filter { it.image != null && it.kana.length <= 5 }
         assertTrue(pictured.size > 20)
         open()
-        for (word in pictured) {
+        // 색 면이 자리를 가장 많이 차지하는 하늘은 모든 단어로, 다른 테마는 다섯 단어로 본다.
+        for ((word, t) in pictured.map { it to AppTheme.SKY } + (AppTheme.entries - AppTheme.SKY).flatMap { t -> pictured.take(5).map { it to t } }) {
+            theme = t
             rule.runOnUiThread { preview = StudyState.QuizStep(word.id, io.github.ares_wjd.nihongo.ui.study.Header(0.3f, 20), WriteQuiz(word)) }
             rule.waitForIdle()
             candidates("か", "は", "さ")

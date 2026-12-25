@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,13 +28,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.backup.BackupState
+import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.ink.InkData
-import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.remind.ReminderState
+import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.ui.common.Chip
 import io.github.ares_wjd.nihongo.ui.common.Heading
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
@@ -46,6 +46,7 @@ import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.Side
 import io.github.ares_wjd.nihongo.ui.common.SubButton
+import io.github.ares_wjd.nihongo.ui.common.Text
 import io.github.ares_wjd.nihongo.ui.study.label
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import io.github.ares_wjd.nihongo.words.ExampleSource
@@ -57,7 +58,7 @@ import java.time.ZoneId
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
+    val look: AppTheme, val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
 )
 
 /** 지금 쓰는 단어 자료를 만든 날과 단어 수. */
@@ -66,6 +67,7 @@ data class WordsInfo(val date: LocalDate, val count: Int)
 interface SettingsActions : BackupActions, ReminderActions {
     fun chooseGoal(minutes: Int)
     fun chooseVoice(slow: Boolean)
+    fun chooseLook(theme: AppTheme)
     fun chooseTheme(mode: ThemeMode)
     fun testVoice()
     fun installVoice()
@@ -86,6 +88,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
             Note(if (state.goalWaiting) "내일부터 ${state.goal}분으로 바뀌어요." else "바꾸면 다음 날부터 적용돼요.")
         }
         Section("매일 알림") { ReminderSection(state.reminder, state.reminderDenied, actions) }
+        Section("테마") { ThemeChoices(state.look, actions::chooseLook) }
         Section("화면 모드") {
             Choices(ThemeMode.entries, state.theme, { when (it) { ThemeMode.LIGHT -> "라이트"; ThemeMode.DARK -> "다크"; ThemeMode.SYSTEM -> "휴대폰 설정" } }, actions::chooseTheme)
         }

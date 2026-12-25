@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 import java.nio.ByteBuffer
 
-/** 앱에 넣은 글꼴에 필요한 글자가 다 있는지. 실패하면 tools/build-font.py를 다시 실행한다. */
+/** 앱에 넣은 글꼴에 필요한 글자가 다 있는지. otf는 모든 글자를 맡는 기본 글꼴, ttf는 맡은 글자만 있는 테마 글꼴. 실패하면 tools/build-font.py를 다시 실행한다. */
 class FontTest {
     private val files = File("../app/src/main/res/font").listFiles { f -> f.extension == "otf" }!!.sorted()
 
@@ -77,6 +77,24 @@ class FontTest {
         // 인식 결과를 가나로 바꾸는 표에만 있고 화면에는 나오지 않는 글자
         val notShown = "丨亻丿∠√".map { "$it" }.toSet()
         for (file in files) assertEquals(file.name, emptySet<String>(), missing(Font(file), texts).toSet() - notShown)
+    }
+
+    /** ui/theme/Fonts.kt의 isJapanese와 같다. */
+    private fun isJapanese(c: Int) = c in 0x3001..0x30FF || c in 0x31F0..0x31FF || c in 0x3400..0x9FFF || c in 0xFF01..0xFF60
+
+    @Test
+    fun `테마 글꼴에 맡은 글자가 있다`() {
+        val themed = File("../app/src/main/res/font").listFiles { f -> f.extension == "ttf" }!!.associate { it.nameWithoutExtension to Font(it) }
+        assertEquals(setOf("zen_maru_gothic_medium", "zen_maru_gothic_bold", "klee_one_semibold", "gowun_batang_regular", "gowun_batang_bold", "jua_regular"), themed.keys)
+        val source = File("../app/src/main/java").walk().filter { it.extension == "kt" }.joinToString("") { it.readText() }
+        val shown = "\"([^\"\\n]*)\"".toRegex().findAll(source).joinToString("") { it.groupValues[1] }.filterNot { it in "丨亻丿∠√" }
+        val all = listOf("words.json", "forms.json").joinToString("") { File("data/$it").readText() } + shown
+        for ((name, font) in themed) {
+            val japanese = name.startsWith("zen") || name.startsWith("klee")
+            val mine = all.filter { isJapanese(it.code) == japanese }
+            // Jua에 없는 두 글자는 기본 글꼴로 쓴다. 단어가 늘어 다른 글자가 나오면 ui/theme/Look.kt의 missing과 여기에 더한다.
+            assertEquals(name, if (name == "jua_regular") listOf("·", "`") else emptyList(), missing(font, mine).sorted().reversed())
+        }
     }
 
     @Test
