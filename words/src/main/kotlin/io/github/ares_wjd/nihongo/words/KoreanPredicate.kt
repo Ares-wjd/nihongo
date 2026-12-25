@@ -179,7 +179,7 @@ class KoreanPredicate(val text: String, private val kind: Kind) {
         private val ADJECTIVES = "다르다 그렇다 가능하다 불가능하다 필요하다 곤란하다 난처하다 피곤하다 피로하다 궁금하다".split(" ")
 
         /** 형용사 단어의 뜻이지만 한국어로는 동사인 말. 되다와 [FEELING]으로 끝나는 말도 동사다. */
-        private val VERBS = "하다 잘하다 원하다 지내다 나다 신나다 웃기다 끼다 알다".split(" ")
+        private val VERBS = "하다 잘하다 못하다 원하다 지내다 나다 신나다 웃기다 끼다 알다".split(" ")
 
         /** 되다로 끝나는 형용사 */
         private val DOEDA_ADJECTIVES = "오래되다 고되다 못되다 참되다 헛되다 세련되다".split(" ")
