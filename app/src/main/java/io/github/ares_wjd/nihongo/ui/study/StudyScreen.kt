@@ -220,8 +220,10 @@ internal fun Guide(text: String) = Text(text, Modifier.padding(bottom = 8.dp), c
  */
 @Composable
 private fun MeaningPrompt(word: Word, end: HeroEnd, guide: @Composable () -> Unit) {
-    val meaning = @Composable { Text(word.meanings.first(), color = colors.text, fontSize = 34.sp, lineHeight = 1.3.em, fontWeight = Semi) }
     val art = pictureOf(word)
+    // 그림이 있는데 뜻이 길어 두 줄이 되면("어머니(내 어머니를 남에게 말할 때)") 작은 화면에서 넘치므로 가나 쓰기와 같은 크기로 줄인다.
+    val small = art != null && word.meanings.first().length > 12
+    val meaning = @Composable { Text(word.meanings.first(), color = colors.text, fontSize = if (small) 26.sp else 34.sp, lineHeight = if (small) 1.25.em else 1.3.em, fontWeight = Semi) }
     if (art == null) Hero(end = end) { guide(); meaning() } else {
         Hero(behind = 48.dp) {
             guide()
