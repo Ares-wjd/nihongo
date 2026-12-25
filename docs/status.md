@@ -67,27 +67,31 @@
   - 배포한 APK를 0.2.0과 비교: 서명 키 같음, versionCode 2 → 3, DB 구조 번호 같음(버전 1). 0.2.0 구조로 만든 기록이 그대로 열리는 테스트 통과. 실기기에 설치해 보지는 못함
   - 26.2MB, arm64와 arm32만. 드라이브 저장은 Google Cloud 등록 전이라 아직 연결되지 않음
 
-- **예문 소리, 가나, 눌러서 뜻 보기**(배포 전, `main`에만): `ui/study/ExampleText`, 자료는 `words.json`의 `example.chunks` → `docs/words.md` 예문의 덩어리, `docs/plan.md` 화면 절
+- **예문 소리, 가나, 눌러서 뜻 보기**(v0.4.2): `ui/study/ExampleText`, 자료는 `words.json`의 `example.chunks` → `docs/words.md` 예문의 덩어리, `docs/plan.md` 화면 절
   - 200개를 모두 채우고 다른 Claude가 두 번 검사. 코드 검사는 `WordCheck`
 
-- **매일 알림**(배포 전, `main`에만): `remind/Reminder`(알람과 알림), `ui/app/ReminderSection` → `docs/plan.md` 부가 기능
+- **매일 알림**(v0.4.2): `remind/Reminder`(알람과 알림), `ui/app/ReminderSection` → `docs/plan.md` 부가 기능
   - 실기기에서 볼 것: 앱을 닫아 둔 채 정한 시각에 오는지, 재부팅 뒤에도 오는지, 배터리 절약이 강한 휴대폰에서 얼마나 늦는지
 
-- **짝 맞추기**(배포 전, `main`에만): 자유 연습에서 고름. `study/MatchGame`(규칙), `ui/app/MatchScreen` → `docs/plan.md` 자유 연습
+- **짝 맞추기**(v0.4.2): 자유 연습에서 고름. `study/MatchGame`(규칙), `ui/app/MatchScreen` → `docs/plan.md` 자유 연습
 
-- **비율 자동 조정**(배포 전, `main`에만): `study/Ratios`(규칙), 저장은 `data/Settings` → `docs/plan.md` 비율 자동 조정. DB 구조는 그대로(버전 1)
+- **비율 자동 조정**(v0.4.2): `study/Ratios`(규칙), 저장은 `data/Settings` → `docs/plan.md` 비율 자동 조정. DB 구조는 그대로(버전 1)
 
-- **단어만 따로 업데이트**(배포 전, `main`에만): `words/dist`(받을 단어와 안내표), `data/WordStore`(고르기와 넣기), `data/WordUpdate`(받기) → `docs/words.md`, `docs/plan.md` 설치·업데이트
+- **단어만 따로 업데이트**(v0.4.2): `words/dist`(받을 단어와 안내표), `data/WordStore`(고르기와 넣기), `data/WordUpdate`(받기) → `docs/words.md`, `docs/plan.md` 설치·업데이트
   - `dataVersion` 2. 매달 저절로 만드는 작업은 1.0.0 때
 
-- **테마 네 개**(배포 전, `main`에만): 여백, 하늘(기본), 종이, 젤리 → `docs/plan.md` 디자인 절, 사진 `docs/themes.png`
+- **테마 네 개**(v0.4.2): 여백, 하늘(기본), 종이, 젤리 → `docs/plan.md` 디자인 절, 사진 `docs/themes.png`
   - 값은 `ui/theme/Look.kt`, 글꼴은 `ui/theme/Fonts.kt`, 배경 그림은 `ui/common/Scenery.kt`. 화면을 고치면 네 테마에 함께 적용됨
   - 테마 글꼴 6개가 APK를 약 6.5MB 늘림. 0.3.1의 26.2MB에서 네 기능과 테마를 더해 32.8MB
   - 실기기에서 볼 것: 테마를 바꿀 때와 스크롤할 때 끊기지 않는지, 글꼴이 고르게 보이는지
 
+- **v0.4.2 배포(시험판)**: 예문 소리·가나·뜻, 매일 알림, 짝 맞추기, 비율 자동 조정, 단어만 따로 업데이트, 테마 네 개
+  - 바뀐 화면은 다른 Claude가 점검하고 지적한 곳을 고침. `main` CI 통과 뒤 Release 실행 #4
+  - 배포한 APK를 0.3.1과 비교: 서명 키 같음, versionCode 3 → 4, DB 구조 번호 같음(버전 1). 0.2.0 구조로 만든 기록과 0.3.1의 설정이 그대로 열리는 테스트 통과. 실기기에 설치해 보지는 못함
+  - 32.8MB(0.3.1은 26.2MB)
+
 ## 다음 할 일
-- 사용자: v0.3.1 실기기 확인(기록이 이어지는지, 가나 쓰기 인식, 소리, 아이콘과 글꼴, 자판이 열린 화면), Google Cloud 등록(`docs/drive.md`)
-- 테마 네 개, 모두 병합되면 0.4.2 배포
+- 사용자: v0.4.2 실기기 확인(기록과 설정이 이어지는지, 테마와 글꼴, 스크롤, 매일 알림이 오는 시각, 단어 업데이트, 가나 쓰기 인식, 소리), Google Cloud 등록(`docs/drive.md`)
 
 ## 미결정
 - v1.0.0에 넣을 나머지 단어(전체 22,995개)
