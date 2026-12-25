@@ -65,6 +65,7 @@ interface SettingsActions : BackupActions {
     fun installVoice()
     fun downloadInk()
     fun deleteInk()
+    fun openRules()
     fun openCredits()
     fun checkUpdate()
     fun download(release: Release)
@@ -102,7 +103,10 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
             Note("지금 버전 ${state.version}")
             Update(state.update, actions)
         }
-        LinkRow("단어와 예문 출처", actions::openCredits)
+        Column {
+            LinkRow("복습 규칙", actions::openRules)
+            LinkRow("단어와 예문 출처", actions::openCredits)
+        }
     }
 }
 

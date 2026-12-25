@@ -7,6 +7,7 @@ data class Timing(val reviewSeconds: Double, val newWordSeconds: Double)
 class DayRules(private val config: StudyConfig, private val goalMinutes: Int) {
     /** 하루 몫 복습 수이자 "이어서 복습" 한 번의 수. */
     val reviewBatch = goalMinutes * config.dailyReviewsPerGoalMinute
+    val maxNewWords = goalMinutes * config.maxNewWordsPerGoalMinute
     val extraDailyCap = goalMinutes * config.extraMaxPerGoalMinute
     val extraLockReviews = goalMinutes * config.extraLockReviewsPerGoalMinute
 
@@ -14,7 +15,7 @@ class DayRules(private val config: StudyConfig, private val goalMinutes: Int) {
     fun newWordQuota(reviewShare: Int, timing: Timing, minimum: Int = config.minNewWords): Int {
         val left = goalMinutes * 60 - reviewShare * timing.reviewSeconds
         return (left / timing.newWordSeconds).toInt()
-            .coerceIn(minimum, goalMinutes * config.maxNewWordsPerGoalMinute)
+            .coerceIn(minimum, maxNewWords)
     }
 
     /** 최소 새 단어 수. [previous]는 오늘보다 앞서 공부한 날들로, 가까운 날부터 [StudyConfig.busyDays] - 1개. */

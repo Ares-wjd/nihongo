@@ -129,6 +129,10 @@ fun AppScreen(model: AppModel) {
                     val detail by model.detail.collectAsState()
                     detail?.takeIf { it.word.id == screen.wordId }?.let { WordDetailScreen(it, { w -> model.graph.speaker.speak(w.kana) }) { text -> model.saveMemo(it.word.id, text) } }
                 }
+                Screen.Rules -> {
+                    TopBar("이렇게 복습해요", model)
+                    RulesScreen(remember { model.graph.reviewRules() })
+                }
                 Screen.Credits -> {
                     TopBar("단어와 예문 출처", model)
                     val notices = remember { context.assets.open("notices.md").bufferedReader().use { it.readText() }.replace("(?m)^#+ |```\n?|`".toRegex(), "").trim() }
@@ -198,6 +202,7 @@ private fun Settings(model: AppModel, context: Context) {
         override fun restore(saved: SavedRecord) = model.backup { restore(saved) }
         override fun keepPhone() = model.backup { keepPhone() }
         override fun disconnect() = model.backup { disconnect() }
+        override fun openRules() = model.openRules()
         override fun openCredits() = model.openCredits()
         override fun checkUpdate() = model.checkUpdate()
         override fun download(release: Release) = model.download(release)

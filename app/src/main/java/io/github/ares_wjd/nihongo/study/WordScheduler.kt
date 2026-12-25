@@ -35,6 +35,15 @@ class WordScheduler(
         return updated.copy(dueDay = today + quietest(spreadRange(interval), interval, today, reviewsOn), stage = state.stage.next())
     }
 
+    /** 배운 날부터 계속 한 번에 맞혔을 때의 간격 [count]개. 다른 복습이 없는 날로 계산한다. */
+    fun steadyIntervals(count: Int): List<Int> {
+        var state = start(wordId = 0, Rating.GOOD, today = 0)
+        return List(count) { i ->
+            if (i > 0) state = review(state, Rating.GOOD, today = state.dueDay) { 0 }
+            (state.dueDay - state.lastReviewDay).toInt()
+        }
+    }
+
     /** 자유 연습에서 틀린 단어는 내일로 당기기만 한다. 시기와 FSRS 값은 그대로. */
     fun pullToTomorrow(state: WordState, today: Long): WordState =
         state.copy(dueDay = min(state.dueDay, today + 1))

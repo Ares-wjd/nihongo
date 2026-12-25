@@ -18,6 +18,8 @@ import io.github.ares_wjd.nihongo.ink.MlKitRecognizer
 import io.github.ares_wjd.nihongo.sound.AndroidSpeaker
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.study.QuizMaker
+import io.github.ares_wjd.nihongo.study.ReviewRules
+import io.github.ares_wjd.nihongo.study.StudyConfig
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.applyCorrections
 import io.github.ares_wjd.nihongo.study.studyDayOf
@@ -51,8 +53,10 @@ class AppGraph(
     login: DriveLogin = GoogleDriveLogin(context),
     openDrive: (String) -> DriveFolder = { GoogleDriveFolder(it) },
     io: CoroutineDispatcher = Dispatchers.IO,
+    /** 앱 전체가 같은 규칙을 쓴다. */
+    val config: StudyConfig = StudyConfig(),
 ) {
-    val settings = Settings(context)
+    val settings = Settings(context, config)
     val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
     val recognizer: KanaRecognizer by lazy { createRecognizer(context) }
     val update = AppUpdate(context)
@@ -69,13 +73,16 @@ class AppGraph(
     /** 화면을 닫아도 끝까지 하는 일(드라이브에 저장). */
     val background = CoroutineScope(SupervisorJob() + io)
 
-    val quizMaker: QuizMaker by lazy { QuizMaker(book.pack, book.judge) }
+    val quizMaker: QuizMaker by lazy { QuizMaker(book.pack, book.judge, config) }
 
     /** 목표 시간을 바꾸면 달라지므로 쓸 때마다 만든다. */
-    fun engine() = StudyEngine(store, book, settings.goalMinutes(today()))
+    fun engine() = StudyEngine(store, book, settings.goalMinutes(today()), config)
+
+    /** 고른 목표 시간으로 계산한 복습 규칙. */
+    fun reviewRules() = ReviewRules.of(config, settings.chosenGoal)
 
     fun now(): Instant = clock()
     fun zoneNow(): ZoneId = zone()
-    fun today(): Long = studyDayOf(now(), zone())
+    fun today(): Long = studyDayOf(now(), zone(), config)
     fun dateOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone()).toLocalDate()
 }
