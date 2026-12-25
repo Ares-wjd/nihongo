@@ -29,13 +29,14 @@ import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
 import io.github.ares_wjd.nihongo.ui.theme.look
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
     private val model: AppModel by viewModels {
         viewModelFactory { initializer { AppModel((application as NihongoApp).graph) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        model.graph.icons.settle()
         val theme = model.graph.settings.theme
         useSystemTheme(theme.value)
         setContent {

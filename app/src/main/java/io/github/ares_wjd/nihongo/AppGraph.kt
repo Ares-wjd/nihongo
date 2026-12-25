@@ -8,6 +8,7 @@ import io.github.ares_wjd.nihongo.backup.DriveFolder
 import io.github.ares_wjd.nihongo.backup.DriveLogin
 import io.github.ares_wjd.nihongo.backup.GoogleDriveFolder
 import io.github.ares_wjd.nihongo.backup.GoogleDriveLogin
+import io.github.ares_wjd.nihongo.data.AppIcons
 import io.github.ares_wjd.nihongo.data.AppUpdate
 import io.github.ares_wjd.nihongo.data.RoomStudyStore
 import io.github.ares_wjd.nihongo.data.Settings
@@ -26,15 +27,15 @@ import io.github.ares_wjd.nihongo.study.StudyConfig
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.applyCorrections
 import io.github.ares_wjd.nihongo.study.studyDayOf
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class NihongoApp : Application() {
     val graph by lazy { AppGraph(this) }
@@ -63,6 +64,7 @@ class AppGraph(
     val config: StudyConfig = StudyConfig(),
 ) {
     val settings = Settings(context, config)
+    val icons = AppIcons(context)
     val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
     val recognizer: KanaRecognizer by lazy { createRecognizer(context) }
 

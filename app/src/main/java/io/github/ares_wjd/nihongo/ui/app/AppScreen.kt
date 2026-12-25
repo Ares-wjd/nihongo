@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.backup.SavedRecord
+import io.github.ares_wjd.nihongo.data.AppIcon
 import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.ThemeMode
@@ -201,6 +202,7 @@ private fun Settings(model: AppModel, context: Context) {
     val voice by graph.speaker.status.collectAsState()
     val theme by graph.settings.theme.collectAsState()
     val look by graph.settings.look.collectAsState()
+    val icon by graph.icons.chosen.collectAsState()
     val update by graph.update.state.collectAsState()
     val info by model.wordsInfo.collectAsState()
     val wordUpdate by graph.wordUpdate.state.collectAsState()
@@ -228,14 +230,15 @@ private fun Settings(model: AppModel, context: Context) {
     }
     // 설정을 바꾸면 다시 읽는다.
     var changes by remember { mutableIntStateOf(0) }
-    val state = remember(changes, theme, look, voice, ink, backup, update, info, wordUpdate, reminder, denied) {
+    val state = remember(changes, theme, look, icon, voice, ink, backup, update, info, wordUpdate, reminder, denied) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), look, theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), look, icon, theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
         override fun chooseVoice(slow: Boolean) { graph.settings.slowVoice = slow; graph.speaker.setSlow(slow); changes++ }
         override fun chooseLook(theme: AppTheme) = graph.settings.chooseLook(theme)
+        override fun chooseIcon(icon: AppIcon) = graph.icons.choose(icon)
         override fun chooseTheme(mode: ThemeMode) = graph.settings.chooseTheme(mode)
         override fun chooseReminder(on: Boolean) = when {
             !on -> { denied = false; graph.reminder.choose(on = false) }
