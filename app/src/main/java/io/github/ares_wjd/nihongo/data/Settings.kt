@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.ares_wjd.nihongo.study.StudyConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.Instant
+import java.time.LocalTime
 
 /** 화면 모드. [SYSTEM]은 휴대폰 설정을 따른다. */
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
@@ -68,6 +70,15 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
 
     /** 한 번이라도 눌러 봤으면 안내를 그만 보여 준다. */
     fun endExampleHint() = prefs.edit().putInt("exampleHints", EXAMPLE_HINTS).apply()
+
+    /** 매일 알림. 처음에는 꺼져 있다. */
+    val reminderOn: Boolean get() = prefs.getBoolean("reminder", false)
+    val reminderTime: LocalTime get() = LocalTime.ofSecondOfDay(prefs.getInt("reminderMinute", 20 * 60) * 60L)
+    /** 이때까지의 알림은 처리했다. */
+    var reminderHandled: Instant
+        get() = Instant.ofEpochMilli(prefs.getLong("reminderHandled", 0))
+        set(value) = prefs.edit().putLong("reminderHandled", value.toEpochMilli()).apply()
+    fun saveReminder(on: Boolean, time: LocalTime) = prefs.edit().putBoolean("reminder", on).putInt("reminderMinute", time.hour * 60 + time.minute).apply()
 
     private companion object {
         const val EXAMPLE_HINTS = 5

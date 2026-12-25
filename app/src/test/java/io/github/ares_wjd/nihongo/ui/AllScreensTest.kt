@@ -176,6 +176,13 @@ class AllScreensTest : AppScreens() {
         model!!.select(Tab.SETTINGS)
         rule.waitForIdle()
         shown("설정", false)
+        tap("켜기")
+        rule.onNodeWithText("매일 알림").performScrollTo()
+        shown("설정(매일 알림을 켰을 때)", false)
+        tap("오후 8:00")
+        shown("알림 시각 고르기", true)
+        rule.onNodeWithText("이 시각으로").performScrollTo().performClick()
+        rule.waitForIdle()
         rule.onNodeWithText("새 버전 확인").performScrollTo()
         shown("설정(아래쪽)", false)
         app.login.answer = Login.Allowed("t")
@@ -244,7 +251,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(32, shots.size)
+        assertEquals(34, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 
@@ -314,7 +321,7 @@ class AllScreensTest : AppScreens() {
         val problems = mutableListOf<String>()
         visit { name, dialog ->
             File("build/screens/largest").mkdirs()
-            if (!dialog) firstRoot().picture().save(File("build/screens/largest/$name.png"))
+            (if (dialog) withDialog(rule.onAllNodes(hasAnyAncestor(isDialog()) and hasClickAction())[0]) else firstRoot().picture()).save(File("build/screens/largest/$name.png"))
             val matcher = if (dialog) hasClickAction() and hasAnyAncestor(isDialog()) else hasClickAction()
             val nodes = rule.onAllNodes(matcher)
             // 긴 목록은 보이는 줄의 끝이 잘리는 것이 당연하므로 스크롤되는 만큼만 본다.

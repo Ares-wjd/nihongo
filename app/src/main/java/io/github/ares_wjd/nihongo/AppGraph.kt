@@ -15,6 +15,7 @@ import io.github.ares_wjd.nihongo.data.StudyDatabase
 import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.ink.KanaRecognizer
 import io.github.ares_wjd.nihongo.ink.MlKitRecognizer
+import io.github.ares_wjd.nihongo.remind.Reminder
 import io.github.ares_wjd.nihongo.sound.AndroidSpeaker
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.study.QuizMaker
@@ -69,6 +70,8 @@ class AppGraph(
         context, worker, io, store = { store }, edition = { book.edition }, settings, login, openDrive, clock, update.installed,
         afterRestore = { applyCorrections(store, book, today()) },
     )
+
+    val reminder by lazy { Reminder(context, settings, clock, zone) }
 
     /** 화면을 닫아도 끝까지 하는 일(드라이브에 저장). */
     val background = CoroutineScope(SupervisorJob() + io)

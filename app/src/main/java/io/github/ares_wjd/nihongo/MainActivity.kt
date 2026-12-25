@@ -1,6 +1,7 @@
 package io.github.ares_wjd.nihongo
 
 import android.app.UiModeManager
+import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.data.UpdateState
+import io.github.ares_wjd.nihongo.remind.Reminder
 import io.github.ares_wjd.nihongo.ui.app.AppModel
 import io.github.ares_wjd.nihongo.ui.app.AppScreen
 import io.github.ares_wjd.nihongo.ui.theme.DarkColors
@@ -51,6 +53,17 @@ class MainActivity : ComponentActivity() {
             NihongoTheme(dark) { AppScreen(model) }
         }
         openInstallerWhenDownloaded()
+        // 화면을 돌려 다시 만들 때는 처음 들어온 까닭을 또 따르지 않는다.
+        if (savedInstanceState == null) follow(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    private fun follow(intent: Intent) {
+        if (intent.getBooleanExtra(Reminder.OPEN_TODAY, false)) model.openFromReminder()
     }
 
     /**

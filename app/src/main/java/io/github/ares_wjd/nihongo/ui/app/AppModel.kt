@@ -118,6 +118,12 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     /** 오늘 화면으로 돌아간다. */
     fun home() = select(Tab.TODAY)
 
+    /** 알림을 눌러 들어왔다. 하던 공부는 닫고(기록은 남는다) 오늘 화면을 보여 준다. */
+    fun openFromReminder() {
+        if (study != null) leaveStudy()
+        home()
+    }
+
     // ---- 공부
 
     fun startStudy(kind: StudyKind) = openStudy {
@@ -184,11 +190,13 @@ class AppModel(val graph: AppGraph) : ViewModel() {
             if (it.day < graph.today()) back() else it.onForeground()
         }
         graph.speaker.recheck()
+        graph.reminder.opened()
         refresh()
         if (study == null) saveToDrive()
     }
 
     fun onBackground() {
+        graph.reminder.closed()
         study?.onBackground()
     }
 
