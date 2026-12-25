@@ -8,19 +8,29 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,8 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.R
@@ -42,17 +52,15 @@ import io.github.ares_wjd.nihongo.backup.SavedRecord
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.ui.common.ActionIcon
+import io.github.ares_wjd.nihongo.ui.common.Line
+import io.github.ares_wjd.nihongo.ui.common.Side
+import io.github.ares_wjd.nihongo.ui.common.Title
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.VoiceNotice
+import io.github.ares_wjd.nihongo.ui.theme.Heavy
+import io.github.ares_wjd.nihongo.ui.theme.Regular
 import io.github.ares_wjd.nihongo.ui.theme.colors
 import java.io.File
-
-@DrawableRes
-private fun Tab.icon() = when (this) {
-    Tab.TODAY -> R.drawable.ic_today
-    Tab.WORDS -> R.drawable.ic_words
-    Tab.SETTINGS -> R.drawable.ic_settings
-}
 
 /** 열 화면이 기기에 없어도 앱이 꺼지지 않게 한다. */
 private fun Context.open(intent: Intent) {
@@ -83,8 +91,10 @@ fun AppScreen(model: AppModel) {
         return
     }
     if (screen is Screen.Main) {
-        Scaffold(containerColor = colors.background, bottomBar = { TabBar(screen.tab, model::select) }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
+        // 자판이 열려 있으면 메뉴를 숨기고 그만큼을 목록에 쓴다.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        Column(Modifier.fillMaxSize().background(colors.background).then(if (typing) Modifier.imePadding() else Modifier)) {
+            Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 when (screen.tab) {
                     Tab.TODAY -> today?.let { TodayScreen(it, model::startStudy, model::openPractice, model::openRecords) }
                     // 단어를 보고 돌아와도 찾던 말과 탭, 자리가 남는다.
@@ -95,10 +105,11 @@ fun AppScreen(model: AppModel) {
                     Tab.SETTINGS -> Settings(model, context)
                 }
             }
+            if (!typing) TabBar(screen.tab, model::select)
         }
         return
     }
-    Surface(Modifier.fillMaxSize(), color = colors.background) {
+    Box(Modifier.fillMaxSize().background(colors.background)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (screen) {
                 is Screen.DayDone -> today?.let { DayDoneScreen(screen, it.today, model::startStudy, model::openPractice, model::home) }
@@ -129,21 +140,26 @@ fun AppScreen(model: AppModel) {
     }
 }
 
+/** 아래 메뉴. 글자만 있고, 고른 것은 굵은 글자와 위쪽 막대로 알린다. */
 @Composable
-private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = NavigationBar(containerColor = colors.panel) {
-    for (tab in Tab.entries) NavigationBarItem(
-        selected == tab, { onSelect(tab) }, { Icon(painterResource(tab.icon()), null) }, label = { Text(tab.title, fontSize = 13.sp) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = colors.onMain, indicatorColor = colors.main, selectedTextColor = colors.text,
-            unselectedIconColor = colors.subText, unselectedTextColor = colors.subText,
-        ),
-    )
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Column(Modifier.background(colors.background).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
+    Line()
+    Row(Modifier.fillMaxWidth().selectableGroup()) {
+        for (tab in Tab.entries) Box(Modifier.weight(1f).heightIn(min = 58.dp).selectable(selected == tab, role = Role.Tab) { onSelect(tab) }) {
+            if (selected == tab) Spacer(Modifier.align(Alignment.TopCenter).size(22.dp, 4.dp).background(colors.text))
+            Text(
+                tab.title, Modifier.align(Alignment.Center).padding(vertical = 12.dp), color = if (selected == tab) colors.text else colors.subText,
+                fontSize = 17.sp, fontWeight = if (selected == tab) Heavy else Regular,
+            )
+        }
+    }
 }
 
 @Composable
-private fun TopBar(title: String, model: AppModel) = Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-    ActionIcon(R.drawable.ic_back, "뒤로", { model.back() }, tint = colors.text)
-    Text(title, Modifier.padding(start = 4.dp), color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+private fun TopBar(title: String, model: AppModel) = Column(Modifier.fillMaxWidth()) {
+    // 뒤로 그림의 왼쪽 끝을 화면 여백에 맞춘다.
+    ActionIcon(R.drawable.ic_back, "뒤로", { model.back() }, Modifier.padding(start = Side - 19.dp), tint = colors.text)
+    Title(title, Modifier.padding(horizontal = Side).padding(bottom = 8.dp))
 }
 
 @Composable

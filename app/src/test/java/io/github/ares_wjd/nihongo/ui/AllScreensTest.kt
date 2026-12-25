@@ -273,6 +273,21 @@ class AllScreensTest : AppScreens() {
     }
 
     @Test
+    fun `누르는 곳은 모두 48dp 이상이다`() {
+        open()
+        val small = mutableListOf<String>()
+        visit { name, dialog ->
+            val nodes = rule.onAllNodes(if (dialog) hasClickAction() and hasAnyAncestor(isDialog()) else hasClickAction())
+            for (i in nodes.fetchSemanticsNodes().indices) {
+                val bounds = nodes[i].getUnclippedBoundsInRoot()
+                val node = nodes[i].fetchSemanticsNode()
+                if ((bounds.bottom - bounds.top).value < 47.5f || (bounds.right - bounds.left).value < 47.5f) small += "$name ${node.config.getOrNull(SemanticsProperties.Text)} $bounds"
+            }
+        }
+        assertEquals(emptyList<String>(), small.distinct())
+    }
+
+    @Test
     fun `가장 큰 글자에서도 모든 버튼이 가려지지 않는다`() = checkButtons()
 
     @Test

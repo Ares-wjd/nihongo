@@ -70,6 +70,7 @@ class WriteScreenTest : AppScreens() {
     @Test
     fun `한 글자씩 쓰고 후보에서 골라 답한다`() {
         openWriting()
+        val pad = rule.onNodeWithTag("ink").getUnclippedBoundsInRoot()
         val target = word
         val spoken = app.speaker.spoken.size
         rule.onNodeWithText(target.meanings.first()).assertExists()
@@ -87,6 +88,7 @@ class WriteScreenTest : AppScreens() {
             assertTrue(ink.width > 0 && ink.strokes.all { it.size > 3 })
             assertEquals(target.kana.take(i), before)
             rule.onNodeWithText("水").assertDoesNotExist()
+            assertEquals(pad, rule.onNodeWithTag("ink").getUnclippedBoundsInRoot()) // 후보가 나와도 쓰는 칸은 움직이지 않는다.
             pick(kana)
             rule.onNodeWithText("다시 쓸게요").assertDoesNotExist() // 고르면 칸이 비워진다.
         }

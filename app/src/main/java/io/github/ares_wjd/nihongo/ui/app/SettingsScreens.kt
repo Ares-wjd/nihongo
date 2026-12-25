@@ -4,28 +4,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,10 +34,15 @@ import io.github.ares_wjd.nihongo.data.ThemeMode
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
+import io.github.ares_wjd.nihongo.ui.common.Chip
+import io.github.ares_wjd.nihongo.ui.common.Heading
 import io.github.ares_wjd.nihongo.ui.common.JapaneseText
-import io.github.ares_wjd.nihongo.ui.common.Panel
+import io.github.ares_wjd.nihongo.ui.common.Line
+import io.github.ares_wjd.nihongo.ui.common.LinkRow
+import io.github.ares_wjd.nihongo.ui.common.Note
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
+import io.github.ares_wjd.nihongo.ui.common.Side
 import io.github.ares_wjd.nihongo.ui.common.SubButton
 import io.github.ares_wjd.nihongo.ui.study.label
 import io.github.ares_wjd.nihongo.ui.theme.colors
@@ -69,7 +73,7 @@ interface SettingsActions : BackupActions {
 
 @Composable
 fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(bottom = {}) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
         Section("하루 목표 시간") {
             Choices(state.goals, state.goal, { "${it}분" }, actions::chooseGoal)
             Note(if (state.goalWaiting) "내일부터 ${state.goal}분으로 바뀌어요." else "바꾸면 다음 날부터 적용돼요.")
@@ -98,39 +102,28 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
             Note("지금 버전 ${state.version}")
             Update(state.update, actions)
         }
-        SubButton("단어와 예문 출처", actions::openCredits)
+        LinkRow("단어와 예문 출처", actions::openCredits)
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Panel {
-    Text(title, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Heading(title, Modifier.padding(bottom = 4.dp))
     content()
 }
 
-@Composable
-internal fun Note(text: String) = Text(text, color = colors.subText, fontSize = 15.sp)
-
-/** 하나만 고르는 칸. 글자가 커서 한 줄에 들어가지 않으면 줄을 바꾸는 칩으로 바뀐다. */
+/** 하나만 고르는 칸. 글자가 커서 한 줄에 들어가지 않으면 줄을 바꾼다. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Choices(options: List<T>, chosen: T, name: (T) -> String, onChoose: (T) -> Unit) {
     if (LocalDensity.current.fontScale > 1.3f) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (option in options) TopicChip(name(option), chosen == option) { onChoose(option) }
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (option in options) Chip(name(option), chosen == option, height = 48.dp) { onChoose(option) }
         }
-        return
-    }
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { i, option ->
-            // 긴 이름이 낱말 중간에서 끊기지 않게 글자 수에 맞춰 너비를 나눈다.
-            SegmentedButton(
-                chosen == option, { onChoose(option) }, SegmentedButtonDefaults.itemShape(i, options.size),
-                Modifier.heightIn(min = 48.dp).weight(name(option).length + 2f), icon = {},
-            ) {
-                val selected = chosen == option
-                Text(name(option), color = colors.text, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else null, maxLines = 1)
-            }
+    } else {
+        // 긴 이름이 낱말 중간에서 끊기지 않게 글자 수에 맞춰 너비를 나눈다.
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (option in options) Chip(name(option), chosen == option, Modifier.weight(name(option).length + 3f), height = 48.dp) { onChoose(option) }
         }
     }
 }
@@ -173,11 +166,12 @@ private fun Update(state: UpdateState, actions: SettingsActions) {
 @Composable
 fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
     val (own, borrowed) = remember(pack) { pack.readyIds.partition(pack::hasOwnExample) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Side, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Section("단어") { Note("기초 회화 단어예요. 시험용이나 공식 N5 목록이 아니에요. 사전 파일과 빈도 자료는 넣지 않았어요.") }
         }
         item {
+            Spacer(Modifier.height(14.dp))
             Section("예문") {
                 Note("일본어 예문 ${borrowed.size}개는 Tatoeba에서 가져와 고치지 않고 썼어요. 라이선스는 CC BY 2.0 FR이에요.")
                 Link("Tatoeba 열기", { onOpen("https://tatoeba.org") })
@@ -185,31 +179,28 @@ fun CreditsScreen(pack: WordPack, notices: String, onOpen: (String) -> Unit) {
                 Note("한국어 번역과 직접 쓴 예문 ${own.size}개는 이 앱이 만든 것이에요.")
             }
         }
-        item { Heading("이 앱이 직접 쓴 예문") }
+        item { Heading("이 앱이 직접 쓴 예문", Modifier.padding(top = 14.dp)) }
         items(own, key = { it }) { ExampleRow(pack[it]!!, "직접 씀", null) }
-        item { Heading("Tatoeba 예문") }
+        item { Heading("Tatoeba 예문", Modifier.padding(top = 14.dp)) }
         items(borrowed, key = { it }) { id ->
             val word = pack[id]!!
             val source = word.example!!.source as ExampleSource.Tatoeba
             ExampleRow(word, "${source.author}, 문장 번호 ${source.id}, CC BY 2.0 FR") { onOpen("https://tatoeba.org/sentences/show/${source.id}") }
         }
-        item { Heading("가져다 쓴 코드") }
-        item { Text(notices, color = colors.subText, fontSize = 13.sp, lineHeight = 19.sp) }
+        item { Heading("가져다 쓴 코드", Modifier.padding(top = 14.dp)) }
+        item { Text(notices, color = colors.subText, fontSize = 14.sp) }
     }
 }
 
 @Composable
 private fun Link(text: String, onClick: () -> Unit) = Text(
     text, Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).wrapContentHeight(),
-    color = colors.main, fontSize = 16.sp, textDecoration = TextDecoration.Underline,
+    color = colors.accent, fontSize = 17.sp, textDecoration = TextDecoration.Underline,
 )
-
-@Composable
-private fun Heading(text: String) = Text(text, Modifier.padding(top = 14.dp), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 private fun ExampleRow(word: Word, credit: String, onClick: (() -> Unit)?) = Column(if (onClick == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clickable(onClick = onClick)) {
     JapaneseText(word.example!!.ja, size = 17, color = colors.text)
-    Text("${word.label()} · $credit", color = colors.subText, fontSize = 13.sp)
-    HorizontalDivider(Modifier.padding(top = 8.dp), color = colors.line)
+    JapaneseText("${word.label()} · $credit", size = 14)
+    Line(Modifier.padding(top = 12.dp))
 }
