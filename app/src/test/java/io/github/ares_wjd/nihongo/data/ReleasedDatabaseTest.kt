@@ -24,8 +24,13 @@ class ReleasedDatabaseTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun `0_2_0부터 0_4_2까지 쌓은 기록이 업데이트 뒤에도 그대로다`() {
-        ReleasedDatabase.create(context.getDatabasePath("study.db"), "0.2.0")
+    fun `0_2_0부터 0_4_2까지 쌓은 기록이 업데이트 뒤에도 그대로다`() = check("0.2.0")
+
+    @Test
+    fun `0_5_2부터 쌓은 기록이 업데이트 뒤에도 그대로다`() = check("0.5.2")
+
+    private fun check(release: String) {
+        ReleasedDatabase.create(context.getDatabasePath("study.db"), release)
         val store = RoomStudyStore(StudyDatabase.open(context))
         kotlin.concurrent.thread {
             store.prepareFor(Edition.TRIAL)
