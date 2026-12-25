@@ -9,7 +9,7 @@
     <style name="Theme.Nihongo" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background_sky</item>
     </style>
-    <!-- 앱을 여는 순간의 배경. 고른 테마를 MainActivity가 휴대폰에 알려 둔다(안드로이드 12부터). -->
+    <!-- 앱을 여는 순간의 배경. 고른 테마를 AppActivity가 휴대폰에 알려 둔다(안드로이드 12부터). -->
     <style name="Theme.Nihongo.Plain">
         <item name="android:windowBackground">@color/background_plain</item>
     </style>

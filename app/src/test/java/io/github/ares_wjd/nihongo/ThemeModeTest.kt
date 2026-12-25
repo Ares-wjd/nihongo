@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,12 +24,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** 화면 모드. 실제 앱 화면(MainActivity)을 연다. */
+/** 화면 모드. 실제 앱 화면(AppActivity)을 연다. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ThemeModeTest {
     @get:Rule
-    val rule = createAndroidComposeRule<MainActivity>()
+    val rule = createAndroidComposeRule<AppActivity>()
 
     /** 지금 테마의 색 면(하늘의 오늘 화면)이 상태 표시줄 아래에 있으면 밝을 때도 흰 글자다. */
     private fun check(dark: Boolean, theme: AppTheme = AppTheme.SKY, hero: Boolean = false) {
@@ -57,7 +58,7 @@ class ThemeModeTest {
         assertEquals(ThemeMode.SYSTEM, Settings(rule.activity).theme.value)
         // 테마는 화면 모드와 따로 고르고, 다시 열어도 남는다.
         for (theme in AppTheme.entries.reversed()) {
-            rule.onNode(androidx.compose.ui.test.hasText(theme.title) and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+            rule.onNodeWithContentDescription("${theme.title} 테마").performScrollTo().performClick()
             check(phoneIsDark, theme)
             assertEquals(theme, Settings(rule.activity).look.value)
             // 앱을 여는 순간의 배경도 같은 색

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -200,6 +201,11 @@ class AllScreensTest : AppScreens() {
         shown("알림 시각 고르기", true)
         rule.onNodeWithText("이 시각으로").performScrollTo().performClick()
         rule.waitForIdle()
+        rule.onNodeWithContentDescription("종이 아이콘").performScrollTo().performClick()
+        rule.waitForIdle()
+        shown("앱 아이콘 바꾸기", true)
+        rule.onNodeWithText("그대로 두기").performScrollTo().performClick()
+        rule.waitForIdle()
         rule.onNodeWithText("업데이트 확인").performScrollTo()
         shown("설정(아래쪽)", false)
         app.login.answer = Login.Allowed("t")
@@ -268,7 +274,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(36, shots.size)
+        assertEquals(37, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 

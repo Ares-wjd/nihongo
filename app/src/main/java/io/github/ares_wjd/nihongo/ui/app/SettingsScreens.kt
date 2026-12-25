@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ares_wjd.nihongo.backup.BackupState
+import io.github.ares_wjd.nihongo.data.AppIcon
 import io.github.ares_wjd.nihongo.data.AppTheme
 import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.ThemeMode
@@ -58,7 +59,7 @@ import java.time.ZoneId
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val look: AppTheme, val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
+    val look: AppTheme, val icon: AppIcon, val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
 )
 
 /** 지금 쓰는 단어 자료를 만든 날과 단어 수. */
@@ -68,6 +69,7 @@ interface SettingsActions : BackupActions, ReminderActions {
     fun chooseGoal(minutes: Int)
     fun chooseVoice(slow: Boolean)
     fun chooseLook(theme: AppTheme)
+    fun chooseIcon(icon: AppIcon)
     fun chooseTheme(mode: ThemeMode)
     fun testVoice()
     fun installVoice()
@@ -89,6 +91,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
         }
         Section("매일 알림") { ReminderSection(state.reminder, state.reminderDenied, actions) }
         Section("테마") { ThemeChoices(state.look, actions::chooseLook) }
+        Section("앱 아이콘") { IconChoices(state.icon, actions::chooseIcon) }
         Section("화면 모드") {
             Choices(ThemeMode.entries, state.theme, { when (it) { ThemeMode.LIGHT -> "라이트"; ThemeMode.DARK -> "다크"; ThemeMode.SYSTEM -> "휴대폰 설정" } }, actions::chooseTheme)
         }

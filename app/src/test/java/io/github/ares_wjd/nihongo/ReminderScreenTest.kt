@@ -31,13 +31,13 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 import java.time.LocalTime
 
-/** 설정에서 매일 알림을 켜고 끄기. 실제 앱 화면(MainActivity)을 연다. */
+/** 설정에서 매일 알림을 켜고 끄기. 실제 앱 화면(AppActivity)을 연다. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w360dp-h740dp-xhdpi")
 class ReminderScreenTest {
     @get:Rule
-    val rule = createAndroidComposeRule<MainActivity>()
+    val rule = createAndroidComposeRule<AppActivity>()
     private val graph get() = (rule.activity.application as NihongoApp).graph
     private val activity get() = shadowOf(rule.activity)
     private val notifications get() = shadowOf(rule.activity.getSystemService(NotificationManager::class.java))
@@ -159,7 +159,7 @@ class ReminderScreenTest {
     @Test
     fun `알림을 누르면 다른 화면이나 공부 중이어도 오늘 화면이 나온다`() {
         fun open() {
-            val intent = Intent(rule.activity, MainActivity::class.java).putExtra(Reminder.OPEN_TODAY, true)
+            val intent = Intent(rule.activity, AppActivity::class.java).putExtra(Reminder.OPEN_TODAY, true)
             rule.runOnUiThread { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(rule.activity, intent) }
             rule.waitForIdle()
         }

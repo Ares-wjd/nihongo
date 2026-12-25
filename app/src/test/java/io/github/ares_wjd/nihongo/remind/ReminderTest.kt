@@ -105,7 +105,7 @@ class ReminderTest {
         val open = shadowOf(notifications.allNotifications.single().contentIntent).savedIntent
         assertTrue(open.getBooleanExtra(Reminder.OPEN_TODAY, false))
         // 앱 아이콘의 인텐트와 같아야 나중에 아이콘을 눌러도 화면이 새로 쌓이지 않는다.
-        assertTrue(open.filterEquals(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, io.github.ares_wjd.nihongo.MainActivity::class.java)))
+        assertTrue(open.filterEquals(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, io.github.ares_wjd.nihongo.AppActivity::class.java)))
         reminder.opened()
         assertEquals(emptyList<String>(), shown())
     }

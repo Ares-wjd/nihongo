@@ -9,7 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import io.github.ares_wjd.nihongo.MainActivity
+import io.github.ares_wjd.nihongo.AppActivity
 import io.github.ares_wjd.nihongo.NihongoApp
 import io.github.ares_wjd.nihongo.R
 import io.github.ares_wjd.nihongo.data.Settings
@@ -92,7 +92,7 @@ class Reminder(private val context: Context, private val settings: Settings, pri
     }
 
     /** 앱 아이콘을 누른 것과 같은 인텐트에 표시만 더한다. 모양이 다르면 나중에 아이콘을 누를 때 화면이 새로 쌓인다. */
-    private fun openIntent() = Intent.makeMainActivity(ComponentName(context, MainActivity::class.java)).putExtra(OPEN_TODAY, true)
+    private fun openIntent() = Intent.makeMainActivity(ComponentName(context, AppActivity::class.java)).putExtra(OPEN_TODAY, true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     private fun read() = ReminderState(
