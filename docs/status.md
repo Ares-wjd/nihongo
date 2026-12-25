@@ -78,7 +78,7 @@
 - **비율 자동 조정**(v0.4.2): `study/Ratios`(규칙), 저장은 `data/Settings` → `docs/plan.md` 비율 자동 조정. DB 구조는 그대로(버전 1)
 
 - **단어만 따로 업데이트**(v0.4.2): `words/dist`(받을 단어와 안내표), `data/WordStore`(고르기와 넣기), `data/WordUpdate`(받기) → `docs/words.md`, `docs/plan.md` 설치·업데이트
-  - `dataVersion` 2. 매달 저절로 만드는 작업은 1.0.0 때
+  - `dataVersion` 3(배포한 것은 2). 매달 저절로 만드는 작업은 1.0.0 때
 
 - **테마 네 개**(v0.4.2): 여백, 하늘(기본), 종이, 젤리 → `docs/plan.md` 디자인 절, 사진 `docs/themes.png`
   - 값은 `ui/theme/Look.kt`, 글꼴은 `ui/theme/Fonts.kt`, 배경 그림은 `ui/common/Scenery.kt`. 화면을 고치면 네 테마에 함께 적용됨
@@ -112,6 +112,9 @@
   - `words/dist`는 옛 형식 그대로. **이 앱을 배포한 뒤** `./gradlew :words:publishWords`로 새 형식을 올릴 것
   - 23,000장일 때의 문제와 방법은 `docs/words.md`에 적어 둠
   - 실기기에서 볼 것: 그림이 뜨는 속도, 새 그림이 든 단어 받기
+
+- **단어 그림 9장 더함**(배포 전, `main`에만. 모두 39장): する, いい, 行く, 私, ある, そう, 日本, 分かる, はい. `dataVersion` 2 → 3
+  - この는 두 번 모두 "이것"으로 읽혀 그림 없이 둠
 
 ## 다음 할 일
 - 사용자: v0.5.2 실기기 확인(기록과 설정, 홈 화면 아이콘, 아이콘 바꾸기, 이번 주와 연속 일수, 기록 화면이 열리는 시간, 매일 알림), Google Cloud 등록(`docs/drive.md`)
