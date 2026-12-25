@@ -159,11 +159,11 @@ fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = 
 
 /** 이름과 숫자 한 줄. */
 @Composable
-fun NumberRow(name: String, value: String) = Row(
+fun NumberRow(name: String, value: String, color: Color = colors.text) = Row(
     Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Text(name, Modifier.weight(1f), color = colors.text, fontSize = 17.sp)
-    Text(value, color = colors.text, fontSize = 22.sp, fontWeight = Heavy)
+    Text(value, color = color, fontSize = 22.sp, fontWeight = Heavy)
 }
 
 /** 주제나 설정을 고르는 칸. 보이는 높이는 [height]이고 누르는 높이는 48dp다. 고른 상태는 화면 읽기 도구에도 알려진다. */
