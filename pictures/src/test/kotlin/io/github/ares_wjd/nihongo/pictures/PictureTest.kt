@@ -104,6 +104,23 @@ class PictureTest {
     }
 
     @Test
+    fun `나눠서 동시에 검사해도 하나도 빠뜨리지 않고 차례대로 알린다`() {
+        val folder = kotlin.io.path.createTempDirectory().toFile()
+        fun svg(i: Int, body: String) = folder.resolve("pic_%03d.svg".format(i)).writeText("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">$body</svg>""")
+        for (i in 0 until 60) svg(i, when (i % 5) { 1 -> square(2, 20, "#3F86D1"); 2 -> square(19, 58, "#123456"); 3 -> "<text/>"; else -> square(19, 58, "#3F86D1") })
+        val svgs = PictureFiles.svgsIn(folder)
+        val seen = java.util.concurrent.ConcurrentLinkedQueue<File>()
+        val problems = PictureFiles.pictureProblems(svgs) { seen += it; Canvas.problems(Picture.read(it)) }
+        assertEquals(svgs, seen.sorted()) // 저마다 한 번씩
+        // 하나씩 차례로 본 것과 같다.
+        assertEquals(svgs.flatMap { PictureFiles.pictureProblems(listOf(it)) }, problems)
+        assertEquals((0 until 60).filter { it % 5 in 1..3 }.map { "pic_%03d".format(it) }, problems.map { it.substringBefore(':') }.distinct())
+        // 메모리가 모자라는 것 같은 오류도 통과로 치지 않는다.
+        assertEquals(60, PictureFiles.pictureProblems(svgs) { throw OutOfMemoryError() }.size)
+        folder.deleteRecursively()
+    }
+
+    @Test
     fun `단어와 그림의 짝`() {
         fun word(id: Int, kana: String, image: String?) = Word(
             id, id, "語$id", kana, listOf("뜻$id"), pos = PartOfSpeech.NOUN, topic = "생활", importance = 3, example = Example("語", "뜻", 0, 1, ExampleSource.Own), image = image,

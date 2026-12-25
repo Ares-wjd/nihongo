@@ -14,6 +14,8 @@ import io.github.ares_wjd.nihongo.study.Stage
 import io.github.ares_wjd.nihongo.study.StudyEngine
 import io.github.ares_wjd.nihongo.study.applyCorrections
 import io.github.ares_wjd.nihongo.study.wordState
+import io.github.ares_wjd.nihongo.words.WordFiles
+import io.github.ares_wjd.nihongo.words.WordManifest
 import io.github.ares_wjd.nihongo.words.WordPack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,19 +48,21 @@ class LargeWordsTest {
         val file = LargeWords.make(count)
         val groups = LargeWords.groups(count)
         val files = WordPack.build(file, groups)
-        files.forEach { (name, bytes) -> println("[24000] $name ${bytes.size / 1024}KB") }
+        println("[24000] 묶음 ${files.values.sumOf { it.size } / 1024}KB, 안내표 ${files.getValue(WordManifest.NAME).size}바이트")
 
         // 받은 단어: 앱을 열 때마다 해시를 보고 압축을 푼다.
-        val bundle = io.github.ares_wjd.nihongo.words.WordBundle.write(file.copy(dataVersion = 9), groups)
-        println("[24000] 받을 파일 ${bundle.size / 1024}KB")
+        // 앱에 든 것과 겹치는 조각이 없게 모든 단어를 고친 자료를 받는다.
+        val next = WordPack.build(file.copy(dataVersion = 9, words = file.words.map { it.copy(synonyms = it.synonyms + "더한 말") }), groups)
+        val manifest = WordPack(WordFiles.of(next)).manifest
+        println("[24000] 받을 조각 ${manifest.chunks.size}개 ${manifest.chunks.sumOf { it.size } / 1024}KB")
         val folder = java.io.File(ApplicationProvider.getApplicationContext<Context>().filesDir, "words")
-        val store = WordStore({ WordPack { files.getValue(it).copyOf() } }, folder)
-        val now = WordPack(files::getValue)
-        time("받은 단어 확인하고 넣기", 10_000) { store.install(bundle, io.github.ares_wjd.nihongo.words.WordManifest.of(bundle), now) }
+        val store = WordStore({ WordPack(WordFiles.of(files)) }, folder)
+        val now = WordPack(WordFiles.of(files))
+        time("받은 단어 확인하고 넣기", 10_000) { store.install(next.getValue(WordManifest.NAME).decodeToString(), manifest, now) { chunk, _ -> next.getValue(chunk.file) } }
         assertEquals(9, time("받은 단어가 있을 때 앱을 열 때 읽기", 3_000) { store.open() }.dataVersion)
 
         val before = usedMemory()
-        val book = time("앱을 열 때 읽기", 1_000) { WordBook(WordPack { files.getValue(it).copyOf() }) }
+        val book = time("앱을 열 때 읽기", 1_000) { WordBook(WordPack(WordFiles.of(files))) }
         println("[24000] 연 직후 메모리 ${usedMemory() - before}KB")
         time("미리 읽기", 2_000) { book.pack.warmUp() }
         println("[24000] 모두 읽은 뒤 메모리 ${usedMemory() - before}KB")

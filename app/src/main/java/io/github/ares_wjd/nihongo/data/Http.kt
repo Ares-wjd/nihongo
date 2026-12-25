@@ -5,16 +5,17 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 업데이트를 확인하고 받을 때 쓰는 연결. 200이 아니면 예외. */
-internal fun <T> httpGet(url: String, timeout: Int, block: (HttpURLConnection) -> T): T {
+/** 업데이트를 확인하고 받을 때 쓰는 연결. 200이 아니면 예외. [reuse]면 끝까지 읽은 연결을 끊지 않아 같은 곳에서 여러 개를 받을 때 다시 연결하지 않는다. */
+internal fun <T> httpGet(url: String, timeout: Int, reuse: Boolean = false, block: (HttpURLConnection) -> T): T {
     val connection = URL(url).openConnection() as HttpURLConnection
+    var done = false
     try {
         connection.connectTimeout = timeout
         connection.readTimeout = timeout
         if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("응답 ${connection.responseCode}")
-        return block(connection)
+        return block(connection).also { done = true }
     } finally {
-        connection.disconnect()
+        if (!reuse || !done) connection.disconnect()
     }
 }
 

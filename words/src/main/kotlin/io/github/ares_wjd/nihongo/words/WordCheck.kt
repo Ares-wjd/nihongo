@@ -61,22 +61,33 @@ object WordCheck {
         if (published.edition != file.edition) emptyList()
         else (numberNotRaised(published, file, publishedArt?.let { samePictures(it, file.pictures(art)) } ?: true) + changesFrom(published, file) + missingCorrections(published, file)).distinct().map { "내보낸 단어(${published.dataVersion}번)와 비교: $it" }
 
-    /** 저장소에 올려 둔 받을 단어(words/dist의 안내표와 파일)가 온전한지. 번호가 [file]과 같으면 내용도 같아야 한다. */
+    /** 저장소에 올려 둔 받을 단어(words/dist의 안내표와 조각들)가 온전한지. 번호가 [file]과 같으면 내용도 같아야 한다. */
     fun checkPublished(file: WordFile, groups: List<ConfusableGroup>, manifest: String, art: Map<String, ByteArray> = emptyMap(), read: (String) -> ByteArray?): List<String> = buildList {
-        val listed = runCatching { WordManifest.read(manifest) }.getOrElse { add("안내표를 읽을 수 없음(${it.message})"); return@buildList }
-        val bytes = read(listed.file)
-        if (bytes == null) { add("안내표의 단어 파일이 없음(${listed.file})"); return@buildList }
         // 형식을 올린 뒤 새 앱을 배포하기 전에는 옛 형식의 것이 그대로 올라가 있다.
-        if (listed.format != WordPack.FORMAT) {
-            if (listed.size != bytes.size || listed.sha256 != WordBundle.sha256(bytes)) add("안내표가 단어 파일과 다름")
+        val old = runCatching { OldManifest.read(manifest) }.getOrElse { add("안내표를 읽을 수 없음(${it.message})"); return@buildList }
+        if (old.format < WordPack.FORMAT) {
+            val bytes = read(old.file)
+            if (bytes == null) add("안내표의 단어 파일이 없음(${old.file})")
+            else if (old.size != bytes.size || old.sha256 != WordBundle.sha256(bytes)) add("안내표가 단어 파일과 다름")
+            // 옛 형식은 시험판만 내보냈고, 정식판은 번호를 새로 매겨 시험판과 견주지 않는다.
+            if (old.edition == file.edition) add("같은 판의 단어가 옛 형식(${old.format})으로 올라가 있어 비교할 수 없음")
             return@buildList
         }
-        val real = runCatching { WordManifest.of(bytes) }.getOrElse { add("받을 단어 파일을 열 수 없음(${it.message})"); return@buildList }
-        if (real != listed) add("안내표가 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
+        val listed = runCatching { WordManifest.read(manifest) }.getOrElse { add("안내표를 읽을 수 없음(${it.message})"); return@buildList }
+        if (manifest.toByteArray().size >= WordManifest.OLD_APP_LIMIT) add("안내표가 너무 커서 0.5.2까지의 앱이 앱 업데이트를 안내하지 못함(${manifest.toByteArray().size}바이트)")
+        val before = size
+        for (chunk in listed.chunks) {
+            val bytes = read(chunk.file)
+            if (bytes == null) add("안내표의 조각이 없음(${chunk.file})") else WordBundle.problem(chunk, bytes)?.let { add("안내표가 조각과 다름(${chunk.file}: $it)") }
+        }
+        if (size > before) return@buildList
+        val pack = runCatching { WordPack(WordFiles { name -> if (name == WordManifest.NAME) manifest.byteInputStream() else read(name)!!.inputStream() }).also { WordBundle.problem(it, it) } }
+        pack.exceptionOrNull()?.let { add("받을 단어를 열 수 없음(${it.message})"); return@buildList }
         if (listed.dataVersion > file.dataVersion) add("올려 둔 단어 번호(${listed.dataVersion})가 단어 파일(${file.dataVersion})보다 큼")
-        if (listed.dataVersion == file.dataVersion) {
-            val same = WordPack.build(file, groups, art).let { now -> WordBundle.unpack(bytes).all { (name, content) -> content.contentEquals(now[name]) } }
-            if (!same) add("올려 둔 단어가 같은 번호의 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
+        // 크기는 압축 프로그램에 따라 다를 수 있으므로 내용만 견준다.
+        fun WordManifest.content() = copy(chunks = chunks.map { it.copy(size = 0) })
+        if (listed.dataVersion == file.dataVersion && listed.content() != WordPack(WordFiles.of(WordPack.build(file, groups, art))).manifest.content()) {
+            add("올려 둔 단어가 같은 번호의 단어 파일과 다름. ./gradlew :words:publishWords 를 실행할 것")
         }
     }
 

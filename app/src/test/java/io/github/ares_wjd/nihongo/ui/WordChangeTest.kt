@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.data.WordServer
+import io.github.ares_wjd.nihongo.data.placeWords
 import io.github.ares_wjd.nihongo.data.WordUpdateState
 import io.github.ares_wjd.nihongo.ui.app.AppModel
 import io.github.ares_wjd.nihongo.ui.app.Screen
@@ -169,7 +170,7 @@ class WordChangeTest : AppScreens() {
         check()
         rule.onNodeWithText("새 단어를 쓰려면 앱을 먼저 업데이트해야 해요.").performScrollTo().assertExists()
         publish()
-        server.cutAt = 100
+        server.cutAt = 1 to 100
         check()
         waitFor { update == WordUpdateState.Failed }
         rule.waitForIdle()
@@ -213,7 +214,7 @@ class WordChangeTest : AppScreens() {
         check()
         save(added, today + 5, lapses = 2)
         val state = app.graph.store.state(added)!!
-        app.context.filesDir.resolve("words").listFiles()!!.single().writeBytes(ByteArray(10)) // 받은 파일이 깨졌다.
+        app.context.filesDir.resolve("words").listFiles()!!.single { it.name.startsWith("words-") }.writeBytes(ByteArray(10)) // 받은 파일이 깨졌다.
         app = TestApp(before = app, wordAddress = server.address)
         model = AppModel(app.graph)
         rule.waitForIdle()
@@ -278,9 +279,7 @@ class WordChangeTest : AppScreens() {
     fun `그림이 망가져 있으면 글자만 보여 준다`() {
         // 확인을 거치지 않은 파일이 놓인 경우. 해시는 맞지만 그림을 그릴 수 없다.
         val id = WordServer.FILE.words.first { it.image == "pic_neko" }.id
-        val bytes = io.github.ares_wjd.nihongo.words.WordBundle.write(WordServer.FILE.copy(dataVersion = now + 1), WordServer.GROUPS, WordServer.ART + ("pic_neko" to ByteArray(50) { 5 }))
-        val folder = java.io.File(app.context.filesDir, "words").apply { mkdirs() }
-        java.io.File(folder, "${now + 1}-${io.github.ares_wjd.nihongo.words.WordBundle.sha256(bytes)}.zip").writeBytes(bytes)
+        placeWords(java.io.File(app.context.filesDir, "words"), WordServer.FILE.copy(dataVersion = now + 1), WordServer.ART + ("pic_neko" to ByteArray(50) { 5 }))
         start()
         open()
         assertEquals(now + 1, app.graph.book.pack.dataVersion)

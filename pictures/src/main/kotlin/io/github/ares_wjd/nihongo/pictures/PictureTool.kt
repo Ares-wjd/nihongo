@@ -29,14 +29,7 @@ class PictureFiles(root: File) {
         }
     }
 
-    fun problems(): List<String> = buildList {
-        for (svg in svgs()) {
-            val name = svg.nameWithoutExtension
-            val picture = runCatching { Picture.read(svg) }.getOrElse { add("$name: ${it.message}"); null } ?: continue
-            Canvas.problems(picture).forEach { add("$name: $it") }
-        }
-        addAll(pairProblems(words(), svgs().map { it.nameWithoutExtension }))
-    }
+    fun problems(): List<String> = svgs().let { svgs -> pictureProblems(svgs) + pairProblems(words(), svgs.map { it.nameWithoutExtension }) }
 
     /** 뜻과 함께 밝은 판과 어두운 판에 모은다. */
     fun drawSheet() {
@@ -81,6 +74,13 @@ class PictureFiles(root: File) {
         private val NAME = "pic_[a-z0-9_]+".toRegex()
 
         fun svgsIn(folder: File): List<File> = folder.listFiles().orEmpty().filter { it.extension == "svg" }.sortedBy { it.name }
+
+        /** 그림을 코어 수만큼 나눠 동시에 하나씩 모두 본다. 결과는 [svgs]의 순서대로다. [check]에서 난 예외도 그 그림의 문제로 적어 빠뜨리지 않는다. */
+        fun pictureProblems(svgs: List<File>, check: (File) -> List<String> = { Canvas.problems(Picture.read(it)) }): List<String> {
+            val results = svgs.parallelStream().map { svg -> runCatching { check(svg) }.getOrElse { listOf("${it.message ?: it}") }.map { "${svg.nameWithoutExtension}: $it" } }.toList()
+            kotlin.check(results.size == svgs.size) { "그림 ${svgs.size}개 중 ${results.size}개만 검사함" }
+            return results.flatten()
+        }
 
         /** 단어 묶음에 넣을 모양으로 바꾼다. [skipBroken]이면 읽을 수 없는 그림은 뺀다(지금은 쓰지 않는 색이 든 이전 배포의 그림). */
         fun convert(folder: File, skipBroken: Boolean = false): Map<String, ByteArray> = svgsIn(folder).mapNotNull { svg ->

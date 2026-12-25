@@ -5,6 +5,7 @@ import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
+import java.awt.image.DataBufferInt
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -48,12 +49,17 @@ object Canvas {
         }
     }
 
+    /** 왼쪽 위부터 한 줄씩의 점. 하나씩 getRGB로 읽는 것과 같지만 훨씬 빠르다. */
+    private fun BufferedImage.pixels(): IntArray = (raster.dataBuffer as DataBufferInt).data
+
     fun measure(picture: Picture): Extent = measure(render(picture))
 
     private fun measure(image: BufferedImage): Extent {
+        val pixels = image.pixels()
+        val width = image.width
         var count = 0L
         var left = image.width; var right = -1; var top = image.height; var bottom = -1
-        for (y in 0 until image.height) for (x in 0 until image.width) if (image.getRGB(x, y) != 0) {
+        for (y in 0 until image.height) for (x in 0 until width) if (pixels[y * width + x] != 0) {
             count++
             left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y)
         }
@@ -85,11 +91,14 @@ object Canvas {
     private fun innerColorsTouchingBackground(image: BufferedImage): Map<Palette, Double> {
         val inner = Palette.entries.filter { it.inner }.associateBy { it.rgb }
         val touching = HashMap<Palette, Int>()
-        for (y in 1 until image.height - 1) for (x in 1 until image.width - 1) {
-            val argb = image.getRGB(x, y)
+        val pixels = image.pixels()
+        val width = image.width
+        for (y in 1 until image.height - 1) for (x in 1 until width - 1) {
+            val at = y * width + x
+            val argb = pixels[at]
             if (argb == 0) continue
             val color = inner[argb and 0xFFFFFF] ?: continue
-            if (image.getRGB(x - 1, y) == 0 || image.getRGB(x + 1, y) == 0 || image.getRGB(x, y - 1) == 0 || image.getRGB(x, y + 1) == 0) {
+            if (pixels[at - 1] == 0 || pixels[at + 1] == 0 || pixels[at - width] == 0 || pixels[at + width] == 0) {
                 touching.merge(color, 1, Int::plus)
             }
         }
