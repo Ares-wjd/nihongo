@@ -446,4 +446,25 @@ class AppScreenTest : AppScreens() {
             .filter { file -> file.readText().let { "java.net" in it || "openConnection" in it || "Socket" in it || "WebView" in it } }
         assertEquals(setOf("AppUpdate.kt", "DriveFolder.kt"), files.map { it.name }.toSet())
     }
+
+    @Test
+    fun `앱에서 공부를 시작하면 조정한 비율이 저장되고 다시 열어도 남는다`() {
+        val store = app.graph.store
+        repeat(40) { store.addAnswer(io.github.ares_wjd.nihongo.study.AnswerLog(0, 0, today - 1, it + 1, QuestionType.MEANING_TYPING, Stage.REVIEW_1, io.github.ares_wjd.nihongo.study.Rating.AGAIN, 1, 0, io.github.ares_wjd.nihongo.study.AnswerSource.STUDY, true)) }
+        open()
+        tap("시작")
+        val saved = app.graph.settings.ratios.load()!!
+        assertEquals(today, saved.day)
+        assertEquals(50, saved.ratios.getValue(Stage.REVIEW_1).getValue(QuestionType.MEANING_TYPING))
+        restart()
+        assertEquals(saved, app.graph.settings.ratios.load())
+        // 읽을 수 없는 글자는 없는 것으로 본다.
+        val prefs = app.context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        for (bad in listOf("{", "{}", prefs.getString("ratios", "")!!.replace("KANA_BUILD", "NEW_TYPE"))) {
+            prefs.edit().putString("ratios", bad).commit()
+            assertNull(app.graph.settings.ratios.load())
+        }
+        tap("시작")
+        assertEquals(50, app.graph.settings.ratios.load()!!.ratios.getValue(Stage.REVIEW_1).getValue(QuestionType.MEANING_TYPING))
+    }
 }

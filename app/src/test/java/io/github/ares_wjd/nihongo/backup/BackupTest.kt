@@ -6,6 +6,8 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import io.github.ares_wjd.nihongo.backup.SavedRecord.Status
+import io.github.ares_wjd.nihongo.study.StudyConfig
+import io.github.ares_wjd.nihongo.study.RatioAdjuster
 import io.github.ares_wjd.nihongo.study.AnswerLog
 import io.github.ares_wjd.nihongo.study.AnswerSource
 import io.github.ares_wjd.nihongo.study.DAY0
@@ -76,12 +78,16 @@ class BackupTest {
         old.store.saveRelearn(RelearnWord(250, 1, meaning = true, reading = false, fromDay = DAY0))
         old.settings.chooseGoal(20, DAY0)
         old.settings.slowVoice = true
+        val ratios = RatioAdjuster(StudyConfig()).adjust(null, DAY0) { List(40) { i -> AnswerLog(0, 0, DAY0 - 1, i, QuestionType.KANA_BUILD, Stage.REVIEW_3, Rating.AGAIN, 1, 0, AnswerSource.STUDY, true) } }!!
+        assertTrue(ratios.ratios != ratios.base && ratios.since.isNotEmpty())
+        old.settings.ratios.save(ratios)
         old.backup.connect()
         assertEquals(old.now, old.state.lastSaved)
         assertEquals(1, drive.files.size)
 
         val new = phone("new")
         new.now = old.now + Duration.ofDays(3)
+        new.settings.ratios.save(ratios.copy(day = 1)) // 새 휴대폰에서 따로 조정한 것
         new.backup.connect()
         val question = new.state.question!!
         assertEquals(old.now, question.saved.savedAt)
@@ -94,6 +100,7 @@ class BackupTest {
         assertEquals(old.everything(), new.everything())
         assertEquals(20, new.settings.goalMinutes(DAY0))
         assertTrue(new.settings.slowVoice)
+        assertEquals(ratios, new.settings.ratios.load())
         assertEquals(1, new.corrected)
         val left = StudyEngine(old.store, FakeCatalog(300), 10).today(DAY0)
         assertEquals(left, StudyEngine(new.store, FakeCatalog(300), 10).today(DAY0))
@@ -379,8 +386,10 @@ class BackupTest {
         val about = mapOf("format" to "1", "database" to "1", "savedAt" to "1000", "words" to "1", "edition" to "TRIAL", "device" to "d", "sha256" to BackupFile.sha256(zip))
         drive.files += FakeDrive.Stored("old", java.time.Instant.EPOCH, zip.readBytes(), about)
         val phone = phone("p")
+        phone.settings.ratios.save(RatioAdjuster(StudyConfig()).adjust(null, DAY0) { emptyList() }!!)
         phone.backup.connect()
         phone.backup.restore(phone.state.question!!.saved)
+        assertNull(phone.settings.ratios.load()) // 옛 판에는 비율이 없으니 처음부터
         assertNull("${phone.state}", phone.state.problem)
         assertEquals(7, phone.store.allStates().single().wordId)
         assertEquals("메모", phone.store.memo(7))

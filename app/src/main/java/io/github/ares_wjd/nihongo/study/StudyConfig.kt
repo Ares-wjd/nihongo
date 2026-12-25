@@ -78,7 +78,17 @@ data class StudyConfig(
     // 가나 쓰기는 이 글자 수까지만
     val kanaWriteMaxLength: Int = 5,
 
-    /** 복습 시기별 문제 비율(%). 첫날은 순서가 정해져 있어 여기에 없다. */
+    // 비율 자동 조정: 정한 날마다, 답이 이만큼 모인 유형의 첫 시도 정답률이 이 사이를 벗어나면 몫(%p)을 옆 유형으로 옮긴다.
+    val ratioAdjustDays: Int = 7,
+    val ratioMinAnswers: Int = 30,
+    val ratioWindowDays: Int = 30,
+    val ratioLowRate: Double = 0.75,
+    val ratioHighRate: Double = 0.95,
+    val ratioStep: Int = 10,
+    /** 듣고 고르기는 이만큼 남긴다. */
+    val ratioListeningFloor: Int = 10,
+
+    /** 복습 시기별 문제 비율(%). 첫날은 순서가 정해져 있어 여기에 없다. 자동 조정은 여기서 시작한다. */
     val reviewRatios: Map<Stage, Map<QuestionType, Int>> = run {
         val thirdToFourth = mapOf(LISTENING_CHOICE to 20, MEANING_TYPING to 30, KANA_BUILD to 35, KANA_WRITE to 15)
         mapOf(

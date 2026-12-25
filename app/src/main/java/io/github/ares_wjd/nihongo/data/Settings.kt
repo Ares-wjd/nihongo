@@ -1,9 +1,13 @@
 package io.github.ares_wjd.nihongo.data
 
 import android.content.Context
+import io.github.ares_wjd.nihongo.study.RatioKeeper
+import io.github.ares_wjd.nihongo.study.RatioState
 import io.github.ares_wjd.nihongo.study.StudyConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalTime
 
@@ -33,12 +37,14 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
     private fun valid(minutes: Int) = if (minutes in config.goalMinuteOptions) minutes else config.defaultGoalMinutes
 
     /** 드라이브에 함께 저장할 설정. 기기마다 다른 안내 표시는 넣지 않는다. */
-    fun export(): Map<String, String> = mapOf("goal" to "$chosenGoal", "slowVoice" to "$slowVoice")
+    fun export(): Map<String, String> = mapOf("goal" to "$chosenGoal", "slowVoice" to "$slowVoice") + listOfNotNull(prefs.getString("ratios", null)?.let { "ratios" to it })
 
     fun import(values: Map<String, String>) {
         values["goal"]?.toIntOrNull()?.takeIf { it in config.goalMinuteOptions }?.let {
             prefs.edit().putInt("goal", it).remove("goalNext").remove("goalNextFrom").apply()
         }
+        // 비율은 그 기록에 맞춰 조정한 것이라, 없으면 지금 것도 버리고 처음부터 한다.
+        prefs.edit().putString("ratios", values["ratios"]).apply()
         values["slowVoice"]?.toBooleanStrictOrNull()?.let { slowVoice = it }
     }
 
@@ -70,6 +76,12 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
 
     /** 한 번이라도 눌러 봤으면 안내를 그만 보여 준다. */
     fun endExampleHint() = prefs.edit().putInt("exampleHints", EXAMPLE_HINTS).apply()
+
+    /** 자동으로 조정한 문제 비율. 읽을 수 없으면 없는 것으로 본다. */
+    val ratios: RatioKeeper = object : RatioKeeper {
+        override fun load() = prefs.getString("ratios", null)?.let { runCatching { Json.decodeFromString<RatioState>(it) }.getOrNull() }
+        override fun save(state: RatioState) = prefs.edit().putString("ratios", Json.encodeToString(state)).apply()
+    }
 
     /** 매일 알림. 처음에는 꺼져 있다. */
     val reminderOn: Boolean get() = prefs.getBoolean("reminder", false)

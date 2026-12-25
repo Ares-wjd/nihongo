@@ -79,7 +79,7 @@ class AppGraph(
     val quizMaker: QuizMaker by lazy { QuizMaker(book.pack, book.judge, config) }
 
     /** 목표 시간을 바꾸면 달라지므로 쓸 때마다 만든다. */
-    fun engine() = StudyEngine(store, book, settings.goalMinutes(today()), config)
+    fun engine() = StudyEngine(store, book, settings.goalMinutes(today()), config, settings.ratios)
 
     /** 고른 목표 시간으로 계산한 복습 규칙. */
     fun reviewRules() = ReviewRules.of(config, settings.chosenGoal)
