@@ -58,4 +58,18 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
     var voiceNoticeShown: Boolean
         get() = prefs.getBoolean("voiceNoticeShown", false)
         set(value) = prefs.edit().putBoolean("voiceNoticeShown", value).apply()
+
+    /** 예문을 눌러 보라는 안내를 처음 [EXAMPLE_HINTS]번만 보여 준다. 부를 때마다 한 번 센다. */
+    fun takeExampleHint(): Boolean {
+        val shown = prefs.getInt("exampleHints", 0)
+        if (shown < EXAMPLE_HINTS) prefs.edit().putInt("exampleHints", shown + 1).apply()
+        return shown < EXAMPLE_HINTS
+    }
+
+    /** 한 번이라도 눌러 봤으면 안내를 그만 보여 준다. */
+    fun endExampleHint() = prefs.edit().putInt("exampleHints", EXAMPLE_HINTS).apply()
+
+    private companion object {
+        const val EXAMPLE_HINTS = 5
+    }
 }

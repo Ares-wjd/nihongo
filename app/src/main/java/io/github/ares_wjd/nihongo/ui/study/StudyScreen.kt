@@ -96,7 +96,7 @@ import io.github.ares_wjd.nihongo.ui.theme.colors
 import io.github.ares_wjd.nihongo.words.Word
 
 /** 화면에서 누를 수 있는 것. */
-interface StudyActions {
+interface StudyActions : ExampleActions {
     fun cardSeen(from: StudyState)
     fun alreadyKnown(from: StudyState)
     fun choose(from: StudyState, option: Word)
@@ -173,27 +173,19 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
     },
 ) {
     Text(state.title, Modifier.padding(bottom = 8.dp), color = colors.accent, fontSize = 17.sp, fontWeight = Semi)
-    WordDetails(state.word, pictureHeight = 216) { actions.speak(state.word) }
+    WordDetails(state.word, pictureHeight = 216, actions) { actions.speak(state.word) }
 }
 
 /** 그림, 표기, 가나, 뜻, 다른 읽기, 예문. 카드, 답 화면, 단어장이 같이 쓴다. */
 @Composable
-fun WordDetails(word: Word, pictureHeight: Int, onSpeak: () -> Unit) {
+fun WordDetails(word: Word, pictureHeight: Int, actions: ExampleActions, onSpeak: () -> Unit) {
     WordPicture(word, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight.dp))
     WordTitle(word, size = 54, kanaSize = 20, onSpeak)
     Text(word.meanings.first(), Modifier.padding(top = 2.dp), color = colors.text, fontSize = 26.sp, fontWeight = Semi)
     val others = word.meanings.drop(1)
     if (others.isNotEmpty()) Text(others.joinToString(", "), color = colors.subText, fontSize = 17.sp)
     word.readingNote?.let { JapaneseText(it, Modifier.padding(top = 4.dp), size = 15) }
-    word.example?.let { example ->
-        Line(Modifier.padding(top = 14.dp, bottom = 12.dp))
-        val text = buildAnnotatedString {
-            append(example.ja)
-            addStyle(SpanStyle(color = colors.accent, fontWeight = Semi), example.start, example.start + example.length)
-        }
-        Text(text, color = colors.text, fontSize = 19.sp, style = BaseText.copy(localeList = Japanese))
-        Text(example.ko, Modifier.padding(top = 2.dp), color = colors.subText, fontSize = 16.sp)
-    }
+    ExampleSection(word, actions)
 }
 
 @Composable
@@ -384,7 +376,7 @@ private fun AnswerBody(state: StudyState.AnswerStep, actions: StudyActions) = Sc
         }
         MainButton("다음", { actions.next(state) }, Modifier.padding(top = 8.dp))
     },
-) { WordDetails(state.word, pictureHeight = 150) { actions.speak(state.word) } }
+) { WordDetails(state.word, pictureHeight = 150, actions) { actions.speak(state.word) } }
 
 /** 일본어 음성이 없을 때 한 번만 보여 주는 안내. */
 @Composable

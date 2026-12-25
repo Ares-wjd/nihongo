@@ -39,6 +39,7 @@ import io.github.ares_wjd.nihongo.ui.app.duration
 import io.github.ares_wjd.nihongo.ui.study.StudyActions
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.StudyState
+import io.github.ares_wjd.nihongo.words.Example
 import io.github.ares_wjd.nihongo.words.Word
 import io.github.ares_wjd.nihongo.ui.theme.NihongoTheme
 import org.junit.After
@@ -68,6 +69,9 @@ private class PreviewActions(private val app: TestApp) : StudyActions {
     override fun skipListening(from: StudyState) = Unit
     override fun next(from: StudyState) = Unit
     override fun speak(word: Word) = Unit
+    override fun speakExample(example: Example) = Unit
+    override fun takeExampleHint() = false
+    override fun exampleOpened() = Unit
 }
 
 /** 앱 전체를 띄우는 화면 시험의 공통 부분. 동시에 돌리려고 시험을 두 클래스로 나눈다. */

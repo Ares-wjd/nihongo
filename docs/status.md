@@ -67,6 +67,9 @@
   - 배포한 APK를 0.2.0과 비교: 서명 키 같음, versionCode 2 → 3, DB 구조 번호 같음(버전 1). 0.2.0 구조로 만든 기록이 그대로 열리는 테스트 통과. 실기기에 설치해 보지는 못함
   - 26.2MB, arm64와 arm32만. 드라이브 저장은 Google Cloud 등록 전이라 아직 연결되지 않음
 
+- **예문 소리, 가나, 눌러서 뜻 보기**(배포 전, `main`에만): `ui/study/ExampleText`, 자료는 `words.json`의 `example.chunks` → `docs/words.md` 예문의 덩어리, `docs/plan.md` 화면 절
+  - 200개를 모두 채우고 다른 Claude가 두 번 검사. 코드 검사는 `WordCheck`
+
 ## 다음 할 일
 - 사용자: v0.3.1 실기기 확인(기록이 이어지는지, 가나 쓰기 인식, 소리, 아이콘과 글꼴, 자판이 열린 화면), Google Cloud 등록(`docs/drive.md`)
 - 5단계의 나머지: 알림, 짝 맞추기, 비율 자동 조정

@@ -55,6 +55,7 @@ import io.github.ares_wjd.nihongo.ui.common.ActionIcon
 import io.github.ares_wjd.nihongo.ui.common.Line
 import io.github.ares_wjd.nihongo.ui.common.Side
 import io.github.ares_wjd.nihongo.ui.common.Title
+import io.github.ares_wjd.nihongo.ui.study.GraphExamples
 import io.github.ares_wjd.nihongo.ui.study.StudyScreen
 import io.github.ares_wjd.nihongo.ui.study.VoiceNotice
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
@@ -127,7 +128,7 @@ fun AppScreen(model: AppModel) {
                 is Screen.Detail -> {
                     TopBar("단어", model)
                     val detail by model.detail.collectAsState()
-                    detail?.takeIf { it.word.id == screen.wordId }?.let { WordDetailScreen(it, { w -> model.graph.speaker.speak(w.kana) }) { text -> model.saveMemo(it.word.id, text) } }
+                    detail?.takeIf { it.word.id == screen.wordId }?.let { WordDetailScreen(it, remember { GraphExamples(model.graph) }, { w -> model.graph.speaker.speak(w.kana) }) { text -> model.saveMemo(it.word.id, text) } }
                 }
                 Screen.Rules -> {
                     TopBar("이렇게 복습해요", model)

@@ -27,6 +27,7 @@ import io.github.ares_wjd.nihongo.study.TypingHint
 import io.github.ares_wjd.nihongo.study.TypingQuiz
 import io.github.ares_wjd.nihongo.study.WriteQuiz
 import io.github.ares_wjd.nihongo.study.TypingStep
+import io.github.ares_wjd.nihongo.words.Example
 import io.github.ares_wjd.nihongo.words.Word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,12 +76,19 @@ sealed interface StudyState {
     ) : Step
 }
 
+/** 예문의 소리와 안내. 공부와 단어장이 같이 쓴다. */
+class GraphExamples(private val graph: AppGraph) : ExampleActions {
+    override fun speakExample(example: Example) = graph.speaker.speak(example.ja)
+    override fun takeExampleHint() = graph.settings.takeExampleHint()
+    override fun exampleOpened() = graph.settings.endExampleHint()
+}
+
 /** 공부 화면. 순서와 채점은 StudySession, QuizMaker, MeaningTyping이 하고 여기서는 화면에 옮기기만 한다. */
 class StudyModel(
     private val graph: AppGraph,
     private val scope: CoroutineScope,
     private val open: AppGraph.(Long, Capabilities) -> StudyFlow?,
-) : StudyActions {
+) : StudyActions, ExampleActions by GraphExamples(graph) {
     private val mutableState = MutableStateFlow<StudyState>(StudyState.Loading)
     val state = mutableState.asStateFlow()
 

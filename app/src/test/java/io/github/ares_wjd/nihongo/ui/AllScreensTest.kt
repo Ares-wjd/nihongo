@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -90,6 +91,9 @@ class AllScreensTest : AppScreens() {
         shown("카드(정정된 단어)", false)
         studyAll { it is StudyState.CardStep && it.word.id != 1 && it.word.image != null }
         shown("카드", false)
+        rule.onAllNodesWithTag("chunk")[1].performScrollTo().performClick()
+        rule.waitForIdle()
+        shown("예문을 눌렀을 때", false)
 
         val left = mutableSetOf(QuestionType.MEANING_CHOICE, QuestionType.WORD_CHOICE, QuestionType.LISTENING_CHOICE, QuestionType.MEANING_TYPING, QuestionType.KANA_BUILD, QuestionType.KANA_WRITE)
         val names = mapOf(
@@ -240,7 +244,7 @@ class AllScreensTest : AppScreens() {
             light.save(File("build/screens/all/$number-light.png"))
             night.save(File("build/screens/all/$number-dark.png"))
         }
-        assertEquals(31, shots.size)
+        assertEquals(32, shots.size)
         sheet(shots).save(File("build/screens/screens.png"))
     }
 
@@ -288,7 +292,9 @@ class AllScreensTest : AppScreens() {
             for (i in nodes.fetchSemanticsNodes().indices) {
                 val bounds = nodes[i].getUnclippedBoundsInRoot()
                 val node = nodes[i].fetchSemanticsNode()
-                if ((bounds.bottom - bounds.top).value < 47.5f || (bounds.right - bounds.left).value < 47.5f) small += "$name ${node.config.getOrNull(SemanticsProperties.Text)} $bounds"
+                // 예문의 덩어리는 글을 끊지 않으려고 글자 너비 그대로다. 높이만 본다.
+                val inline = node.config.getOrNull(SemanticsProperties.TestTag) == "chunk"
+                if ((bounds.bottom - bounds.top).value < 47.5f || (!inline && (bounds.right - bounds.left).value < 47.5f)) small += "$name ${node.config.getOrNull(SemanticsProperties.Text)} $bounds"
             }
         }
         assertEquals(emptyList<String>(), small.distinct())

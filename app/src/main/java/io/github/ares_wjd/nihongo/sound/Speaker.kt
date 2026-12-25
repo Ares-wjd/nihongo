@@ -13,8 +13,8 @@ enum class VoiceStatus {
 interface Speaker {
     val status: StateFlow<VoiceStatus>
 
-    /** 읽던 것을 멈추고 [kana]를 읽는다. */
-    fun speak(kana: String)
+    /** 읽던 것을 멈추고 [text]를 읽는다. 단어는 가나, 예문은 표기 그대로 넘긴다. */
+    fun speak(text: String)
     fun stop()
     fun setSlow(slow: Boolean)
 

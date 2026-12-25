@@ -133,7 +133,7 @@ class WordBookTest {
         val added = words[0].copy(id = 201, word = "新しい語", kana = "あたらしいご", meanings = listOf("새 단어"), importance = 6, topic = "생활", example = words[0].example)
         val updated = WordOrder(book.pack.groups).renumber(words + added)
         assertTrue(updated.last().order!! < 50)
-        assertTrue(WordCheck.check(WordFile(Edition.TRIAL, updated), book.pack.groups).all { "예문 위치" in it }) // 빌려 온 예문이라 이것만 걸린다.
+        assertTrue(WordCheck.check(WordFile(Edition.TRIAL, updated), book.pack.groups).all { "예문 위치" in it || "배우는 단어의 사전형" in it }) // 빌려 온 예문이라 이것만 걸린다.
 
         val engine = StudyEngine(store, WordBook(WordPack.of(updated, book.pack.groups)), 10)
         assertEquals(201, engine.plan(last + 1).newWords.first())

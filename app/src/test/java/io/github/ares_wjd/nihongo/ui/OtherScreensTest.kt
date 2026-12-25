@@ -120,7 +120,7 @@ class OtherScreensTest : AppScreens() {
         rule.onNodeWithText("설정").performClick()
         tap("단어와 예문 출처")
         rule.onNodeWithText("CC BY 2.0 FR 라이선스 열기").assertExists()
-        rule.onNodeWithText("한국어 번역과 직접 쓴 예문 3개는 이 앱이 만든 것이에요.").assertExists()
+        rule.onNodeWithText("한국어 번역, 읽는 법, 뜻 풀이와 직접 쓴 예문 3개는 이 앱이 만든 것이에요.").assertExists()
         rule.saveScreen("app_credits")
         val notices = app.context.assets.open("notices.md").bufferedReader().use { it.readText() }
         assertTrue("py-fsrs" in notices && "MIT License" in notices && "Permission is hereby granted" in notices)

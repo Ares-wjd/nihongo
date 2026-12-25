@@ -64,7 +64,58 @@ object WordCheck {
             is ExampleSource.Tatoeba -> if (source.id <= 0 || source.author.isBlank()) add("Tatoeba 번호나 작성자가 없음")
             ExampleSource.Own -> Unit
         }
+        addAll(chunkProblems(word, example))
     }
+
+    /** 덩어리와 그 안의 말이 문장을 빈틈과 겹침 없이 덮는지, 읽기와 배우는 단어가 맞는지. */
+    private fun chunkProblems(word: Word, example: Example): List<String> = buildList {
+        val ja = example.ja
+        val parts = example.chunks.flatten()
+        if (parts.isEmpty() || example.chunks.any { it.isEmpty() }) {
+            add("예문에 덩어리가 없거나 빈 덩어리가 있음")
+            return@buildList
+        }
+        var at = 0
+        for (part in parts) {
+            if (part.length <= 0 || part.start < at || part.start + part.length > ja.length) {
+                add("예문의 말이 겹치거나 차례가 어긋남($ja, ${part.start}번째)")
+                return@buildList
+            }
+            ja.substring(at, part.start).filterNot(::isMark).let { if (it.isNotEmpty()) add("예문의 '$it'이 어느 말에도 없음($ja)") }
+            at = part.start + part.length
+            val text = example.textOf(part)
+            if (text.any(::isMark)) add("예문의 말에 문장 부호가 있음($text)")
+            readingProblem(text, part.kana)?.let(::add)
+            if (part.ko.isBlank() || part.ko.any { isKanji(it) || it in 'ぁ'..'ヿ' }) add("예문의 말에 뜻이 없거나 일본어가 섞임($text: ${part.ko})")
+            part.base?.let { base ->
+                readingProblem(base.word, base.kana)?.let(::add)
+                if (base.ko.isBlank() || base.ko.any { isKanji(it) || it in 'ぁ'..'ヿ' }) add("사전형에 뜻이 없거나 일본어가 섞임(${base.word}: ${base.ko})")
+                if (base.word == text) add("사전형이 예문의 말과 같음($text)")
+            }
+        }
+        ja.substring(at).filterNot(::isMark).let { if (it.isNotEmpty()) add("예문의 '$it'이 어느 말에도 없음($ja)") }
+
+        val target = parts.find { it.start == example.start && it.length == example.length }
+        if (target == null) {
+            add("배우는 단어의 위치와 똑같은 말이 없음(${example.target})")
+        } else if (example.textOf(target) in listOf(word.word, word.kana)) {
+            if ((target.kana ?: example.textOf(target)) !in listOf(word.kana) + word.otherReadings) add("배우는 단어의 읽기가 다름(${target.kana})")
+        } else if (target.base?.word !in listOf(word.word, word.kana) || target.base!!.run { kana ?: this.word } != word.kana) {
+            add("배우는 단어의 사전형이 다름(${example.target} → ${target.base?.word})")
+        }
+    }
+
+    /** 가나 칸은 한자나 숫자가 있을 때만 적고, 그 말의 가나 부분과 맞아야 한다(食べたい → たべたい). */
+    private fun readingProblem(text: String, kana: String?): String? {
+        if (text.none(::needsKana)) return if (kana == null) null else "한자가 없는 말에 가나 칸이 있음($text)"
+        if (kana == null || !KANA.matches(kana)) return "예문의 가나 칸이 비었거나 다른 글자가 있음($text: $kana)"
+        val pattern = buildString { for ((i, c) in text.withIndex()) if (!needsKana(c)) append(Regex.escape("$c")) else if (i == 0 || !needsKana(text[i - 1])) append(".+") }
+        return if (pattern.toRegex().matches(kana)) null else "예문의 가나가 표기와 맞지 않음($text: $kana)"
+    }
+
+    private fun needsKana(c: Char) = isKanji(c) || c.isDigit()
+
+    private fun isMark(c: Char) = !c.isLetterOrDigit() && c != 'ー'
 
     /** 정식판은 고유 번호와 그 단어를 바꾸지 않는다. */
     private fun changesFrom(previous: WordFile, file: WordFile): List<String> = buildList {
