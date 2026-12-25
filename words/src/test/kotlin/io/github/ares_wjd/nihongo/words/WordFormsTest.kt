@@ -98,8 +98,8 @@ class WordFormsTest {
         }
         assertEquals("먹는다", korean("먹다", VERB_ICHIDAN).plain)
         // 일본어의 품사와 한국어의 품사가 다른 말. 끝 글자만 같은 말(시원하다와 원하다, 오래되다와 되다)은 섞이지 않는다.
-        for (verb in listOf("원하다", "잘하다", "큰일 나다", "꽉 끼다", "잘 알다", "대충 하다", "기대되다", "아주 좋아하다", "부러워하다")) assertTrue(verb, korean(verb, ADJECTIVE_NA).plain != verb)
-        for (adjective in listOf("시원하다", "오래되다", "고되다", "맛나다", "못하다")) assertEquals(adjective, korean(adjective, ADJECTIVE_NA).plain)
+        for (verb in listOf("원하다", "잘하다", "못하다", "잘 못하다", "큰일 나다", "꽉 끼다", "잘 알다", "대충 하다", "기대되다", "아주 좋아하다", "부러워하다")) assertTrue(verb, korean(verb, ADJECTIVE_NA).plain != verb)
+        for (adjective in listOf("시원하다", "오래되다", "고되다", "맛나다")) assertEquals(adjective, korean(adjective, ADJECTIVE_NA).plain)
         for (adjective in listOf("필요하다", "피곤하다", "궁금하다", "따라 다르다")) assertEquals(adjective, korean(adjective, VERB_GODAN).plain)
         assertEquals("안다", korean("알다", VERB_GODAN).plain)
         assertEquals("크다", korean("크다", ADJECTIVE_I).plain)
@@ -132,6 +132,7 @@ class WordFormsTest {
         assertEquals("안 정하다", negative("정하다", VERB_ICHIDAN).first())
         assertEquals("답 안 하다", negative("답하다", VERB_ICHIDAN).first())
         assertEquals("잘 못하다", negative("잘하다", ADJECTIVE_NA).first())
+        assertEquals(listOf("못하지 않다", "못하지 않는다", "못하지 않아"), negative("못하다", ADJECTIVE_NA))
         assertEquals("화 안 나다", negative("화나다", VERB_GODAN).first())
         assertEquals("안 끝나다", negative("끝나다", VERB_GODAN).first())
         assertEquals("안 부러워하다", negative("부러워하다", VERB_GODAN).first())
