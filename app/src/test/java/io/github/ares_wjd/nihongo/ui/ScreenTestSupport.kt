@@ -19,6 +19,8 @@ import io.github.ares_wjd.nihongo.data.StudyDatabase
 import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.ink.InkData
 import io.github.ares_wjd.nihongo.ink.KanaRecognizer
+import io.github.ares_wjd.nihongo.sound.Effect
+import io.github.ares_wjd.nihongo.sound.EffectPlayer
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.data.AppUpdate
@@ -36,11 +38,27 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.random.Random
 
+/** 낸 효과음을 적어 두는 가짜 효과음. [heard]는 읽은 말과 효과음을 난 차례대로 적은 것. */
+class FakeEffects(private val heard: MutableList<String>) : EffectPlayer {
+    val played = mutableListOf<Effect>()
+    /** false면 [end]를 부를 때까지 울리는 중이다. */
+    var endsAtOnce = true
+    private var waiting: (() -> Unit)? = null
+    val sounding get() = waiting != null
+    override fun play(effect: Effect, onEnd: () -> Unit) {
+        played += effect
+        heard += effect.name
+        if (endsAtOnce) onEnd() else waiting = onEnd
+    }
+    fun end() = checkNotNull(waiting).let { waiting = null; it() }
+    override fun stop() { waiting = null }
+}
+
 /** 읽은 말을 적어 두는 가짜 소리. */
-class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY) : Speaker {
+class FakeSpeaker(voice: VoiceStatus = VoiceStatus.READY, private val heard: MutableList<String> = mutableListOf()) : Speaker {
     override val status = MutableStateFlow(voice)
     val spoken = mutableListOf<String>()
-    override fun speak(text: String) { if (status.value == VoiceStatus.READY) spoken += text }
+    override fun speak(text: String) { if (status.value == VoiceStatus.READY) { spoken += text; heard += text } }
     var stops = 0
     override fun stop() { stops++ }
     var slowNow = false
@@ -64,7 +82,10 @@ class FakeRecognizer(state: InkData = InkData.Missing) : KanaRecognizer {
 /** 실제 단어 파일과 메모리 DB로 만든 앱. 시계는 직접 돌린다. */
 class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 켠 것처럼 이 앱의 기록으로 다시 연다. */ before: TestApp? = null, /** 파일 DB. 드라이브에 저장할 때 필요하다. */ file: Boolean = false, config: StudyConfig = StudyConfig(), /** 받을 단어를 올려 둔 곳 */ wordAddress: String = "http://127.0.0.1:1", /** 앱의 최신 릴리스 */ appAddress: String = "http://127.0.0.1:1/latest") {
     val context: Context = ApplicationProvider.getApplicationContext()
-    val speaker = FakeSpeaker(voice)
+    /** 읽은 말과 효과음을 난 차례대로 */
+    val heard = mutableListOf<String>()
+    val speaker = FakeSpeaker(voice, heard)
+    val effects = FakeEffects(heard)
     val login = FakeLogin(Login.Failed)
     val drive = FakeDrive()
     val recognizer: FakeRecognizer = FakeRecognizer(before?.recognizer?.data?.value ?: InkData.Missing)
@@ -74,7 +95,7 @@ class TestApp(voice: VoiceStatus = VoiceStatus.READY, seed: Int = 1, /** 껐다 
     private val words = WordStore(context)
     val graph = AppGraph(
         context, worker = if (file) OTHER_THREAD else Dispatchers.Main.immediate, clock = { now }, zone = { ZoneOffset.UTC }, elapsed = { elapsed }, random = Random(seed),
-        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate, config = config, wordStore = words, wordUpdate = WordUpdate(words, wordAddress), update = AppUpdate(context, appAddress),
+        openStore = { RoomStudyStore(db) }, createSpeaker = { speaker }, createEffects = { effects }, createRecognizer = { recognizer }, login = login, openDrive = { drive }, io = Dispatchers.Main.immediate, config = config, wordStore = words, wordUpdate = WordUpdate(words, wordAddress), update = AppUpdate(context, appAddress),
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     fun close() {

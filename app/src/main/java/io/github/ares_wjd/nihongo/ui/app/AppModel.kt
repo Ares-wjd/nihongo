@@ -8,6 +8,7 @@ import io.github.ares_wjd.nihongo.data.Release
 import io.github.ares_wjd.nihongo.data.UpdateState
 import io.github.ares_wjd.nihongo.data.WordBook
 import io.github.ares_wjd.nihongo.data.WordUpdateState
+import io.github.ares_wjd.nihongo.sound.Effect
 import io.github.ares_wjd.nihongo.study.DayMark
 import io.github.ares_wjd.nihongo.study.DaySummary
 import io.github.ares_wjd.nihongo.study.MatchBoard
@@ -16,6 +17,7 @@ import io.github.ares_wjd.nihongo.study.MatchPick
 import io.github.ares_wjd.nihongo.study.PracticeSession
 import io.github.ares_wjd.nihongo.study.Records
 import io.github.ares_wjd.nihongo.study.Streak
+import io.github.ares_wjd.nihongo.study.StudyFlow
 import io.github.ares_wjd.nihongo.study.StudySession
 import io.github.ares_wjd.nihongo.study.Today
 import io.github.ares_wjd.nihongo.study.UnlistedAnswer
@@ -102,6 +104,9 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     var study: StudyModel? = null
         private set
+
+    /** 연 공부를 마치면 완료음을 낼지. 아직 끝내지 않은 오늘 몫을 풀 때만 true다. [work] 안에서만 쓴다. */
+    private var soundsWhenDone = false
     private var searching: Job? = null
 
     init {
@@ -130,9 +135,11 @@ class AppModel(val graph: AppGraph) : ViewModel() {
             now.last() != Screen.Main(Tab.TODAY) -> mutableScreens.value = listOf(Screen.Main(Tab.TODAY))
             else -> return false
         }
+        val left = study?.session.takeIf { now.last() == Screen.Study }
         if (now.last() == Screen.Study) leaveStudy()
         if (now.last() == Screen.Match) graph.speaker.stop()
         refresh()
+        soundIfDoneToday(left)
         return true
     }
 
@@ -141,14 +148,17 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     /** 알림을 눌러 들어왔다. 하던 공부는 닫고(기록은 남는다) 오늘 화면을 보여 준다. */
     fun openFromReminder() {
+        val left = study?.session
         if (study != null) leaveStudy()
         home()
+        soundIfDoneToday(left)
     }
 
     // ---- 공부
 
     fun startStudy(kind: StudyKind) = openStudy {
         StudyModel(graph, viewModelScope) { day, capabilities ->
+            soundsWhenDone = kind == StudyKind.TODAY && store.day(day)?.finished != true
             when (kind) {
                 StudyKind.TODAY -> engine().startSession(day, random, capabilities)
                 StudyKind.MORE_REVIEWS -> engine().startMoreReviews(day, random, capabilities)
@@ -160,6 +170,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
 
     fun startPractice(topics: Set<String>) = openStudy {
         StudyModel(graph, viewModelScope) { day, capabilities ->
+            soundsWhenDone = false
             engine().startPractice(day, random, capabilities) { it in book && book.pack.topic(it) in topics }
         }
     }
@@ -223,6 +234,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
                 is StudySession -> dayDone(session.day)
             }
             mutableScreens.value = listOfNotNull(Screen.Main(Tab.TODAY), result)
+            if (result is Screen.DayDone) soundDone(session)
             useNewWords()
             loadToday()
         }
@@ -234,6 +246,17 @@ class AppModel(val graph: AppGraph) : ViewModel() {
         if (day == graph.today() && !engine.today(day).done) return null
         val summary = engine.summary(day)
         return Screen.DayDone(summary, summary.wrongWords.mapNotNull(graph.book::get))
+    }
+
+    /** 마지막 답 화면에서 닫으면 완료 화면 대신 오늘 화면에서 "오늘 완료"를 처음 본다. */
+    private fun soundIfDoneToday(left: StudyFlow?) {
+        if (left != null) work { if (today.value?.today?.done == true) soundDone(left) }
+    }
+
+    /** 오늘 몫을 마친 소리. 한 번만 나고, "지금은 못 들어요"를 고른 날에는 나지 않는다. */
+    private fun soundDone(session: StudyFlow?) {
+        if (soundsWhenDone && session is StudySession && session.remaining == 0 && graph.engine().soundsByItself(session.day)) graph.speaker.play(Effect.DONE)
+        soundsWhenDone = false
     }
 
     private fun leaveStudy() {
@@ -258,7 +281,7 @@ class AppModel(val graph: AppGraph) : ViewModel() {
     fun onBackground() {
         graph.reminder.closed()
         study?.onBackground()
-        if (screens.value.last() == Screen.Match) graph.speaker.stop()
+        if (screens.value.last().let { it == Screen.Match || it is Screen.DayDone }) graph.speaker.stop()
     }
 
     // ---- 화면에 보여 줄 값

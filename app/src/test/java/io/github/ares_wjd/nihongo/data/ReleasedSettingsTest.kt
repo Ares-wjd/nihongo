@@ -28,6 +28,7 @@ class ReleasedSettingsTest {
 
         assertEquals(AppTheme.SKY, settings.look.value) // 이미 쓰던 사람도 하늘로 시작
         assertFalse(settings.reminderOn)
+        assertTrue(settings.effects)
         assertEquals(null, settings.ratios.load())
     }
 }

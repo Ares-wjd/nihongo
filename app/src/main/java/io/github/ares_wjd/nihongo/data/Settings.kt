@@ -40,7 +40,7 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
     private fun valid(minutes: Int) = if (minutes in config.goalMinuteOptions) minutes else config.defaultGoalMinutes
 
     /** 드라이브에 함께 저장할 설정. 기기마다 다른 안내 표시는 넣지 않는다. */
-    fun export(): Map<String, String> = mapOf("goal" to "$chosenGoal", "slowVoice" to "$slowVoice") + listOfNotNull(prefs.getString("ratios", null)?.let { "ratios" to it })
+    fun export(): Map<String, String> = mapOf("goal" to "$chosenGoal", "slowVoice" to "$slowVoice", "effects" to "$effects") + listOfNotNull(prefs.getString("ratios", null)?.let { "ratios" to it })
 
     fun import(values: Map<String, String>) {
         values["goal"]?.toIntOrNull()?.takeIf { it in config.goalMinuteOptions }?.let {
@@ -49,6 +49,7 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
         // 비율은 그 기록에 맞춰 조정한 것이라, 없으면 지금 것도 버리고 처음부터 한다.
         prefs.edit().putString("ratios", values["ratios"]).apply()
         values["slowVoice"]?.toBooleanStrictOrNull()?.let { slowVoice = it }
+        values["effects"]?.toBooleanStrictOrNull()?.let { effects = it }
     }
 
     private val mutableTheme = MutableStateFlow(ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM)
@@ -74,6 +75,11 @@ class Settings(context: Context, private val config: StudyConfig = StudyConfig()
     var slowVoice: Boolean
         get() = prefs.getBoolean("slowVoice", false)
         set(value) = prefs.edit().putBoolean("slowVoice", value).apply()
+
+    /** 맞음, 틀림, 오늘 완료의 효과음. 처음에는 켜져 있다. */
+    var effects: Boolean
+        get() = prefs.getBoolean("effects", true)
+        set(value) = prefs.edit().putBoolean("effects", value).apply()
 
     /** 일본어 음성 설치 안내를 보여 줬는지. 한 번만 보여 준다. */
     var voiceNoticeShown: Boolean

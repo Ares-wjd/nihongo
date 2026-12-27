@@ -165,7 +165,7 @@ private fun copy(context: Context, text: String) =
 
 @Composable
 fun WordDetailScreen(detail: WordDetail, examples: ExampleActions, onSpeak: (Word) -> Unit, onMemo: (String) -> Unit) = ScreenBody(bottom = {}) {
-    WordDetails(detail.word, pictureHeight = 216, examples, hero = false) { onSpeak(detail.word) }
+    WordDetails(detail.word, pictureHeight = 216.dp, examples, hero = false) { onSpeak(detail.word) }
     Note("다음 복습: ${detail.next}", Modifier.padding(top = 14.dp))
     detail.memo?.let { saved ->
         var memo by rememberSaveable { mutableStateOf(saved) }

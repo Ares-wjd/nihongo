@@ -54,8 +54,9 @@ class PracticeSession internal constructor(
         }
     }.random(random)
 
-    /** 이 연습에서 듣기를 내는지. */
-    val listens get() = listening
+    /** 이 연습에서 "지금은 못 들어요"를 골랐는지. */
+    var skipped = false
+        private set
 
     override fun buildInsteadOfWriting() {
         current = current?.copy(type = QuestionType.KANA_BUILD)
@@ -64,6 +65,7 @@ class PracticeSession internal constructor(
     /** 이 연습에서는 듣기를 내지 않는다. 오늘 공부의 듣기에는 영향이 없다. */
     fun skipListening() {
         listening = false
+        skipped = true
         current = current?.copy(type = QuestionType.MEANING_CHOICE)
     }
 

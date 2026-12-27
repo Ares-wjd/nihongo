@@ -3,6 +3,7 @@ package io.github.ares_wjd.nihongo.ui.study
 import io.github.ares_wjd.nihongo.AppGraph
 import io.github.ares_wjd.nihongo.ink.Ink
 import io.github.ares_wjd.nihongo.ink.InkData
+import io.github.ares_wjd.nihongo.sound.Effect
 import io.github.ares_wjd.nihongo.sound.VoiceStatus
 import io.github.ares_wjd.nihongo.study.AnswerResult
 import io.github.ares_wjd.nihongo.study.AnswerSource
@@ -198,7 +199,11 @@ class StudyModel(
         showNext()
     }
 
-    override fun next(from: StudyState) = act<StudyState.AnswerStep>(from) { showNext() }
+    override fun next(from: StudyState) = act<StudyState.AnswerStep>(from) {
+        // 효과음이 끝나기 전에 넘기면 지난 단어를 다음 화면에서 읽지 않는다.
+        graph.speaker.forgetNext()
+        showNext()
+    }
 
     override fun speak(word: Word) = graph.speaker.speak(word.kana)
 
@@ -267,19 +272,20 @@ class StudyModel(
                 AnswerResult.LEARN_AS_NEW -> "새 단어로 배울게요. 조금 뒤에 다시 나와요."
             },
         )
-        speakByItself(word)
+        if (soundsByItself()) graph.speaker.play(if (rating.isCorrect) Effect.RIGHT else Effect.WRONG, then = word.kana)
+    }
+
+    private fun speakByItself(word: Word) {
+        if (soundsByItself()) speak(word)
     }
 
     /**
-     * 화면이 바뀔 때 저절로 들려주는 소리. 오늘 "지금은 못 들어요"를 골랐으면 버튼을 눌러야만 나온다.
+     * 화면이 바뀔 때 단어 소리와 효과음이 저절로 나오는지. 오늘 "지금은 못 들어요"를 골랐으면 버튼을 눌러야만 나온다.
      * 남은 듣기 문제를 푸는 동안은 들을 수 있는 때이므로 나온다.
      */
-    private fun speakByItself(word: Word) {
-        val allowed = when (val now = flow) {
-            is StudySession -> now.listeningMode == ListeningMode.NORMAL || (now.listeningOnly && now.listeningMode == ListeningMode.LATER)
-            is PracticeSession -> now.listens && graph.engine().soundsByItself(day)
-        }
-        if (allowed) speak(word)
+    private fun soundsByItself() = when (val now = flow) {
+        is StudySession -> now.listeningMode == ListeningMode.NORMAL || (now.listeningOnly && now.listeningMode == ListeningMode.LATER)
+        is PracticeSession -> !now.skipped && graph.engine().soundsByItself(day)
     }
 
     private fun spent() = (graph.elapsed() - shownAt).coerceAtLeast(0)

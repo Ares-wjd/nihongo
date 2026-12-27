@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -31,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,20 +49,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -86,6 +94,7 @@ import io.github.ares_wjd.nihongo.ui.common.Line
 import io.github.ares_wjd.nihongo.ui.common.MainButton
 import io.github.ares_wjd.nihongo.ui.common.NoticeDialog
 import io.github.ares_wjd.nihongo.ui.common.OptionButton
+import io.github.ares_wjd.nihongo.ui.common.PanelShape
 import io.github.ares_wjd.nihongo.ui.common.QuietButton
 import io.github.ares_wjd.nihongo.ui.common.ScreenBody
 import io.github.ares_wjd.nihongo.ui.common.Side
@@ -96,6 +105,7 @@ import io.github.ares_wjd.nihongo.ui.common.WordPicture
 import io.github.ares_wjd.nihongo.ui.common.WordTitle
 import io.github.ares_wjd.nihongo.ui.common.flatPanel
 import io.github.ares_wjd.nihongo.ui.common.pictureOf
+import io.github.ares_wjd.nihongo.ui.theme.AppColors
 import io.github.ares_wjd.nihongo.ui.theme.BaseText
 import io.github.ares_wjd.nihongo.ui.theme.Heavy
 import io.github.ares_wjd.nihongo.ui.theme.Regular
@@ -188,7 +198,7 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
         }
     },
 ) {
-    WordDetails(state.word, pictureHeight = 216, actions, head = { Text(state.title, Modifier.padding(bottom = 8.dp), color = colors.accent, fontSize = 17.sp, fontWeight = Semi) }) { actions.speak(state.word) }
+    WordDetails(state.word, pictureHeight = 216.dp, actions, head = { Text(state.title, Modifier.padding(bottom = 8.dp), color = colors.accent, fontSize = 17.sp, fontWeight = Semi) }) { actions.speak(state.word) }
 }
 
 /**
@@ -196,11 +206,11 @@ private fun CardBody(state: StudyState.CardStep, actions: StudyActions) = Screen
  * 테마의 색 면은 그림 판 뒤까지, 그림이 없는 단어는 가나 줄까지다. [hero]가 false면(단어장) 면을 쓰지 않는다.
  */
 @Composable
-fun WordDetails(word: Word, pictureHeight: Int, actions: ExampleActions, hero: Boolean = true, head: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
+fun WordDetails(word: Word, pictureHeight: Dp, actions: ExampleActions, hero: Boolean = true, head: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
     val title = @Composable { WordTitle(word, size = 54, kanaSize = 20, onSpeak) }
     val art = pictureOf(word)
     if (art != null) {
-        val picture = @Composable { WordPicture(art, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight.dp)) }
+        val picture = @Composable { WordPicture(art, Modifier.padding(bottom = 12.dp).fillMaxWidth().height(pictureHeight)) }
         if (hero) Hero(behind = 64.dp) { head(); picture() } else picture()
         title()
     } else if (hero) Hero { head(); title() } else title()
@@ -396,20 +406,44 @@ internal fun KanaSlots(answer: String, length: Int, space: Dp = 16.dp) = FlowRow
     }
 }
 
+/**
+ * 답 화면 맨 위의 맞음과 틀림. 스크롤하지 않아도 바로 보이게 한다.
+ * 화면 읽기는 아래 판에서 한 번만 읽으므로 여기서는 뺀다. 색 면 위에서도 아래 판과 같은 색을 쓰도록 [plain]을 받는다.
+ */
 @Composable
-private fun AnswerBody(state: StudyState.AnswerStep, actions: StudyActions) = ScreenBody(
-    bottomColor = if (state.correct) colors.rightPanel else colors.wrongPanel,
-    bottomInset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
-    bottom = {
-        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (state.correct) "맞았어요" else "틀렸어요", color = if (state.correct) colors.right else colors.wrong, fontSize = 24.sp, fontWeight = Heavy)
-            state.mine?.let { JapaneseText("${if (state.picked) "내가 고른 답" else "내가 쓴 답"}: $it", size = 17, color = colors.text) }
-            state.explanation?.let { JapaneseText(it, size = 17, color = colors.text) }
-            state.note?.let { Text(it, color = if (state.correct) colors.right else colors.wrong, fontSize = 15.sp) }
-        }
-        MainButton("다음", { actions.next(state) }, Modifier.padding(top = 8.dp))
-    },
-) { WordDetails(state.word, pictureHeight = 150, actions) { actions.speak(state.word) } }
+private fun ResultMark(correct: Boolean, plain: AppColors) = Row(
+    Modifier.padding(bottom = 12.dp).fillMaxWidth().flatPanel(PanelShape, if (correct) plain.rightPanel else plain.wrongPanel, plain.edge).padding(horizontal = 8.dp, vertical = 6.dp)
+        .clearAndSetSemantics { testTag = if (correct) "right" else "wrong" },
+    Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+) {
+    val color = if (correct) plain.right else plain.wrong
+    // 그림도 글자와 함께 커진다.
+    Icon(painterResource(if (correct) R.drawable.ic_check else R.drawable.ic_close), null, Modifier.size(with(LocalDensity.current) { 28.sp.toDp() }), tint = color)
+    Text(if (correct) "맞았어요" else "틀렸어요", color = color, fontSize = 24.sp, fontWeight = Heavy)
+}
+
+@Composable
+private fun AnswerBody(state: StudyState.AnswerStep, actions: StudyActions) = BoxWithConstraints {
+    val inset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+    // 작은 화면에서는 맨 위 표시가 차지한 만큼 그림을 줄여 "다음"이 밀려나지 않게 한다. 590은 그림을 뺀 나머지의 높이.
+    val pictureHeight = (maxHeight - inset - 590.dp).coerceIn(92.dp, 150.dp)
+    ScreenBody(
+        bottomColor = if (state.correct) colors.rightPanel else colors.wrongPanel,
+        bottomInset = inset,
+        bottom = {
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (state.correct) "맞았어요" else "틀렸어요", color = if (state.correct) colors.right else colors.wrong, fontSize = 24.sp, fontWeight = Heavy)
+                state.mine?.let { JapaneseText("${if (state.picked) "내가 고른 답" else "내가 쓴 답"}: $it", size = 17, color = colors.text) }
+                state.explanation?.let { JapaneseText(it, size = 17, color = colors.text) }
+                state.note?.let { Text(it, color = if (state.correct) colors.right else colors.wrong, fontSize = 15.sp) }
+            }
+            MainButton("다음", { actions.next(state) }, Modifier.padding(top = 8.dp))
+        },
+    ) {
+        val plain = colors
+        WordDetails(state.word, pictureHeight, actions, head = { ResultMark(state.correct, plain) }) { actions.speak(state.word) }
+    }
+}
 
 /** 일본어 음성이 없을 때 한 번만 보여 주는 안내. */
 @Composable

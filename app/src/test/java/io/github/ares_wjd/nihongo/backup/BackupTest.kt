@@ -78,6 +78,7 @@ class BackupTest {
         old.store.saveRelearn(RelearnWord(250, 1, meaning = true, reading = false, fromDay = DAY0))
         old.settings.chooseGoal(20, DAY0)
         old.settings.slowVoice = true
+        old.settings.effects = false
         val ratios = RatioAdjuster(StudyConfig()).adjust(null, DAY0) { List(40) { i -> AnswerLog(0, 0, DAY0 - 1, i, QuestionType.KANA_BUILD, Stage.REVIEW_3, Rating.AGAIN, 1, 0, AnswerSource.STUDY, true) } }!!
         assertTrue(ratios.ratios != ratios.base && ratios.since.isNotEmpty())
         old.settings.ratios.save(ratios)
@@ -100,6 +101,7 @@ class BackupTest {
         assertEquals(old.everything(), new.everything())
         assertEquals(20, new.settings.goalMinutes(DAY0))
         assertTrue(new.settings.slowVoice)
+        assertFalse(new.settings.effects)
         assertEquals(ratios, new.settings.ratios.load())
         assertEquals(1, new.corrected)
         val left = StudyEngine(old.store, FakeCatalog(300), 10).today(DAY0)
@@ -395,6 +397,7 @@ class BackupTest {
         assertEquals("메모", phone.store.memo(7))
         assertEquals(DayRecord(20_000, 12, 60, finished = null), phone.store.day(20_000)) // 끝냈는지 적기 전의 날
         assertEquals(10, phone.settings.goalMinutes(DAY0)) // 없는 설정은 그대로
+        assertTrue(phone.settings.effects)
     }
 
     @Test

@@ -241,11 +241,12 @@ private fun Settings(model: AppModel, context: Context) {
     var changes by remember { mutableIntStateOf(0) }
     val state = remember(changes, theme, look, icon, voice, ink, backup, update, info, wordUpdate, reminder, denied) {
         val settings = graph.settings
-        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), look, icon, theme, settings.slowVoice, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
+        SettingsState(settings.goalOptions, settings.chosenGoal, settings.chosenGoal != settings.goalMinutes(graph.today()), look, icon, theme, settings.slowVoice, settings.effects, voice, ink, backup, graph.zoneNow(), reminder, denied && !reminder.allowed, graph.update.installed, update, info, wordUpdate)
     }
     SettingsScreen(state, object : SettingsActions {
         override fun chooseGoal(minutes: Int) { graph.settings.chooseGoal(minutes, graph.today()); changes++ }
         override fun chooseVoice(slow: Boolean) { graph.settings.slowVoice = slow; graph.speaker.setSlow(slow); changes++ }
+        override fun chooseEffects(on: Boolean) { graph.settings.effects = on; changes++ }
         override fun chooseLook(theme: AppTheme) = graph.settings.chooseLook(theme)
         override fun chooseIcon(icon: AppIcon) = graph.icons.choose(icon)
         override fun chooseTheme(mode: ThemeMode) = graph.settings.chooseTheme(mode)

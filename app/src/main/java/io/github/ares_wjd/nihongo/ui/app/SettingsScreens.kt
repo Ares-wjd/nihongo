@@ -59,7 +59,7 @@ import java.time.ZoneId
 
 data class SettingsState(
     val goals: List<Int>, val goal: Int, /** 고른 목표가 내일부터 적용되는지 */ val goalWaiting: Boolean,
-    val look: AppTheme, val icon: AppIcon, val theme: ThemeMode, val slowVoice: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
+    val look: AppTheme, val icon: AppIcon, val theme: ThemeMode, val slowVoice: Boolean, val effects: Boolean, val voice: VoiceStatus, val ink: InkData, val backup: BackupState, val zone: ZoneId, val reminder: ReminderState, val reminderDenied: Boolean, val version: String, val update: UpdateState, val words: WordsInfo?, val wordUpdate: WordUpdateState,
 )
 
 /** 지금 쓰는 단어 자료를 만든 날과 단어 수. */
@@ -68,6 +68,7 @@ data class WordsInfo(val date: LocalDate, val count: Int)
 interface SettingsActions : BackupActions, ReminderActions {
     fun chooseGoal(minutes: Int)
     fun chooseVoice(slow: Boolean)
+    fun chooseEffects(on: Boolean)
     fun chooseLook(theme: AppTheme)
     fun chooseIcon(icon: AppIcon)
     fun chooseTheme(mode: ThemeMode)
@@ -105,6 +106,10 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = ScreenBody(
                     SubButton("일본어 음성 설치", actions::installVoice)
                 }
             }
+        }
+        Section("효과음") {
+            Choices(listOf(true, false), state.effects, { if (it) "켜기" else "끄기" }, actions::chooseEffects)
+            Note("맞았을 때, 틀렸을 때, 오늘 몫을 마쳤을 때 나요.")
         }
         Section("가나 쓰기") {
             Note("인식 자료를 받으면 손가락으로 가나를 쓰는 문제가 나와요. 받은 뒤에는 인터넷이 없어도 돼요.")
