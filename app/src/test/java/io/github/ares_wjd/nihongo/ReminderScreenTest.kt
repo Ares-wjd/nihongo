@@ -46,6 +46,10 @@ class ReminderScreenTest {
 
     private fun tap(text: String) { rule.onNodeWithText(text).performScrollTo().performClick(); rule.waitForIdle() }
 
+    /** 켜기와 끄기는 효과음에도 있다. 매일 알림이 먼저 나온다. */
+    private fun choice(text: String) = rule.onAllNodesWithText(text)[0]
+    private fun choose(text: String) { choice(text).performScrollTo().performClick(); rule.waitForIdle() }
+
     private fun openSettings() {
         rule.waitUntil(20_000) { rule.onAllNodes(hasText("설정")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("설정").performClick()
@@ -67,12 +71,12 @@ class ReminderScreenTest {
         graph.reminder.renew()
         openSettings()
         assertNull(activity.lastRequestedPermission)
-        rule.onNodeWithText("끄기").performScrollTo().assertIsSelected()
+        choice("끄기").performScrollTo().assertIsSelected()
         rule.onAllNodesWithText(guide).assertCountEquals(0)
 
-        tap("켜기")
+        choose("켜기")
         answer(granted = false)
-        rule.onNodeWithText("끄기").assertIsSelected()
+        choice("끄기").assertIsSelected()
         rule.onNodeWithText(guide).assertExists()
         assertEquals(0, alarms)
         tap("휴대폰 설정 열기")
@@ -83,7 +87,7 @@ class ReminderScreenTest {
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         rule.waitForIdle()
         rule.onAllNodesWithText(guide).assertCountEquals(0)
-        rule.onNodeWithText("켜기").assertIsSelected()
+        choice("켜기").assertIsSelected()
         assertEquals(2, alarms)
     }
 
@@ -92,9 +96,9 @@ class ReminderScreenTest {
         notifications.setNotificationsEnabled(false)
         graph.reminder.renew()
         openSettings()
-        tap("켜기")
+        choose("켜기")
         answer(granted = true)
-        rule.onNodeWithText("켜기").assertIsSelected()
+        choice("켜기").assertIsSelected()
         rule.onAllNodesWithText(guide).assertCountEquals(0)
         assertEquals(2, alarms)
     }
@@ -107,11 +111,11 @@ class ReminderScreenTest {
         // 옛 안드로이드의 시험용 이미지는 커서 넣지 않고, 누르는 동안만 버전을 낮춘다.
         val sdk = Build.VERSION.SDK_INT
         ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 32)
-        try { rule.onNodeWithText("켜기").performScrollTo().performClick() } finally { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk) }
+        try { choice("켜기").performScrollTo().performClick() } finally { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk) }
         rule.waitForIdle()
         assertNull(activity.lastRequestedPermission)
         rule.onNodeWithText(guide).assertExists()
-        rule.onNodeWithText("끄기").assertIsSelected()
+        choice("끄기").assertIsSelected()
     }
 
     @Test
@@ -133,7 +137,7 @@ class ReminderScreenTest {
     @Test
     fun `시각을 고르고, 나중에 막히면 알리고, 끈다`() {
         openSettings()
-        tap("켜기")
+        choose("켜기")
         assertNull(activity.lastRequestedPermission) // 이미 허용돼 있으면 묻지 않는다.
         tap("오후 8:00")
         for (part in listOf("오전", "7시", "30분")) tap(part)
@@ -151,7 +155,7 @@ class ReminderScreenTest {
         rule.runOnUiThread { graph.reminder.renew() }
         rule.waitForIdle()
         rule.onNodeWithText(guide).assertExists()
-        tap("끄기")
+        choose("끄기")
         assertEquals(0, alarms)
         rule.onAllNodesWithText("오후 12:00").assertCountEquals(0)
     }

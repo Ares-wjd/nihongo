@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -196,7 +197,8 @@ class AllScreensTest : AppScreens() {
         model!!.select(Tab.SETTINGS)
         rule.waitForIdle()
         shown("설정", false)
-        tap("켜기")
+        rule.onAllNodesWithText("켜기")[0].performScrollTo().performClick() // 뒤의 것은 효과음
+        rule.waitForIdle()
         rule.onNodeWithText("매일 알림").performScrollTo()
         shown("설정(매일 알림을 켰을 때)", false)
         tap("오후 8:00")

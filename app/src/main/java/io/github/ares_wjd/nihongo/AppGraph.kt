@@ -19,7 +19,10 @@ import io.github.ares_wjd.nihongo.data.WordUpdate
 import io.github.ares_wjd.nihongo.ink.KanaRecognizer
 import io.github.ares_wjd.nihongo.ink.MlKitRecognizer
 import io.github.ares_wjd.nihongo.remind.Reminder
+import io.github.ares_wjd.nihongo.sound.AndroidEffects
 import io.github.ares_wjd.nihongo.sound.AndroidSpeaker
+import io.github.ares_wjd.nihongo.sound.EffectPlayer
+import io.github.ares_wjd.nihongo.sound.EffectSpeaker
 import io.github.ares_wjd.nihongo.sound.Speaker
 import io.github.ares_wjd.nihongo.study.QuizMaker
 import io.github.ares_wjd.nihongo.study.ReviewRules
@@ -56,6 +59,7 @@ class AppGraph(
     val random: Random = Random.Default,
     openStore: (Context) -> RoomStudyStore = { RoomStudyStore(StudyDatabase.open(it)) },
     createSpeaker: (Context) -> Speaker = ::AndroidSpeaker,
+    createEffects: (Context) -> EffectPlayer = ::AndroidEffects,
     createRecognizer: (Context) -> KanaRecognizer = ::MlKitRecognizer,
     login: DriveLogin = GoogleDriveLogin(context),
     openDrive: (String) -> DriveFolder = { GoogleDriveFolder(it) },
@@ -68,7 +72,7 @@ class AppGraph(
 ) {
     val settings = Settings(context, config)
     val icons = AppIcons(context)
-    val speaker: Speaker by lazy { createSpeaker(context).also { it.setSlow(settings.slowVoice) } }
+    val speaker by lazy { EffectSpeaker(createSpeaker(context), createEffects(context)) { settings.effects }.also { it.setSlow(settings.slowVoice) } }
     val recognizer: KanaRecognizer by lazy { createRecognizer(context) }
 
     /** 지금 쓰는 단어. 새 단어를 받으면 [useNewWords]에서 바뀌므로, 한 가지 일을 하는 동안에는 한 번만 읽어 쓴다. */
